@@ -36,7 +36,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/takuizum/flexpyctt"
-Documentation = "https://takuizum.github.io/flexpyirt/"
+Documentation = "https://takuizum.github.io/flexpyctt/"
 Repository = "https://github.com/takuizum/flexpyctt"
 Issues = "https://github.com/takuizum/flexpyctt/issues"
 Releases = "https://github.com/takuizum/flexpyctt/releases"
@@ -48,6 +48,10 @@ dev = [
     "ruff>=0.6",
     "mypy>=1.11",
     "pandas-stubs>=2.1",
+]
+docs = [
+    "mkdocs-material>=9.5",
+    "mkdocs-static-i18n>=1.2",
 ]
 
 [build-system]
@@ -64,9 +68,10 @@ fallback_version = "0.0.0"
 [tool.hatch.build.targets.wheel]
 packages = ["src/flexpyctt"]
 
-# The sdist carries the sources, the tests (with the R reference values) and the R scripts.
+# The sdist carries the sources, the tests (with the R reference values), the R scripts and the
+# design document.
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/tests", "/validation", "/README.md", "/README.ja.md", "/LICENSE"]
+include = ["/src", "/tests", "/validation", "/docs", "/README.md", "/README.ja.md", "/LICENSE"]
 
 [tool.ruff]
 line-length = 100
