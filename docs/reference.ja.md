@@ -9,7 +9,7 @@ flexpyctt の公開 API（`from flexpyctt import ...` で使えるものすべ�
 `numpy.random.Generator`）を受け取る。[flexpyirt](https://takuizum.github.io/flexpyirt/ja/) はここにある名前を同じ名前で再公開する。ただし
 `polychoric` は別で、`flexpyirt.polychoric` は同じ推定量の JAX による実装である。
 
-- [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult), [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult), [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult), [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`distractor_analysis`](#distractor_analysis), [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`DIFResult`](#difresult), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult), [`flexpyctt.errors`](#flexpyctterrors)
+- [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult), [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult), [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult), [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`distractor_analysis`](#distractor_analysis), [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`DIFResult`](#difresult), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult), [`flexpyctt.errors`](#flexpyctterrors)
 
 ---
 
@@ -430,6 +430,50 @@ psych: `splitHalf(covar = TRUE)`、`guttman()`。
 | `min_split_half`, `mean_split_half` | float | 調べた分け方での折半係数の最小と平均 |
 | `max_split`, `min_split` | tuple of list[str] | 係数が最大・最小の分け方 |
 | `n_splits`, `exhaustive` | int, bool | 調べた分け方の数と、それが異なる分け方のすべてかどうか |
+| `n_items`, `n_obs` | int | 項目数と、使った回答者数 |
+
+### `revelle_beta`
+
+```text
+revelle_beta(data, *, missing="pairwise", method="auto", max_splits=10_000_000,
+             hadamard_power=2) -> RevelleBetaResult
+```
+
+Revelle (1979) の β、すなわち最悪の折半係数。定義は Bauer (2026) による。項目数 $p$、項目の相関行列 $R$、項目の
+集合 $j$ と $j'$（$p_j$ 項目と $p_{j'}$ 項目。項目数は問わない）への分け方について、
+$\beta=\min_{(j,j')}\dfrac{\lVert R_{jj'}\rVert_{1,1}/(p_jp_{j'})}{\lVert R\rVert_{1,1}/p^2}$。
+2 つの集合のあいだの相関の絶対値の平均を、$R$ の全要素（対角の 1 を含む）の絶対値の平均で割り、$2^{p-1}-1$ 通りの
+分け方すべてにわたって最小にしたものである。相関がすべて等しいとき、β は標準化 α に等しい。項目が互いに関連の
+弱いクラスタに分かれるほど、または 1 つの項目だけがほかとの関連が弱いとき、β は α より小さくなる。
+
+| 引数 | 既定値 | 説明 |
+|---|---|---|
+| `missing` | `"pairwise"` | `"pairwise"`（ペアワイズの共分散を相関に基準化する）または `"listwise"` |
+| `method` | `"auto"` | `"exhaustive"`: すべての分け方を調べるので β は厳密。`"hcsvd"`: HC-SVD（Bauer, 2026）による分け方の候補を調べる。`"auto"`: 分け方が `max_splits` 以下なら全列挙、それより多ければ HC-SVD |
+| `max_splits` | `10_000_000` | 列挙する分け方の数の上限（24 項目で 8,388,607）。これを超えると `"auto"` は HC-SVD に切り替え、`"exhaustive"` は例外を投げる |
+| `hadamard_power` | `2` | HC-SVD の候補を与える疎な固有ベクトルを求めるときの、相関行列の要素ごとのべき |
+
+- β は `guttman_lambda().min_split_half` ではない。そちらは、共分散行列の上で、項目数の等しい半分ずつへの分け方に
+  わたる $4\sigma_{AB}/\sigma_X^2$ の最小である（psych の `splitHalf()$minrb`）。β は相関行列の上で定義されるので
+  標準化した項目についての係数であり、2 つの集合の項目数は問わない。
+- 定義は相関の絶対値を使う。項目を逆転しても β も最悪の分け方も変わらないので、ここでは逆転項目を採点し直さなくて
+  よい。負の相関はその大きさで数えられる。
+- HC-SVD の探索は、相関行列の固有ベクトルの疎な近似の、0 の成分と 0 でない成分を分け方の候補にし、そのあと係数が
+  下がるかぎり項目を 1 つずつ反対の集合へ移す。最悪の分け方を必ず見つけるのは、その分け方を知らなければ確かめ
+  られない条件（Bauer, 2026, 定理 2.2）のもとでだけである。一般にはその値は β の上界で（たいていは β に等しいか
+  近い）、`exhaustive` は `False` になる。
+
+blox: `bd.approx()` と `hc.beta()`。
+
+### `RevelleBetaResult`
+
+| 属性 | 型 | 説明 |
+|---|---|---|
+| `beta` | float | 見つかった最小の係数。`exhaustive` のときは β、そうでなければ β を下回らない値 |
+| `split` | tuple of list[str] | 最悪の分け方の 2 つの項目の集合。最初の項目は第 1 の集合に入る |
+| `between_correlation` | float | その分け方の 2 つの集合のあいだの相関の絶対値の平均 |
+| `mean_correlation` | float | 相関行列の全要素（対角の 1 を含む）の絶対値の平均 |
+| `n_splits`, `exhaustive` | int, bool | 評価した分け方の数（HC-SVD では候補の数で、重複を含む）と、それが分け方のすべてかどうか |
 | `n_items`, `n_obs` | int | 項目数と、使った回答者数 |
 
 ### `distractor_analysis`

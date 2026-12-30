@@ -175,6 +175,13 @@ def test_hcsvd_recovers_clear_clusters() -> None:
     assert revelle_beta(frame.iloc[:, 4:], method="hcsvd").beta == pytest.approx(exact.beta)
 
 
+def test_equal_correlations_give_standardized_alpha() -> None:
+    p, r = 7, 0.3
+    corr = np.full((p, p), r) + (1 - r) * np.eye(p)
+    between, _, _ = _worst_split_exhaustive(corr)
+    assert between / corr.mean() == pytest.approx(p * r / (1 + (p - 1) * r))
+
+
 def test_reverse_keyed_items_do_not_change_beta() -> None:
     plain, reverse = revelle_beta(_frame(CASES["two10"])), revelle_beta(_frame(CASES["reversed"]))
     assert reverse.beta == pytest.approx(plain.beta, abs=1e-13)

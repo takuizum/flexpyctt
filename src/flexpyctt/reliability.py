@@ -560,7 +560,8 @@ def revelle_beta(
     absolute entry of the whole matrix, minimized over all :math:`2^{p-1}-1` splits. When the
     two sets have :math:`p/2` items each and no correlation is negative, the coefficient of a
     split is the Flanagan–Rulon coefficient :math:`4\sigma_{AB}/\sigma_X^2` of the
-    standardized items. A low beta next to a high alpha says that the items fall into
+    standardized items, and when all correlations are equal beta is the standardized alpha,
+    :math:`pr/(1+(p-1)r)`. A low beta next to a high alpha says that the items fall into
     clusters that are only weakly related: beta is read as the saturation of the total score
     with a general factor (Revelle, 1979; Revelle & Zinbarg, 2009).
 
