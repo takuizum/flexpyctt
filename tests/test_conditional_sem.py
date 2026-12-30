@@ -1,4 +1,4 @@
-"""Conditional standard errors of measurement against csemTools and base R (V48)."""
+"""Conditional standard errors of measurement against csemTools and base R (V58)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from flexpyctt import CSEMResult, coefficient_alpha, conditional_sem
 from flexpyctt.errors import SpecificationError
 from reference_data import load_reference
 
-REF = load_reference("v48_conditional_sem")
+REF = load_reference("v58_conditional_sem")
 CASES = {case["name"]: case for case in REF["cases"]}
 
 # csemTools rounds to 12 decimals; the base R values are unrounded.

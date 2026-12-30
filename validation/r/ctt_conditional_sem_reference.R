@@ -1,8 +1,8 @@
-# Conditional standard errors of measurement (V48): Lord, Keats, ANOVA (Feldt, Steffen & Gupta),
+# Conditional standard errors of measurement (V58): Lord, Keats, ANOVA (Feldt, Steffen & Gupta),
 # Feldt-Qualls, Mollenkopf-Feldt and Thorndike, and the score +/- z CSEM band.
 # Run from the repository root:
 #   Rscript validation/r/ctt_conditional_sem_reference.R
-# Writes tests/reference/v48_conditional_sem.json. CI does not run R; the JSON is committed.
+# Writes tests/reference/v58_conditional_sem.json. CI does not run R; the JSON is committed.
 #
 # Reference: csemTools 0.2.1 (csemBinom, csemFSG, csemFeldtQualls, csemMF, csemThorndike,
 # kr20, kr21), with
@@ -117,9 +117,9 @@ cases <- list(
 )
 
 out <- list(
-  meta = list(case = "v48_conditional_sem", converged = TRUE,
+  meta = list(case = "v58_conditional_sem", converged = TRUE,
               r = R.version.string, csemTools = as.character(packageVersion("csemTools"))),
   cases = cases
 )
 writeLines(toJSON(out, auto_unbox = TRUE, digits = NA, null = "null"),
-           "tests/reference/v48_conditional_sem.json")
+           "tests/reference/v58_conditional_sem.json")

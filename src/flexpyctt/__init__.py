@@ -7,7 +7,9 @@ from importlib.metadata import PackageNotFoundError, version
 from flexpyctt import errors
 from flexpyctt.correlation import PolychoricResult, polychoric
 from flexpyctt.dif import (
+    DeltaPlotResult,
     DIFResult,
+    delta_plot,
     generalized_mantel_haenszel,
     logistic_dif,
     mantel,
@@ -56,6 +58,7 @@ __all__ = [
     "CSEMResult",
     "ComparisonDataResult",
     "DIFResult",
+    "DeltaPlotResult",
     "DetectResult",
     "DimtestResult",
     "EFAResult",
@@ -71,6 +74,7 @@ __all__ = [
     "coefficient_omega",
     "comparison_data",
     "conditional_sem",
+    "delta_plot",
     "detect",
     "dimtest",
     "distractor_analysis",

@@ -581,6 +581,44 @@ $\hat V_k$ は 2 群の平均、$\hat M_{gk}$ は隣り合う得点の間の傾�
 | `flag_history` | DataFrame | 各段階で検出された項目（補正前の $p<$ `alpha`。`standardization` では `threshold` を超えたか）。0 行目が最初の検定 |
 | `method` | str | `"mantel_haenszel"`, `"mantel"`, `"generalized_mantel_haenszel"`, `"logistic"`, `"standardization"`, `"sibtest"` |
 
+### `delta_plot`
+
+```text
+delta_plot(data, *, group, focal, items=None, threshold="normal", purify=False,
+           purification="ipp1", max_iter=10, alpha=0.05,
+           proportion_range=(0.001, 0.999)) -> DeltaPlotResult
+```
+
+0 / 1 項目・2 群の Angoff のデルタプロット（Angoff & Ford, 1973）。マッチング得点は使わない。各項目の群ごとの
+正答率を $\Delta=4\Phi^{-1}(1-p)+13$ に変換し、点 $(\Delta_R,\Delta_F)$ を主軸 $\Delta_F=a+b\Delta_R$ で要約して、
+垂線距離 $D_j=(b\Delta_{Rj}-\Delta_{Fj}+a)/\sqrt{b^2+1}$ の絶対値がしきい値を超えた項目を検出する。$D_j>0$ は、
+主軸の予測より焦点群にとって易しいことを表す。欠測は NaN で、正答率はその項目に答えた回答者から求める。
+
+| 引数 | 既定値 | 説明 |
+|---|---|---|
+| `items` | `None` | 分析する項目（既定ではすべて）。3 項目以上 |
+| `threshold` | `"normal"` | 固定のしきい値（古典的には 1.5）、または `"normal"`: $z_{1-\alpha/2}\hat\sigma_D$。$\hat\sigma_D^2=\mathbf c^\top S\mathbf c$、$\mathbf c=(b,-1)^\top/\sqrt{b^2+1}$、$S$ はデルタの共分散行列（Magis & Facon, 2012） |
+| `purify` | `False` | 検出されなかった項目で主軸を当てはめ直し、検出される項目の組が繰り返すまで続ける |
+| `purification` | `"ipp1"` | 純化のあいだの正規近似のしきい値（Magis & Facon, 2013）: `"ipp1"` は最初の値を保つ。`"ipp2"` は新しい主軸と全項目の $S$ で、`"ipp3"` は新しい主軸と検出されなかった項目の $S$ で計算し直す |
+| `max_iter` | `10` | 純化の反復の上限 |
+| `alpha` | `0.05` | 正規近似のしきい値の水準 |
+| `proportion_range` | `(0.001, 0.999)` | 正答率をこの範囲に収め、0 と 1 でもデルタが有限になるようにする |
+
+項目の識別力の違いが小さくないと、この方法は DIF と能力の差を区別できない。小標本向けの方法である。
+deltaPlotR: `deltaPlot()`、difR: `difTID()`。
+
+### `DeltaPlotResult`
+
+| 属性 | 型 | 説明 |
+|---|---|---|
+| `table` | DataFrame | 項目ごとに 1 行: `item`, `p_reference`, `p_focal`, `delta_reference`, `delta_focal`, `distance`, `flagged` |
+| `flagged_items` | list[str] | `table` で検出された項目 |
+| `intercept`, `slope` | float | 最後の主軸 |
+| `threshold` | float | $\lvert D_j\rvert$ に対する最後のしきい値 |
+| `anchor_items` | list[str] | 最後の主軸の当てはめに使った項目 |
+| `n_iter`, `converged` | int, bool | 純化の反復回数と、検出された項目の組が繰り返したか（しなければ `ConvergenceWarning`） |
+| `flag_history` | DataFrame | 各段階で検出された項目。0 行目が最初の当てはめ |
+
 ---
 
 ## 例外と警告

@@ -9,7 +9,9 @@ variable; every distinct value is a stratum. With ``purify=True`` the items flag
 leave the matching score of the next until the flagged set repeats (Holland & Thayer, 1988;
 difR's ``purify = TRUE``). :func:`sibtest` (0 / 1 or ordered items, two groups) matches on the
 anchor items without the studied item and corrects the comparison for the difference between
-the groups' ability distributions. No IRT model is involved and nothing here imports JAX.
+the groups' ability distributions. :func:`delta_plot` (0 / 1 items, two groups) uses no matching
+score: it compares the items' transformed difficulties in the two groups. No IRT model is
+involved and nothing here imports JAX.
 """
 
 from __future__ import annotations
@@ -28,6 +30,8 @@ from flexpyctt.errors import ConvergenceWarning, FlexpycttWarning, Specification
 
 __all__ = [
     "DIFResult",
+    "DeltaPlotResult",
+    "delta_plot",
     "generalized_mantel_haenszel",
     "logistic_dif",
     "mantel",
@@ -1171,3 +1175,281 @@ def sibtest(
         "n_strata": stats["n_strata"].astype(np.int64),
     }
     return _result(prep, columns, run, p_adjust=p_adjust, alpha=alpha, method="sibtest")
+
+
+# ---------------------------------------------------------------------------------------------
+# Delta plot
+# ---------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class DeltaPlotResult:
+    """Result of :func:`delta_plot`.
+
+    Attributes
+    ----------
+    table : pandas.DataFrame
+        One row per item: ``item``, ``p_reference``, ``p_focal`` (proportions correct),
+        ``delta_reference``, ``delta_focal``, ``distance`` (signed perpendicular distance to the
+        final major axis) and ``flagged``.
+    intercept, slope : float
+        The final major axis, ``delta_focal = intercept + slope * delta_reference``.
+    threshold : float
+        The final threshold on the absolute distance.
+    anchor_items : list of str
+        Items the final major axis was fitted to (all items without purification).
+    n_iter : int
+        Purification iterations run.
+    converged : bool
+        Whether purification ended with a repeated flagged set (always ``True`` without
+        purification).
+    flag_history : pandas.DataFrame
+        Items flagged at each step, one row per step (``0`` is the first fit).
+    """
+
+    table: pd.DataFrame
+    intercept: float
+    slope: float
+    threshold: float
+    anchor_items: list[str]
+    n_iter: int
+    converged: bool
+    flag_history: pd.DataFrame
+
+    @property
+    def flagged_items(self) -> list[str]:
+        """Names of the items flagged in the final table."""
+        return [str(i) for i in self.table.loc[self.table["flagged"], "item"]]
+
+
+def _major_axis(deltas: np.ndarray) -> tuple[float, float, np.ndarray]:
+    """Intercept and slope of the major axis and the covariance matrix of the two deltas."""
+    cov = np.cov(deltas, rowvar=False)
+    spread = cov[1, 1] - cov[0, 0]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        slope = float((spread + np.sqrt(spread**2 + 4.0 * cov[0, 1] ** 2)) / (2.0 * cov[0, 1]))
+    intercept = float(deltas[:, 1].mean() - slope * deltas[:, 0].mean())
+    return intercept, slope, cov
+
+
+def delta_plot(
+    data: pd.DataFrame | np.ndarray,
+    *,
+    group: GroupLabels,
+    focal: object,
+    items: Sequence[str] | None = None,
+    threshold: float | Literal["normal"] = "normal",
+    purify: bool = False,
+    purification: Literal["ipp1", "ipp2", "ipp3"] = "ipp1",
+    max_iter: int = 10,
+    alpha: float = 0.05,
+    proportion_range: tuple[float, float] = (0.001, 0.999),
+) -> DeltaPlotResult:
+    r"""Angoff's delta plot for 0 / 1 items and two groups (Angoff & Ford, 1973).
+
+    The proportion correct :math:`p_{gj}` of item :math:`j` in group :math:`g` becomes the
+    delta score
+
+    .. math::
+        \Delta_{gj}=4\,\Phi^{-1}(1-p_{gj})+13,
+
+    and the points :math:`(\Delta_{Rj},\Delta_{Fj})` are summarized by their major axis
+    :math:`\Delta_F=a+b\,\Delta_R`,
+
+    .. math::
+        b=\frac{s_F^2-s_R^2+\sqrt{(s_F^2-s_R^2)^2+4s_{RF}^2}}{2s_{RF}},\qquad
+        a=\bar\Delta_F-b\,\bar\Delta_R,
+
+    with :math:`s_R^2, s_F^2, s_{RF}` the variances and covariance of the deltas over the items.
+    The signed perpendicular distance of item :math:`j` is
+
+    .. math::
+        D_j=\frac{b\,\Delta_{Rj}-\Delta_{Fj}+a}{\sqrt{b^2+1}},
+
+    positive when the item is easier for the focal group than the axis predicts. An item is
+    flagged when :math:`\lvert D_j\rvert` exceeds the threshold: a fixed value (1.5 in Angoff &
+    Ford's practice) or, with ``threshold="normal"``, :math:`z_{1-\alpha/2}\,\hat\sigma_D` with
+    :math:`\hat\sigma_D^2=\mathbf c^\top S\,\mathbf c`, :math:`\mathbf c=(b,-1)^\top/\sqrt{b^2+1}`
+    and :math:`S` the covariance matrix of the deltas (Magis & Facon, 2012). With ``purify=True``
+    the axis is refitted to the items not flagged until the flagged set repeats (Magis & Facon,
+    2013). No matching score is involved, so the method does not separate DIF from a difference
+    in the groups' ability unless the items differ little in discrimination. deltaPlotR:
+    ``deltaPlot()``; difR: ``difTID()``.
+
+    Parameters
+    ----------
+    data : pandas.DataFrame or numpy.ndarray
+        Respondents x items of 0 / 1 scores; NaN is missing (each proportion uses the
+        respondents who answered the item).
+    group : pandas.Series, numpy.ndarray or sequence
+        Group label of each respondent.
+    focal : object
+        Label of the focal group; every other respondent is in the reference group.
+    items : sequence of str, optional
+        Items to analyse (default: all). At least three.
+    threshold : float or "normal", default "normal"
+        A fixed threshold on :math:`\lvert D_j\rvert`, or the normal threshold.
+    purify : bool, default False
+        Iterative purification of the major axis.
+    purification : {"ipp1", "ipp2", "ipp3"}, default "ipp1"
+        How the normal threshold is updated during purification (Magis & Facon, 2013):
+        ``"ipp1"`` keeps the threshold of the first fit; ``"ipp2"`` recomputes it with the new
+        axis and the covariance matrix of all items; ``"ipp3"`` with the new axis and the
+        covariance matrix of the items not flagged. Ignored with a fixed threshold.
+    max_iter : int, default 10
+        Maximum number of purification iterations.
+    alpha : float, default 0.05
+        Level of the normal threshold.
+    proportion_range : tuple of float, default (0.001, 0.999)
+        Proportions are moved into this range before the transformation, so that a proportion
+        of 0 or 1 has a finite delta.
+
+    Returns
+    -------
+    DeltaPlotResult
+
+    Raises
+    ------
+    SpecificationError
+        Items not 0 / 1, an unknown item or focal label, fewer than three items, an item without
+        responses in a group, deltas that do not vary across items, or inconsistent options.
+
+    References
+    ----------
+    Angoff, W. H., & Ford, S. F. (1973). Item-race interaction on a test of scholastic aptitude.
+    *Journal of Educational Measurement, 10*(2), 95–105.
+
+    Magis, D., & Facon, B. (2012). Angoff's delta method revisited: Improving DIF detection
+    under small samples. *British Journal of Mathematical and Statistical Psychology, 65*(2),
+    302–321.
+
+    Magis, D., & Facon, B. (2013). Item purification does not always improve DIF detection: A
+    counterexample with Angoff's delta plot. *Educational and Psychological Measurement,
+    73*(2), 293–311.
+    """
+    what = "delta_plot()"
+    names, values = _scores(data, what)
+    n_obs = values.shape[0]
+    labels = np.asarray(group, dtype=object).ravel()
+    if labels.shape[0] != n_obs:
+        raise SpecificationError(f"group has {labels.shape[0]} labels for {n_obs} respondents.")
+    if pd.isna(pd.Series(labels)).any():
+        raise SpecificationError("group has missing labels.")
+    is_focal = labels == focal
+    if not is_focal.any():
+        raise SpecificationError(f"Focal group {focal!r} does not occur in group.")
+    if is_focal.all():
+        raise SpecificationError("No reference respondents: every row belongs to a focal group.")
+    fixed = not isinstance(threshold, str)
+    if isinstance(threshold, str):
+        if threshold != "normal":
+            raise SpecificationError(
+                f"threshold must be a positive number or 'normal', got {threshold!r}."
+            )
+    elif isinstance(threshold, bool) or not float(threshold) > 0.0:
+        raise SpecificationError(
+            f"threshold must be a positive number or 'normal', got {threshold!r}."
+        )
+    if purification not in ("ipp1", "ipp2", "ipp3"):
+        raise SpecificationError(
+            f"Unknown purification={purification!r}; use 'ipp1', 'ipp2' or 'ipp3'."
+        )
+    if not 0.0 < alpha < 1.0:
+        raise SpecificationError(f"alpha must be in (0, 1), got {alpha}.")
+    if max_iter < 1:
+        raise SpecificationError(f"max_iter must be at least 1, got {max_iter}.")
+    low, high = (float(v) for v in proportion_range)
+    if not 0.0 < low < high < 1.0:
+        raise SpecificationError(
+            f"proportion_range must satisfy 0 < low < high < 1, got {proportion_range!r}."
+        )
+    tested = _select(names, items, "items")
+    if tested.size < 3:
+        raise SpecificationError(f"{what} needs at least three items, got {tested.size}.")
+    sub = values[:, tested]
+    item_names = [names[j] for j in tested]
+    if not np.isin(sub[~np.isnan(sub)], (0.0, 1.0)).all():
+        raise SpecificationError(f"{what} needs 0 / 1 item scores.")
+    answered = ~np.isnan(sub)
+    for rows, label in ((~is_focal, "reference"), (is_focal, "focal")):
+        empty = [n for n, c in zip(item_names, answered[rows].sum(axis=0), strict=True) if c == 0]
+        if empty:
+            raise SpecificationError(f"No {label} respondent answered {empty}.")
+    props = np.column_stack([np.nanmean(sub[~is_focal], axis=0), np.nanmean(sub[is_focal], axis=0)])
+    deltas = 4.0 * norm.ppf(1.0 - np.clip(props, low, high)) + 13.0
+
+    def fit(rows: np.ndarray) -> tuple[float, float, np.ndarray, np.ndarray]:
+        intercept, slope, cov = _major_axis(deltas[rows])
+        if not np.isfinite(slope):
+            raise SpecificationError(
+                "The major axis is undefined: the delta scores of a group do not vary across "
+                "the items, or the two groups' deltas are uncorrelated."
+            )
+        direction = np.array([slope, -1.0]) / np.sqrt(slope**2 + 1.0)
+        return intercept, slope, cov, direction
+
+    def normal_threshold(direction: np.ndarray, cov: np.ndarray) -> float:
+        return float(norm.ppf(1.0 - alpha / 2.0) * np.sqrt(direction @ cov @ direction))
+
+    everything = np.ones(tested.size, dtype=bool)
+    intercept, slope, cov_all, direction = fit(everything)
+    cut = float(threshold) if fixed else normal_threshold(direction, cov_all)
+    first_cut = cut
+    distance = deltas @ direction + intercept / np.sqrt(slope**2 + 1.0)
+    flags = np.abs(distance) > cut
+    history = [flags]
+    anchors = everything
+    n_iter = 0
+    converged = True
+    if purify and flags.any():
+        converged = False
+        while n_iter < max_iter:
+            if (~flags).sum() < 3:
+                break
+            n_iter += 1
+            anchors = ~flags
+            intercept, slope, cov_anchor, direction = fit(anchors)
+            if fixed or purification == "ipp1":
+                cut = first_cut
+            elif purification == "ipp2":
+                cut = normal_threshold(direction, cov_all)
+            else:
+                cut = normal_threshold(direction, cov_anchor)
+            distance = deltas @ direction + intercept / np.sqrt(slope**2 + 1.0)
+            new = np.abs(distance) > cut
+            history.append(new)
+            if np.array_equal(new, flags):
+                converged = True
+                break
+            flags = new
+        if not converged:
+            warnings.warn(
+                f"Purification did not converge in {n_iter} iterations; the table is from the "
+                "last iteration.",
+                ConvergenceWarning,
+                stacklevel=2,
+            )
+    final = history[-1]
+    table = pd.DataFrame(
+        {
+            "item": item_names,
+            "p_reference": props[:, 0],
+            "p_focal": props[:, 1],
+            "delta_reference": deltas[:, 0],
+            "delta_focal": deltas[:, 1],
+            "distance": distance,
+            "flagged": final,
+        }
+    )
+    history_frame = pd.DataFrame(np.vstack(history), columns=item_names)
+    history_frame.index.name = "step"
+    return DeltaPlotResult(
+        table=table,
+        intercept=intercept,
+        slope=slope,
+        threshold=cut,
+        anchor_items=[n for n, keep in zip(item_names, anchors, strict=True) if keep],
+        n_iter=n_iter,
+        converged=converged,
+        flag_history=history_frame,
+    )
