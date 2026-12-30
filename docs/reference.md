@@ -402,6 +402,72 @@ three items. Hierarchical omega is not provided.
 | `correlation` | DataFrame | The correlation matrix the factor was fitted to (items as scored) |
 | `reversed_items` | tuple of str | Items with a negative loading, reversed before computing `omega` |
 
+### `split_half`
+
+```text
+split_half(data, *, first_half=None, missing="pairwise") -> SplitHalfResult
+```
+
+Split-half reliability of the total score for one split of the items. With half scores $A$ and
+$B$ and $X=A+B$ (variances and covariance from the item covariance matrix):
+$r_{AB}=\sigma_{AB}/(\sigma_A\sigma_B)$, the Spearman–Brown coefficient
+$\rho_{SB}=2r_{AB}/(1+r_{AB})$, and the Flanagan–Rulon / Guttman coefficient
+$\lambda_4=4\sigma_{AB}/\sigma_X^2$, which does not assume halves with equal variances
+($\lambda_4\le\rho_{SB}$).
+
+| Argument | Default | Description |
+|---|---|---|
+| `first_half` | `None` | Items of the first half; the others form the second. Default: items in odd positions against items in even positions |
+| `missing` | `"pairwise"` | `"pairwise"` (pairwise-complete covariances) or `"listwise"` |
+
+### `SplitHalfResult`
+
+| Attribute | Type | Description |
+|---|---|---|
+| `correlation` | float | $r_{AB}$ |
+| `spearman_brown` | float | $\rho_{SB}$ |
+| `guttman` | float | $\lambda_4$ of the split |
+| `halves` | tuple of list[str] | The items of the two halves |
+| `n_items`, `n_obs` | int | Items and respondents used |
+
+### `guttman_lambda`
+
+```text
+guttman_lambda(data, *, missing="pairwise", max_splits=100_000, rng=None) -> GuttmanResult
+```
+
+Guttman's (1945) six lower bounds to the reliability of the total score, from the item
+covariance matrix $C$ ($\sigma_X^2=\mathbf 1^\top C\mathbf 1$, $k$ items):
+$\lambda_1=1-\operatorname{tr}C/\sigma_X^2$;
+$\lambda_2=\lambda_1+\sqrt{\tfrac{k}{k-1}\sum_{i\ne j}c_{ij}^2}/\sigma_X^2$;
+$\lambda_3=\tfrac{k}{k-1}\lambda_1$ (coefficient alpha);
+$\lambda_4=\max 4\sigma_{AB}/\sigma_X^2$ over the splits into halves of $\lfloor k/2\rfloor$ and
+$\lceil k/2\rceil$ items;
+$\lambda_5=\lambda_1+2\sqrt{\max_j\sum_{i\ne j}c_{ij}^2}/\sigma_X^2$;
+$\lambda_6=1-\sum_j e_j^2/\sigma_X^2$ with $e_j^2=1/(C^{-1})_{jj}$.
+
+| Argument | Default | Description |
+|---|---|---|
+| `missing` | `"pairwise"` | `"pairwise"` or `"listwise"` |
+| `max_splits` | `100_000` | Largest number of splits to examine. With more distinct splits (more than 20 items), this many random splits are examined instead and `lambda4` is the largest coefficient found |
+| `rng` | `None` | Generator or seed, used only when the splits are sampled |
+
+The maximized $\lambda_4$ capitalizes on chance in a sample and can overestimate the
+reliability, the more so with many items and few respondents. `lambda6` is NaN, with a
+`NotPositiveDefiniteWarning`, when the covariance matrix is not positive definite. psych:
+`splitHalf(covar = TRUE)`, `guttman()`.
+
+### `GuttmanResult`
+
+| Attribute | Type | Description |
+|---|---|---|
+| `lambda1` … `lambda6` | float | The six lower bounds |
+| `lambdas` | Series | The same, indexed `lambda1` … `lambda6` |
+| `min_split_half`, `mean_split_half` | float | Smallest and average split-half coefficient over the splits examined |
+| `max_split`, `min_split` | tuple of list[str] | The splits with the largest and smallest coefficient |
+| `n_splits`, `exhaustive` | int, bool | Splits examined, and whether they are all the distinct splits |
+| `n_items`, `n_obs` | int | Items and respondents used |
+
 ### `distractor_analysis`
 
 ```text

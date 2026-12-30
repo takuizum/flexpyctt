@@ -370,6 +370,68 @@ $s_j=\operatorname{sign}(\lambda_j)$ として $\omega_t=1-\sum_j(1-\lambda_j^2)
 | `correlation` | DataFrame | 因子を当てはめた相関行列（採点したままの項目） |
 | `reversed_items` | tuple of str | 負の負荷量を持ち、`omega` の計算前に反転した項目 |
 
+### `split_half`
+
+```text
+split_half(data, *, first_half=None, missing="pairwise") -> SplitHalfResult
+```
+
+項目の 1 つの分け方での、合計得点の折半法の信頼性。半分ずつの得点を $A$、$B$、$X=A+B$ とし（分散と共分散は項目の
+共分散行列から求める）、$r_{AB}=\sigma_{AB}/(\sigma_A\sigma_B)$、Spearman–Brown の係数
+$\rho_{SB}=2r_{AB}/(1+r_{AB})$、Flanagan–Rulon / Guttman の係数 $\lambda_4=4\sigma_{AB}/\sigma_X^2$ を返す。
+$\lambda_4$ は 2 つの半分の分散が等しいことを仮定しない（$\lambda_4\le\rho_{SB}$）。
+
+| 引数 | 既定値 | 説明 |
+|---|---|---|
+| `first_half` | `None` | 前半の項目。残りが後半になる。既定は奇数番目の項目と偶数番目の項目 |
+| `missing` | `"pairwise"` | `"pairwise"`（ペアワイズの共分散）または `"listwise"` |
+
+### `SplitHalfResult`
+
+| 属性 | 型 | 説明 |
+|---|---|---|
+| `correlation` | float | $r_{AB}$ |
+| `spearman_brown` | float | $\rho_{SB}$ |
+| `guttman` | float | この分け方の $\lambda_4$ |
+| `halves` | tuple of list[str] | 2 つの半分の項目 |
+| `n_items`, `n_obs` | int | 項目数と、使った回答者数 |
+
+### `guttman_lambda`
+
+```text
+guttman_lambda(data, *, missing="pairwise", max_splits=100_000, rng=None) -> GuttmanResult
+```
+
+合計得点の信頼性に対する Guttman (1945) の 6 つの下界。項目の共分散行列 $C$ から求める
+（$\sigma_X^2=\mathbf 1^\top C\mathbf 1$、$k$ 項目）:
+$\lambda_1=1-\operatorname{tr}C/\sigma_X^2$、
+$\lambda_2=\lambda_1+\sqrt{\tfrac{k}{k-1}\sum_{i\ne j}c_{ij}^2}/\sigma_X^2$、
+$\lambda_3=\tfrac{k}{k-1}\lambda_1$（α 係数）、
+$\lambda_4=\max 4\sigma_{AB}/\sigma_X^2$（$\lfloor k/2\rfloor$ 項目と $\lceil k/2\rceil$ 項目への分け方にわたる最大）、
+$\lambda_5=\lambda_1+2\sqrt{\max_j\sum_{i\ne j}c_{ij}^2}/\sigma_X^2$、
+$\lambda_6=1-\sum_j e_j^2/\sigma_X^2$（$e_j^2=1/(C^{-1})_{jj}$）。
+
+| 引数 | 既定値 | 説明 |
+|---|---|---|
+| `missing` | `"pairwise"` | `"pairwise"` または `"listwise"` |
+| `max_splits` | `100_000` | 調べる分け方の数の上限。異なる分け方がこれより多いとき（20 項目を超えるとき）は、この数だけ無作為に選んだ分け方を調べ、`lambda4` は見つかった最大の係数になる |
+| `rng` | `None` | 乱数生成器またはシード。分け方を無作為に選ぶときだけ使う |
+
+最大化した $\lambda_4$ は標本の偶然に乗るので、信頼性を過大に推定することがある。項目が多く回答者が少ないほど
+その傾向が強い。共分散行列が正定値でないとき、`lambda6` は NaN になり `NotPositiveDefiniteWarning` が出る。
+psych: `splitHalf(covar = TRUE)`、`guttman()`。
+
+### `GuttmanResult`
+
+| 属性 | 型 | 説明 |
+|---|---|---|
+| `lambda1` … `lambda6` | float | 6 つの下界 |
+| `lambdas` | Series | 同じものを `lambda1` … `lambda6` を添字にして並べたもの |
+| `min_split_half`, `mean_split_half` | float | 調べた分け方での折半係数の最小と平均 |
+| `max_split`, `min_split` | tuple of list[str] | 係数が最大・最小の分け方 |
+| `n_splits`, `exhaustive` | int, bool | 調べた分け方の数と、それが異なる分け方のすべてかどうか |
+| `n_items`, `n_obs` | int | 項目数と、使った回答者数 |
+
 ### `distractor_analysis`
 
 ```text

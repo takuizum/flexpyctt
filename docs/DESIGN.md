@@ -12,7 +12,7 @@ numbers are shared with flexpyirt.
 
 - **Scope.** Item and test analysis that needs no fitted IRT model: polychoric correlations (§2),
   the number of dimensions (§3, §5, §6), DETECT (§4), DIMTEST (§7), observed-score DIF (§8),
-  classical item analysis (§9) and the conditional standard error of measurement (§11). A tool that needs a fitted model (a `FitResult`) belongs in
+  classical item analysis (§9), the conditional standard error of measurement (§11) and lower bounds to reliability (§12). A tool that needs a fitted model (a `FitResult`) belongs in
   flexpyirt: local dependence, the jackknife slope index, model-based parallel analysis and the
   `dimensionality()` ensemble are there (flexpyirt §16.11, §16.12, §16.17). The plan that these
   tools came from is flexpyirt §16.8.
@@ -31,7 +31,7 @@ numbers are shared with flexpyirt.
   (flexpyirt §16.24).
 - **Modules.** `correlation` (`polychoric`, `PolychoricResult`, `smooth_correlation`),
   `_polychoric` (kernels), `dimensionality` (the tools of §3–§7 and their result classes), `_efa`,
-  `_detect`, `_dimtest`, `_comparison_data`, `dif` (§8), `item_analysis` (§9), `measurement_error` (§11), `errors`.
+  `_detect`, `_dimtest`, `_comparison_data`, `dif` (§8), `item_analysis` (§9), `measurement_error` (§11), `reliability` (§12), `errors`.
 
 ## 2. Polychoric correlations: the NumPy implementation
 
@@ -460,7 +460,8 @@ item's respondents; the key is listed even if nobody chose it. Score groups foll
 quantiles raise instead of silently merging groups.
 **Validation (V46)**: `validation/r/ctt_item_analysis_reference.R`, see
 §10. **Left out** (as in the issue): hierarchical $\omega$, split-half, Guttman
-$\lambda$, glb, the upper–lower 27% index, plots (flexpyirt#103), weights.
+$\lambda$, glb, the upper–lower 27% index, plots (flexpyirt#103), weights. Split-half and
+Guttman's $\lambda$ were added later (§12).
 
 ## 10. Validation
 
@@ -485,6 +486,7 @@ own.
 | V60 | SIBTEST: $\hat\beta$, SE, $\chi^2$ and $p$ with total and focal weights, with and without the regression correction, `min_count`; purification, Holm / BH, user anchors (`difR::verbal`, simulated 2PL, simulated 0–3 items) | mirt 1.49 `SIBTEST()`; difR 6.1.0 `difSIBTEST(type = "udif")` | — |
 | V61 | Delta plot: delta scores, major axis, distances, fixed and normal thresholds, purification with IPP1 / IPP2 / IPP3, another $\alpha$, 5% missing responses, a proportion of 1 and another proportion range (`difR::verbal`, simulated Rasch data with 30 items and four DIF items) | deltaPlotR 1.9 `deltaPlot(type = "response", extreme = "constraint")` | — |
 | V62 | Standardized mean difference: SMD, Zwick–Thayer SE, $z$, $p$ and effect size with total-score matching, user anchors, an external matching variable and purification (simulated graded responses, 10 items scored 0–3, two DIF items); 0 / 1 items (`difR::verbal`); a single stratum | none for the polytomous SMD: base R from the definition (`validation/r/ctt_dif_smd_reference.R`); difR 6.1.0 `stdPDIF()` for 0 / 1 items; Mantel's statistic $(N-1)r^2$ for a single stratum; a simulation for the SE | — |
+| V63 | Lower bounds to reliability: Guttman's $\lambda_1$–$\lambda_6$, the largest, smallest and average split-half coefficient and the extreme splits (simulated ordered items: 8 items with 5 categories, 9 items with 4 categories, 12 binary items, and the first with 8% missing responses); the same on standardized items; Spearman–Brown and Flanagan–Rulon coefficients of two given splits | psych 2.6.5 `splitHalf(covar = TRUE, check.keys = FALSE, brute = TRUE)`, `guttman()` (correlation matrix); base R `cor()` of the half scores | — |
 
 Notes on each case:
 
@@ -630,6 +632,15 @@ Notes on each case:
   a single stratum $z^2$ equals Mantel's statistic, $(N-1)r^2$ in R and `mantel()` here; and a
   simulation without DIF (300 replications, $N=500$, six items scored 0–3, focal mean $-0.5$)
   checks that the mean SE is within 10% of the standard deviation of the estimates.
+- **Lower bounds to reliability (V63)**: `validation/r/ctt_reliability_reference.R` (psych 2.6.5)
+  writes `tests/reference/v63_reliability.json`; agreement is $10^{-11}$ (observed:
+  $10^{-15}$). psych's `splitHalf(covar = TRUE)` gives $\lambda_2$, $\lambda_3$, $\lambda_4$,
+  $\lambda_6$, the smallest and average coefficient and the two extreme splits, also with
+  pairwise-complete covariances; $\lambda_1$ and $\lambda_5$ on the covariance matrix are from
+  the definition in base R, and all six are compared with psych's `guttman()` by giving
+  flexpyctt the standardized items. The coefficients of a given split are compared with
+  `cor()` of the two half scores. Sampled splits have no R counterpart (different random
+  streams); a test checks that they stay within the exhaustive extremes.
 
 ## 11. Conditional standard error of measurement (`conditional_sem()`, `CSEMResult`; V58)
 
@@ -666,3 +677,44 @@ adds $x\pm z\,\mathrm{CSEM}(x)$, not cut off at the ends of the scale (the ends 
 for ordered items, and cutting would hide the width). **Left out**: the compound binomial
 (strong true score) model, bootstrap CSEM, CSEM for scale scores, binned tables and plots.
 **Validation (V58)**: see §10.
+
+## 12. Lower bounds to reliability (`split_half()`, `guttman_lambda()`; V63)
+
+In `reliability.py`. §9 left split-half and Guttman's $\lambda$ out, as the issue of that time
+did; they are added at the owner's request (2026-12-31). Both work from the item covariance
+matrix $C$ with the missing-data rules of `coefficient_alpha()` (§9), whose helpers they use,
+so that $\lambda_3$ is exactly `coefficient_alpha().alpha`.
+
+**`split_half()`** (`SplitHalfResult`): for one split into $A$ and $B$,
+$r_{AB}=\sigma_{AB}/(\sigma_A\sigma_B)$, $\rho_{SB}=2r_{AB}/(1+r_{AB})$ and
+$\lambda_4=4\sigma_{AB}/\sigma_X^2$. The default split is odd against even positions; the
+halves need not be of equal size.
+
+**`guttman_lambda()`** (`GuttmanResult`): with $\sigma_X^2=\mathbf 1^\top C\mathbf 1$,
+
+$$\lambda_1=1-\frac{\operatorname{tr}C}{\sigma_X^2},\quad
+\lambda_2=\lambda_1+\frac{\sqrt{\frac{k}{k-1}\sum_{i\ne j}c_{ij}^2}}{\sigma_X^2},\quad
+\lambda_3=\frac{k}{k-1}\lambda_1,\quad
+\lambda_5=\lambda_1+\frac{2\sqrt{\max_j\sum_{i\ne j}c_{ij}^2}}{\sigma_X^2},\quad
+\lambda_6=1-\frac{\sum_j1/(C^{-1})_{jj}}{\sigma_X^2},$$
+
+and $\lambda_4$ the largest $4\sigma_{AB}/\sigma_X^2$ over the splits into halves of
+$\lfloor k/2\rfloor$ and $\lceil k/2\rceil$ items. **Decisions**: (1) the covariance matrix, not
+the correlation matrix (psych's default `covar = FALSE`): the bounds are for the total of the
+items as scored; standardizing the items first gives psych's default. (2) $\lambda_4$ is found
+by enumerating every distinct split (for even $k$ a split and its mirror image are one, so the
+first item stays in the first half); unequal halves are not searched, as in psych. Above
+`max_splits` (default 100,000; reached beyond 20 items) the function examines `max_splits`
+random splits drawn with `rng`, reports `exhaustive=False`, and `lambda4` is then only the
+largest coefficient found. psych switches to sampling above 15,000 ordered splits. (3) The
+smallest and the average coefficient are returned with the splits that give the extremes;
+psych's $\beta$ is the smallest. (4) No absolute value and no automatic reversal of items:
+psych takes $\lvert\cdot\rvert$ of every split-half coefficient and reverses negatively loading
+items by default (`check.keys`); here a reverse-keyed item must be rescored by the user, as for
+`coefficient_alpha()`. (5) $\lambda_6$ needs $C^{-1}$: when the smallest eigenvalue of $C$ is
+not above $10^{-10}$ times the largest, it is NaN with a `NotPositiveDefiniteWarning` (psych
+uses a generalized inverse). (6) The docstring warns that the maximized $\lambda_4$ is biased
+upward in samples (ten Berge & Sočan, 2004). **Left out**: hierarchical $\omega$ (it needs an
+oblique rotation and the Schmid–Leiman transformation, and `efa()` has no rotations yet), the
+greatest lower bound, ten Berge's $\mu$, $\lambda_5'$ and confidence intervals.
+**Validation (V63)**: see §10.
