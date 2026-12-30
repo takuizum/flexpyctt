@@ -30,7 +30,7 @@ you do not fit models.
 | DETECT | `detect()`, `exploratory_detect()` (conditional covariances, DETECT, ASSI, RATIO) | sirt |
 | DIMTEST | `dimtest()` with bootstrap bias correction | simulation study |
 | Classical item analysis | `score_responses()` (scoring with an answer key), `item_analysis()` (difficulty, item–total and item–rest correlations: point-biserial or biserial / polyserial), `coefficient_alpha()` (alpha / KR-20, standardized alpha, Feldt interval, alpha if deleted), `coefficient_omega()` (omega total, Pearson or polychoric), `distractor_analysis()` (option statistics by score group) | psych, ltm, polycor |
-| DIF on observed scores | `mantel_haenszel()` (χ², common odds ratio, ETS delta and A / B / C classes), `mantel()` (ordered items, Liu–Agresti odds ratio), `generalized_mantel_haenszel()` (several groups, nominal categories), `logistic_dif()` (uniform / non-uniform, Nagelkerke ΔR²); purification of the matching score | difR, `mantelhaen.test` |
+| DIF on observed scores | `mantel_haenszel()` (χ², common odds ratio, ETS delta and A / B / C classes), `mantel()` (ordered items, Liu–Agresti odds ratio), `generalized_mantel_haenszel()` (several groups, nominal categories), `logistic_dif()` (uniform / non-uniform, Nagelkerke ΔR²), `standardization()` (STD P-DIF, standardized odds ratio); purification of the matching score | difR, `mantelhaen.test` |
 
 ## Installation
 
