@@ -14,11 +14,10 @@ flexpyctt is one of three related packages, each in its own repository with its 
   that draw random numbers take `rng` (a seed or `numpy.random.Generator`).
 - A tool that needs a fitted model (`FitResult`) belongs in flexpyirt; one that needs only data
   belongs here.
-- The design notes of these tools are still in flexpyirt's design document
-  ([DESIGN.md](https://github.com/takuizum/flexpyirt/blob/develop/docs/dev/DESIGN.md) §16.8–§16.16,
-  §16.18, §16.20, §16.21, §16.24), and the validation cases (V24, V25, V27–V30, V46, V47) in its
-  [VALIDATION.md](https://github.com/takuizum/flexpyirt/blob/develop/docs/dev/VALIDATION.md).
-  "DESIGN.md §…" in a docstring refers to that document.
+- The design is in [docs/DESIGN.md](docs/DESIGN.md): what each tool computes, the decisions and
+  the validation cases (V24, V25, V27–V30, V46, V47). Decide there first, then write the code.
+  "DESIGN.md §…" in a docstring refers to it; "flexpyirt §…" inside it refers to flexpyirt's
+  design document, where the plan for these tools and the JAX polychoric implementation are.
 - flexpyirt imports four private helpers: `correlation._coerce_ordinal` and
   `dimensionality._observed_correlation`, `_eigenvalues`, `_descending_eigenvalues`. Treat their
   signatures and behaviour as public (`tests/test_package.py` checks the signatures).
@@ -43,7 +42,7 @@ flexpyctt is one of three related packages, each in its own repository with its 
 - Every change goes in through a PR. `main` and `develop` are protected by rulesets and cannot be
   merged into until CI (`test (3.12/3.13)`) and `pr-rules` pass.
 - The repository owner reviews PRs before merging them (no automatic merging).
-- Changes to numerical code must pass the agreement tests against R (lavaan, psych, ltm, polycor, EFAtools, EFA.dimensions, sirt, difR, mirt). The
+- Changes to numerical code must pass the agreement tests against R (lavaan, psych, ltm, polycor, EFAtools, EFA.dimensions, sirt, difR, csemTools). The
   reference values are committed in `tests/reference/`; CI does not run R.
 
 ## Releases
@@ -110,3 +109,24 @@ Names follow PEP 8 and read as Python, not as R. `ruff` checks the `N` rules.
 Every document exists in English (`*.md`) and Japanese (`*.ja.md`) with the same content. Update
 both when you change one. `README.md` / `README.ja.md` are also shown on the PyPI project page, so
 their links are absolute and they hold no development information.
+
+`docs/index.md`, `docs/guide.md` and `docs/reference.md` (with their `.ja.md` versions) make up the
+bilingual documentation site (<https://takuizum.github.io/flexpyctt/>, Japanese under `/ja/`;
+MkDocs, `mkdocs.yml`). It is deployed from `main`, so it shows the released state.
+
+```bash
+uv run --group docs mkdocs serve           # preview
+uv run --group docs mkdocs build --strict  # the CI check (fails on broken links and anchors)
+```
+
+- The site is for package users: how to use each function and how to read its result. No
+  design section numbers, validation case IDs or development steps. `docs/DESIGN.md` is the
+  developer's document and is excluded from the site, so site pages must not link to it with a
+  relative link.
+- Links between site pages are relative. `docs/index.md` is the README with relative links: keep
+  the two in step.
+- Python blocks in `docs/index.md` and `docs/guide.md` run in the tests (`tests/test_docs.py`), and
+  the two languages must have the same code. `docs/reference.md` needs an entry for every public
+  name.
+- flexpyirt re-exports these functions and documents them in its own guide and reference too. When
+  a function's behaviour or arguments change, update both sites.

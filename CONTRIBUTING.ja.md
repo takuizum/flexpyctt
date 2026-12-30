@@ -13,11 +13,10 @@ flexpyctt は関連する 3 つのパッケージの 1 つで、それぞれが�
 - **flexpyctt は JAX も flexpyirt も import しない。**CI で、どちらもインストールされていないことを確認する。
   乱数を使う関数は `rng`（シードまたは `numpy.random.Generator`）を受け取る。
 - 推定済みのモデル（`FitResult`）が要る道具は flexpyirt に、データだけで済む道具はここに置く。
-- これらの道具の設計の記録は、いまも flexpyirt の設計文書
-  （[DESIGN.ja.md](https://github.com/takuizum/flexpyirt/blob/develop/docs/dev/DESIGN.ja.md) §16.8〜§16.16、
-  §16.18、§16.20、§16.21、§16.24）にあり、照合ケース（V24、V25、V27〜V30、V46、V47）は flexpyirt の
-  [VALIDATION.ja.md](https://github.com/takuizum/flexpyirt/blob/develop/docs/dev/VALIDATION.ja.md) にある。
-  docstring の「DESIGN.md §…」はその文書を指す。
+- 設計は [docs/DESIGN.ja.md](docs/DESIGN.ja.md) にある（各道具が何を計算するか、決めたこと、照合ケース V24、V25、
+  V27〜V30、V46、V47）。先にそこで決めてから、コードを書く。docstring の「DESIGN.md §…」はこの文書を指す。
+  文書の中の「flexpyirt §…」は flexpyirt の設計文書を指す（これらの道具の計画と、JAX 版ポリコリックの実装が
+  そこにある）。
 - flexpyirt は非公開のヘルパーを 4 つ import している: `correlation._coerce_ordinal` と
   `dimensionality._observed_correlation`、`_eigenvalues`、`_descending_eigenvalues`。これらのシグネチャと挙動は
   公開 API と同じに扱う（`tests/test_package.py` がシグネチャを確認する）。
@@ -41,7 +40,7 @@ flexpyctt は関連する 3 つのパッケージの 1 つで、それぞれが�
 - すべての変更は PR で入れる。`main` と `develop` はルールセットで保護されていて、CI（`test (3.12/3.13)`）と
   `pr-rules` が通るまでマージできない。
 - PR はリポジトリのオーナーがレビューしてからマージする（自動マージはしない）。
-- 数値計算のコードを変えるときは、R（lavaan, psych, ltm, polycor, EFAtools, EFA.dimensions, sirt, difR, mirt）との照合テストが通ること。参照値は
+- 数値計算のコードを変えるときは、R（lavaan, psych, ltm, polycor, EFAtools, EFA.dimensions, sirt, difR, csemTools）との照合テストが通ること。参照値は
   `tests/reference/` にコミットしてあり、CI では R を実行しない。
 
 ## リリース
@@ -107,3 +106,22 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pyt
 どの文書にも英語版（`*.md`）と日本語版（`*.ja.md`）があり、内容は同じである。片方を変えたら両方を直す。
 `README.md` / `README.ja.md` は PyPI のプロジェクトページにも表示されるので、リンクは絶対 URL にし、
 開発に関する情報は書かない。
+
+`docs/index.md`、`docs/guide.md`、`docs/reference.md`（と、それぞれの `.ja.md`）が、英日のドキュメントサイト
+（<https://takuizum.github.io/flexpyctt/>、日本語は `/ja/`。MkDocs、`mkdocs.yml`）になる。`main` からデプロイするので、
+サイトはリリース済みの状態を表示する。
+
+```bash
+uv run --group docs mkdocs serve           # プレビュー
+uv run --group docs mkdocs build --strict  # CI と同じ検査（リンクやアンカーが切れていると失敗する）
+```
+
+- サイトはパッケージの利用者向けで、各関数の使い方と結果の読み方を書く。設計文書の節番号、照合ケースの ID、
+  開発の手順は書かない。`docs/DESIGN.md` は開発者向けの文書で、サイトからは除外している。サイトのページから
+  相対リンクでリンクしない。
+- サイトのページどうしのリンクは相対リンクにする。`docs/index.md` は README のリンクを相対リンクにしたもので、
+  2 つの内容をそろえておく。
+- `docs/index.md` と `docs/guide.md` の Python のブロックはテストで実行する（`tests/test_docs.py`）。英日でコードは
+  同じでなければならない。`docs/reference.md` には、すべての公開名の項目が要る。
+- flexpyirt はこれらの関数を再公開し、自分のガイドとリファレンスでも説明している。関数の挙動や引数を変えたら、
+  両方のサイトを直す。
