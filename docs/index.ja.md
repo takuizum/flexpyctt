@@ -3,7 +3,7 @@
 [English](index.md) | 日本語
 
 推定済みの IRT モデルを使わない項目・テスト分析のライブラリです。ポリコリック相関、テストの次元数を調べる道具、
-古典的項目分析、観測得点による DIF の検出を提供します。依存は NumPy、SciPy、pandas だけです（JAX は不要）。
+古典的項目分析、信頼性と条件付き測定標準誤差、観測得点による DIF の検出を提供します。依存は NumPy、SciPy、pandas だけです（JAX は不要）。
 
 flexpyctt は、IRT モデルを推定する [flexpyirt](https://pypi.org/project/flexpyirt/) と対になるパッケージです。
 flexpyirt をインストールすると flexpyctt も入ります。モデルを推定しない場合は flexpyctt だけをインストールできます。

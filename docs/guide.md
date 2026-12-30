@@ -179,7 +179,46 @@ print(options[options["item"] == items[0]].round(3))
   `point_biserial` with the rest score; the key should show the opposite. Here the wrong answers
   were drawn at random, so the distractors of an item look alike.
 
-## 6. Observed-score DIF
+## 6. Reliability bounds and the conditional standard error
+
+Alpha is one of several lower bounds to the reliability of the total score, and a single
+standard error of measurement hides that the error differs from score to score.
+
+```python
+from flexpyctt import conditional_sem, guttman_lambda, split_half
+
+half = split_half(df)
+print(round(half.correlation, 3), round(half.spearman_brown, 3), round(half.guttman, 3))
+bounds = guttman_lambda(df)
+print(bounds.lambdas.round(3))
+print(round(bounds.min_split_half, 3), round(bounds.mean_split_half, 3), bounds.max_split)
+
+csem = conditional_sem(df, method="keats", confidence_level=0.95)
+print(csem.table.round(3))
+print(round(csem.sem, 3), round(csem.reliability, 3))
+```
+
+- `split_half()` splits the items in two (by default odd against even positions; `first_half`
+  names another split) and reports the correlation of the two half scores, the Spearman–Brown
+  coefficient and the Flanagan–Rulon / Guttman coefficient, which does not assume halves with
+  equal variances. The value depends on the split.
+- `guttman_lambda()` gives Guttman's six lower bounds. `lambda3` is coefficient alpha, `lambda2`
+  is never below it, and `lambda4` is the largest split-half coefficient over all splits into
+  halves (here 0.786 against an alpha of 0.761), with the split in `max_split`. The largest
+  split capitalizes on chance: with many items and few respondents it can overestimate the
+  reliability, so read it next to `mean_split_half` and `min_split_half`. Beyond 20 items the
+  splits are sampled (`rng`) and `exhaustive` is `False`.
+- `conditional_sem()` gives the standard error of measurement at each total score. `"lord"`
+  (the default) is the binomial error for 0 / 1 items; `"keats"` rescales it so that its average
+  agrees with a reliability coefficient (alpha unless `reliability` is given); `"anova"`,
+  `"feldt_qualls"`, `"mollenkopf"` and `"thorndike"` work from the variance between items or
+  between parts of the test (`parts`) and also take ordered items. The error is largest in the
+  middle of the scale and 0 at the extreme scores of 0 / 1 items.
+- `confidence_level` adds `lower` and `upper`, the score plus or minus $z$ times its CSEM. The
+  band is not cut off at the ends of the scale. `csem.sem` is the overall standard error the
+  conditional values average to.
+
+## 7. Observed-score DIF
 
 flexpyctt screens items for DIF without fitting an IRT model: respondents are matched on their
 total score (or on `anchor_items`, or an external `matching` variable) and the groups are compared
@@ -221,7 +260,38 @@ print(lr.table.loc[lr.table["flagged"], ["item", "chi2", "delta_r2", "jodoin_gie
   effect sizes, not only the p-values.
 - The matching items must be complete: drop rows with missing responses first.
 
-## 7. Errors and warnings
+Four more tools look at the same question from other sides.
+
+```python
+from flexpyctt import delta_plot, sibtest, standardization
+
+std = standardization(dif_df, group=dif_group, focal="focal", purify=True)
+print(std.table.loc[std.table["flagged"], ["item", "std_p_dif", "delta", "effect_size_class"]])
+sib = sibtest(dif_df, group=dif_group, focal="focal", purify=True, p_adjust="holm")
+print(sib.table.loc[sib.table["flagged"], ["item", "beta", "se", "adj_p"]].round(3))
+plot = delta_plot(dif_df, group=dif_group, focal="focal", purify=True)
+print(plot.table.loc[plot.table["flagged"], ["item", "delta_reference", "delta_focal", "distance"]])
+print(round(plot.intercept, 3), round(plot.slope, 3), round(plot.threshold, 3))
+```
+
+- `standardization()` (0 / 1 items) is descriptive: `std_p_dif` is the difference in proportion
+  correct between the focal respondents and reference respondents with the same scores, on the
+  proportion scale (here −0.16 for q03 and q07). It has no test: an item is flagged when
+  $|\text{STD P-DIF}|$ exceeds `threshold` (0.1), and the classes are A below 0.05 and C from 0.1.
+  `standardized_mean_difference()` is the same index for ordered items, with a standard error
+  and a $z$ test.
+- `sibtest()` matches on the other items and corrects the comparison for the difference in
+  ability between the groups, which the Mantel–Haenszel test does not do. Its sign is the other
+  way round: $\hat\beta>0$ favours the reference group. It takes ordered items as well.
+- `delta_plot()` uses no matching score. It compares the items' difficulties in the two groups
+  on the delta scale and flags items far from the major axis of the plot (`distance`; negative:
+  harder for the focal group than the other items predict). It needs few respondents, but when
+  the items differ in discrimination it can mistake a difference in ability for DIF, so use it
+  for small samples and prefer the matched methods otherwise.
+- The signs differ between the tools: `delta` ($\Delta_{MH}$), `std_p_dif`, `smd` and `distance`
+  are negative, and `beta` is positive, when the item is harder for the focal group.
+
+## 8. Errors and warnings
 
 Every exception flexpyctt raises on purpose derives from `FlexpycttError`, and every warning from
 `FlexpycttWarning` (`flexpyctt.errors`).
@@ -234,6 +304,7 @@ Every exception flexpyctt raises on purpose derives from `FlexpycttError`, and e
 - `HeywoodWarning`: a boundary solution was reached (e.g. a correlation at 1 or a uniqueness at
   its bound).
 - `NotPositiveDefiniteWarning`: a correlation matrix (e.g. a pairwise polychoric matrix) was not
-  positive definite and was smoothed.
+  positive definite and was smoothed, or a covariance matrix was singular (`guttman_lambda()`
+  then leaves `lambda6` undefined).
 
 flexpyirt re-exports the same classes from `flexpyirt.errors`.

@@ -158,7 +158,41 @@ print(options[options["item"] == items[0]].round(3))
   （`point_biserial`）が負になる。正答はその逆になるはず。この例では誤答を無作為に選ばせたので、同じ項目の誤答
   選択肢どうしは似た値になる。
 
-## 6. 観測得点による DIF
+## 6. 信頼性の下界と条件付き測定標準誤差
+
+α は合計得点の信頼性に対するいくつかの下界の 1 つである。また、測定標準誤差を 1 つの値で表すと、誤差が得点によって
+違うことが見えなくなる。
+
+```python
+from flexpyctt import conditional_sem, guttman_lambda, split_half
+
+half = split_half(df)
+print(round(half.correlation, 3), round(half.spearman_brown, 3), round(half.guttman, 3))
+bounds = guttman_lambda(df)
+print(bounds.lambdas.round(3))
+print(round(bounds.min_split_half, 3), round(bounds.mean_split_half, 3), bounds.max_split)
+
+csem = conditional_sem(df, method="keats", confidence_level=0.95)
+print(csem.table.round(3))
+print(round(csem.sem, 3), round(csem.reliability, 3))
+```
+
+- `split_half()` は項目を 2 つに分け（既定は奇数番目と偶数番目。`first_half` でほかの分け方を指定できる）、半分ずつの
+  得点の相関、Spearman–Brown の係数、Flanagan–Rulon / Guttman の係数を返す。最後の係数は 2 つの半分の分散が等しい
+  ことを仮定しない。値は分け方によって変わる。
+- `guttman_lambda()` は Guttman の 6 つの下界を返す。`lambda3` は α 係数で、`lambda2` はそれを下回らない。`lambda4` は
+  半分ずつへのすべての分け方での折半係数の最大（ここでは α の 0.761 に対して 0.786）で、その分け方が `max_split` に
+  入る。最大の分け方は標本の偶然に乗るので、項目が多く回答者が少ないと信頼性を過大に推定することがある。
+  `mean_split_half`、`min_split_half` と並べて読む。20 項目を超えると分け方を無作為に選び（`rng`）、`exhaustive` が
+  `False` になる。
+- `conditional_sem()` は合計得点ごとの測定標準誤差を返す。`"lord"`（既定）は 0 / 1 項目の二項誤差。`"keats"` は
+  その平均が信頼性係数（`reliability` を与えなければ α）と合うように尺度を直す。`"anova"`、`"feldt_qualls"`、
+  `"mollenkopf"`、`"thorndike"` は項目間、またはテストの部分（`parts`）の間の分散から求め、順序のある項目にも使える。
+  誤差は尺度の中央で最も大きく、0 / 1 項目では両端の得点で 0 になる。
+- `confidence_level` を与えると、得点 ± $z$ × CSEM の `lower` と `upper` が加わる。帯は尺度の端で打ち切らない。
+  `csem.sem` は、条件付きの値を平均した全体の測定標準誤差。
+
+## 7. 観測得点による DIF
 
 flexpyctt は IRT モデルを推定せずに DIF のある項目を探せる。回答者を合計得点（または `anchor_items` の合計、外部の
 `matching` 変数）でそろえ、得点ごとに群を比べる。`mantel_haenszel()` は Mantel–Haenszel の $\chi^2$、共通オッズ比
@@ -195,7 +229,34 @@ print(lr.table.loc[lr.table["flagged"], ["item", "chi2", "delta_r2", "jodoin_gie
   q17。効果量は無視できる大きさ）。p 値だけでなく効果量も見る。
 - マッチングに使う項目は欠測がないこと。欠測のある行は先に除く。
 
-## 7. エラーと警告
+同じ問いを別の面から見る道具が、ほかに 4 つある。
+
+```python
+from flexpyctt import delta_plot, sibtest, standardization
+
+std = standardization(dif_df, group=dif_group, focal="focal", purify=True)
+print(std.table.loc[std.table["flagged"], ["item", "std_p_dif", "delta", "effect_size_class"]])
+sib = sibtest(dif_df, group=dif_group, focal="focal", purify=True, p_adjust="holm")
+print(sib.table.loc[sib.table["flagged"], ["item", "beta", "se", "adj_p"]].round(3))
+plot = delta_plot(dif_df, group=dif_group, focal="focal", purify=True)
+print(plot.table.loc[plot.table["flagged"], ["item", "delta_reference", "delta_focal", "distance"]])
+print(round(plot.intercept, 3), round(plot.slope, 3), round(plot.threshold, 3))
+```
+
+- `standardization()`（0 / 1 項目）は記述的な指標を返す。`std_p_dif` は、焦点群の回答者と、同じ得点の参照群の回答者との
+  正答率の差で、割合の尺度で表す（ここでは q03 と q07 が −0.16）。検定はなく、$|\text{STD P-DIF}|$ が `threshold`
+  （0.1）を超えた項目を検出する。分類は 0.05 未満が A、0.1 以上が C。`standardized_mean_difference()` は順序のある
+  項目での同じ指標で、標準誤差と $z$ 検定がつく。
+- `sibtest()` はほかの項目でそろえ、群の能力差の分だけ比較を補正する（Mantel–Haenszel 検定はこの補正をしない）。
+  符号の向きは逆で、$\hat\beta>0$ が参照群に有利なことを表す。順序のある項目にも使える。
+- `delta_plot()` はマッチング得点を使わない。2 つの群での項目の難しさをデルタの尺度で比べ、プロットの主軸から遠い
+  項目を検出する（`distance`。負の値は、ほかの項目から予測されるより焦点群にとって難しいこと）。少ない回答者でも
+  使えるが、項目の識別力が違うと能力の差を DIF と取り違えることがある。小標本で使い、そうでなければマッチングする
+  方法を選ぶ。
+- 符号の向きは道具によって違う。項目が焦点群にとって難しいとき、`delta`（$\Delta_{MH}$）、`std_p_dif`、`smd`、
+  `distance` は負に、`beta` は正になる。
+
+## 8. エラーと警告
 
 flexpyctt が意図して送出する例外は `FlexpycttError`、警告は `FlexpycttWarning` を継承する（`flexpyctt.errors`）。
 
