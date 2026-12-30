@@ -19,6 +19,7 @@ __all__ = [
     "logistic_fit",
     "mantel_haenszel_item",
     "mantel_item",
+    "sibtest_item",
     "standardization_item",
 ]
 
@@ -347,6 +348,93 @@ def standardization_item(
         "p_focal": float((n_f * p_fs).sum() / n_f.sum()),
         "p_reference": float((n_f * p_rs).sum() / n_f.sum()),
     }
+
+
+def _coefficient_alpha(values: np.ndarray) -> float:
+    cov = np.atleast_2d(np.cov(values, rowvar=False))
+    k = cov.shape[0]
+    total = float(cov.sum())
+    if k < 2 or total <= 0.0:
+        return float("nan")
+    return float(k / (k - 1) * (1.0 - np.trace(cov) / total))
+
+
+def sibtest_item(
+    y: np.ndarray,
+    member: np.ndarray,
+    matching: np.ndarray,
+    *,
+    min_count: int,
+    weights: str,
+    regression_correction: bool,
+) -> dict[str, float]:
+    r"""SIBTEST :math:`\hat\beta` and its standard error for one item (Shealy & Stout, 1993).
+
+    ``matching`` is the respondents x items array of the matching subtest (the studied item
+    left out); its row sum :math:`X` forms the strata. With :math:`\bar Y_{gk}`, :math:`s^2_{gk}`
+    and :math:`N_{gk}` the mean, variance and count of the studied score in group :math:`g`
+    at :math:`X=k`,
+
+    .. math::
+        \hat\beta=\sum_k\hat p_k\,(\bar Y^{*}_{Rk}-\bar Y^{*}_{Fk}),\qquad
+        \hat\sigma(\hat\beta)=\Bigl[\sum_k\hat p_k^2\Bigl(\frac{s^2_{Rk}}{N_{Rk}}
+        +\frac{s^2_{Fk}}{N_{Fk}}\Bigr)\Bigr]^{1/2},
+
+    over the valid strata, with the regression correction
+
+    .. math::
+        \bar Y^{*}_{gk}=\bar Y_{gk}+\hat M_{gk}\,(\hat V_k-\hat V_{gk}),\quad
+        \hat V_{gk}=\frac{\bar X_g+\hat\rho_g\,(k-\bar X_g)}{n},\quad
+        \hat V_k=\tfrac12(\hat V_{Rk}+\hat V_{Fk}),\quad
+        \hat M_{gk}=\frac{\bar Y_{g,k^+}-\bar Y_{g,k^-}}{\hat V_{g,k^+}-\hat V_{g,k^-}},
+
+    :math:`n` the number of matching items, :math:`\hat\rho_g` coefficient alpha of the matching
+    subtest in group :math:`g` and :math:`k^-, k^+` the observed scores next to :math:`k`.
+    """
+    nan = {"beta": np.nan, "se": np.nan, "n_strata": 0.0}
+    total = matching.sum(axis=1)
+    scores, strata = np.unique(total, return_inverse=True)
+    strata = np.asarray(strata, dtype=np.int64).ravel()
+    n_strata = scores.size
+    if n_strata < 3:
+        return nan
+    focal = member == 1
+    mean = np.full((2, n_strata), np.nan)
+    variance = np.full((2, n_strata), np.nan)
+    count = np.zeros((2, n_strata))
+    true_score = np.zeros((2, n_strata))
+    n_items = matching.shape[1]
+    for g, rows in enumerate((~focal, focal)):
+        count[g] = np.bincount(strata[rows], minlength=n_strata)
+        sums = np.bincount(strata[rows], weights=y[rows], minlength=n_strata)
+        squares = np.bincount(strata[rows], weights=y[rows] ** 2, minlength=n_strata)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            mean[g] = sums / count[g]
+            variance[g] = np.where(
+                count[g] > 1, (squares - count[g] * mean[g] ** 2) / (count[g] - 1), np.nan
+            )
+        variance[g] = np.where(variance[g] < 1e-14, 0.0, variance[g])  # constant scores
+        centre = float(total[rows].mean())
+        rho = _coefficient_alpha(matching[rows])
+        true_score[g] = (centre + rho * (scores - centre)) / n_items
+    valid = (count > min_count).all(axis=0) & (variance > 0.0).all(axis=0)
+    valid[[0, -1]] = False
+    adjusted = mean.copy()
+    if regression_correction:
+        target = true_score.mean(axis=0)
+        slope = np.full((2, n_strata), np.nan)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            slope[:, 1:-1] = (mean[:, 2:] - mean[:, :-2]) / (true_score[:, 2:] - true_score[:, :-2])
+        adjusted = mean + slope * (target - true_score)
+        valid &= np.isfinite(adjusted).all(axis=0)
+    if not valid.any():
+        return nan
+    weight = count[1] if weights == "focal" else count.sum(axis=0)
+    weight = np.where(valid, weight, 0.0)
+    weight = weight / weight.sum()
+    beta = float((weight[valid] * (adjusted[0, valid] - adjusted[1, valid])).sum())
+    se = float(np.sqrt((weight[valid] ** 2 * (variance[:, valid] / count[:, valid]).sum(0)).sum()))
+    return {"beta": beta, "se": se, "n_strata": float(valid.sum())}
 
 
 def chi2_sf(stat: np.ndarray, df: np.ndarray | int) -> np.ndarray:

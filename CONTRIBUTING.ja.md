@@ -40,7 +40,7 @@ flexpyctt は関連する 3 つのパッケージの 1 つで、それぞれが�
 - すべての変更は PR で入れる。`main` と `develop` はルールセットで保護されていて、CI（`test (3.12/3.13)`）と
   `pr-rules` が通るまでマージできない。
 - PR はリポジトリのオーナーがレビューしてからマージする（自動マージはしない）。
-- 数値計算のコードを変えるときは、R（lavaan, psych, ltm, polycor, EFAtools, EFA.dimensions, sirt, difR, csemTools）との照合テストが通ること。参照値は
+- 数値計算のコードを変えるときは、R（lavaan, psych, ltm, polycor, EFAtools, EFA.dimensions, sirt, difR, csemTools, mirt）との照合テストが通ること。参照値は
   `tests/reference/` にコミットしてあり、CI では R を実行しない。
 
 ## リリース

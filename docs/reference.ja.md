@@ -383,13 +383,55 @@ $T$ の平均）、`proportion_group_1` … `proportion_group_<n_groups>`（得�
 群は $T$ の分位点で、R の `cut(T, quantile(T, 0:G / G), include.lowest = TRUE)` と同じく区切る（同点は同じ群に
 入る）。分位点が重なると `SpecificationError`（群の数を減らす）。
 
+### `conditional_sem`
+
+```text
+conditional_sem(data, *, method="lord", parts=None, degree=2, reliability=None,
+                confidence_level=None) -> CSEMResult
+```
+
+$J$ 項目の合計得点 $x$ ごとの条件付き測定標準誤差（CSEM）: $\mathrm{CSEM}(x)=\sqrt{\hat\sigma^2_{E\mid x}}$。
+合計得点には全項目が必要なので、欠測のある行は除く。
+
+| `method` | $\hat\sigma^2_{E\mid x}$ | 項目 |
+|---|---|---|
+| `"lord"` | $x(J-x)/(J-1)$。二項誤差モデル（Lord, 1955） | 0 / 1 |
+| `"keats"` | Lord の分散に $(1-\rho_{XX'})/(1-\mathrm{KR21})$ を掛ける（Keats, 1957）。$\rho_{XX'}$ は `reliability` を与えなければ KR-20 | 0 / 1 |
+| `"anova"` | $\frac{J}{J-1}\sum_j s^2_{j\mid x}$。合計が $x$ の回答者の中での項目の分散（Feldt, Steffen & Gupta, 1985） | 任意 |
+| `"feldt_qualls"` | $k$ 個の部分得点による $\frac{k}{k-1}\sum_i[(X_{pi}-\bar X_{\cdot i})-(\bar X_{p\cdot}-\bar X_{\cdot\cdot})]^2$ の、合計が $x$ の回答者での平均（Feldt & Qualls, 1996） | 任意 |
+| `"mollenkopf"` | 同じ個人ごとの推定値を、合計得点の `degree` 次の多項式に回帰する。負の当てはめ値は 0 にする（Mollenkopf, 1949） | 任意 |
+| `"thorndike"` | 合計が $x$ の回答者の中での、2 つの折半テストの差の分散（Thorndike, 1951） | 任意 |
+
+| 引数 | 既定値 | 説明 |
+|---|---|---|
+| `data` | | 回答者 x 項目の項目得点（DataFrame または配列）。2 項目以上 |
+| `method` | `"lord"` | 推定法（上の表） |
+| `parts` | `None` | `"feldt_qualls"`・`"mollenkopf"`・`"thorndike"`: 各部分の項目（名前または 0 始まりの位置）。すべての項目がちょうど 1 つの部分に入り、部分の長さは等しい。既定では各項目が 1 つの部分。`"thorndike"` はちょうど 2 つの部分が必要で、既定はない |
+| `degree` | `2` | `"mollenkopf"`: 多項式の次数 |
+| `reliability` | `None` | `"keats"`: $\rho_{XX'}$（[0, 1)） |
+| `confidence_level` | `None` | 表に信頼帯 $x\pm z\,\mathrm{CSEM}(x)$ を `lower`・`upper` として加える（得点範囲の端で打ち切らない） |
+
+csemTools: `csemBinom()`, `csemFSG()`, `csemFeldtQualls()`, `csemMF()`, `csemThorndike()`。
+
+### `CSEMResult`
+
+| 属性 | 型 | 説明 |
+|---|---|---|
+| `table` | DataFrame | 合計得点ごとに 1 行（インデックスは `score`）: `n`、`csem`、`confidence_level` を与えたときは `lower`・`upper`。`"lord"` と `"keats"` は 0 から $J$ までのすべての得点、ほかは観測された得点。`"anova"` と `"thorndike"` では、回答者が 1 人の得点の `csem` は NaN |
+| `method` | str | 使った推定法 |
+| `sem` | float | 推定値のある得点にわたる $\sqrt{\sum_x n_x\mathrm{CSEM}(x)^2/\sum_x n_x}$ |
+| `n_items`, `n_obs` | int | 項目数と、使った（欠測のない）回答者数 |
+| `reliability`, `kr21` | float または None | `"keats"`: 使った信頼性と KR-21 |
+| `coefficients` | ndarray または None | `"mollenkopf"`: 多項式の係数（定数項から） |
+| `confidence_level` | float または None | 信頼帯の水準（指定したとき） |
+
 ## 観測得点による特異項目機能（DIF）
 
 インポート: `from flexpyctt import mantel_haenszel, ...`。IRT モデルを使わない DIF の検出で、回答者を
 観測得点でそろえ（マッチング）、マッチング得点の値ごとに群を比べる。推定済みの多母集団モデルによる DIF の検定は
 flexpyirt の [`FitResult.dif`](https://takuizum.github.io/flexpyirt/ja/reference/#fitresult) を参照。
 
-4 つの関数に共通の引数:
+関数に共通の引数（`standardization` と `sibtest` は違いを各項目に示す）:
 
 | 引数 | 既定値 | 説明 |
 |---|---|---|
@@ -481,16 +523,63 @@ $\Delta R^2$ だけによる Zumbo & Thomas（区切り 0.13、0.26）と Jodoin
 （大きいほうのモデルの $G$ と $SG$ の係数。その項がなければ NaN）, `p`, `adj_p`, `flagged`。回帰が収束しない
 とき（分離など）は `ConvergenceWarning` を出す。
 
+### `standardization`
+
+```text
+standardization(data, *, group, focal, items=None, anchor_items=None, matching=None,
+                purify=False, max_iter=10, weights="focal", threshold=0.1) -> DIFResult
+```
+
+0 / 1 項目・2 群の標準化法による DIF（Dorans & Kulick, 1986）。マッチング得点 $s$ での焦点群・参照群の正答率を
+$P_{Fs}, P_{Rs}$ として、両群がいる得点にわたり
+$\mathrm{STD\ P\text{-}DIF}=\sum_sK_s(P_{Fs}-P_{Rs})/\sum_sK_s$。`weights` は $K_s$ を $s$ での焦点群
+（`"focal"`）、参照群（`"reference"`）、全体（`"total"`）の人数にする。負の値は、その項目が焦点群にとって
+難しいことを表す。`p_focal` と `p_reference` は $P_F$ と、参照群の正答率を焦点群の得点分布に標準化した
+$P_R^{*}$。`odds_ratio` は $[P_R^{*}/(1-P_R^{*})]/[P_F/(1-P_F)]$、`delta` はその対数の $-2.35$ 倍
+（Dorans & Holland, 1993）。検定はなく、`p_adjust` と `alpha` もない。項目は（純化でも）
+$\lvert\mathrm{STD\ P\text{-}DIF}\rvert>$ `threshold` のときに検出される。効果量の分類は 0.05 以下が A、
+0.10 以下が B、それを超えると C（Dorans, Schmitt & Bleistein, 1992）。difR: `difStd()`。
+
+`table` の列: `item`, `std_p_dif`, `p_focal`, `p_reference`, `odds_ratio`, `delta`,
+`effect_size_class`, `flagged`。
+
+### `sibtest`
+
+```text
+sibtest(data, *, group, focal, items=None, anchor_items=None, purify=False, max_iter=10,
+        p_adjust="none", alpha=0.05, min_count=5, weights="total",
+        regression_correction=True) -> DIFResult
+```
+
+2 群の一様 DIF を調べる SIBTEST。0 / 1 または順序のある項目に使える（Shealy & Stout, 1993; Chang, Mazzeo &
+Roussos, 1996）。ほかの関数と違い、マッチング得点 $X$ はアンカー項目の合計から検定する項目を**除いた**もので
+（ほかに 2 項目以上が必要）、外部の `matching` は使えない。$X=k$ での検定項目の平均得点を
+$\bar Y_{Rk}, \bar Y_{Fk}$ として、$\hat\beta=\sum_k\hat p_k(\bar Y^{*}_{Rk}-\bar Y^{*}_{Fk})$、標準誤差は
+$[\sum_k\hat p_k^2(s^2_{Rk}/N_{Rk}+s^2_{Fk}/N_{Fk})]^{1/2}$、$\chi^2=(\hat\beta/SE)^2$ は自由度 1。
+$\hat\beta>0$ は、その項目が参照群に有利であることを表す。回帰補正（`regression_correction=True`）は各平均を
+共通の真の得点での値に直す: $\bar Y^{*}_{gk}=\bar Y_{gk}+\hat M_{gk}(\hat V_k-\hat V_{gk})$。ここで
+$\hat V_{gk}=[\bar X_g+\hat\rho_g(k-\bar X_g)]/n$（$\hat\rho_g$ は群 $g$ での $n$ 個のマッチング項目の α 係数）、
+$\hat V_k$ は 2 群の平均、$\hat M_{gk}$ は隣り合う得点の間の傾き。`weights` は $\hat p_k$ を全回答者
+（`"total"`）または焦点群（`"focal"`）からとる。
+
+層を使うのは、両群に `min_count` 人を超える回答者がいて、そこでの検定項目の得点が一定でなく、観測された $X$ の
+最小・最大でなく、（補正を使うときは）隣り合う 2 つの得点に両群がいる場合。mirt: `SIBTEST()`（`Jmin`,
+`pk_focal`, `correction`）、difR: `difSIBTEST()`。mirt は隣の得点にいない群の平均を 0 として使うが、ここでは
+その層を除く。Crossing SIBTEST と項目束は実装していない。
+
+`table` の列: `item`, `beta`, `se`, `chi2`, `n_strata`（使った層の数）, `p`, `adj_p`, `flagged`。使える層が
+ないとき `beta` は NaN。
+
 ### `DIFResult`
 
 | 属性 | 型 | 説明 |
 |---|---|---|
-| `table` | DataFrame | 検定した項目ごとに 1 行（列は上の各関数を参照）。`flagged` は `adj_p < alpha` |
+| `table` | DataFrame | 検定した項目ごとに 1 行（列は上の各関数を参照）。`flagged` は `adj_p < alpha`（`standardization` では `threshold` を超えたか） |
 | `flagged_items` | list[str] | `table` で検出された項目 |
 | `anchor_items` | list[str] | 最後の段階でマッチング得点を作った項目（`matching` を使ったときは空） |
 | `n_iter`, `converged` | int, bool | 純化の反復回数と、検出された項目の組が繰り返したか（しなければ `ConvergenceWarning`） |
-| `flag_history` | DataFrame | 各段階で検出された項目（補正前の $p<$ `alpha`）。0 行目が最初の検定 |
-| `method` | str | `"mantel_haenszel"`, `"mantel"`, `"generalized_mantel_haenszel"`, `"logistic"` |
+| `flag_history` | DataFrame | 各段階で検出された項目（補正前の $p<$ `alpha`。`standardization` では `threshold` を超えたか）。0 行目が最初の検定 |
+| `method` | str | `"mantel_haenszel"`, `"mantel"`, `"generalized_mantel_haenszel"`, `"logistic"`, `"standardization"`, `"sibtest"` |
 
 ---
 

@@ -7,7 +7,9 @@ groups), :func:`generalized_mantel_haenszel` (several focal groups, or nominal c
 the total score of the anchor items, the studied item included, or on an external matching
 variable; every distinct value is a stratum. With ``purify=True`` the items flagged at one step
 leave the matching score of the next until the flagged set repeats (Holland & Thayer, 1988;
-difR's ``purify = TRUE``). No IRT model is involved and nothing here imports JAX.
+difR's ``purify = TRUE``). :func:`sibtest` (0 / 1 or ordered items, two groups) matches on the
+anchor items without the studied item and corrects the comparison for the difference between
+the groups' ability distributions. No IRT model is involved and nothing here imports JAX.
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ __all__ = [
     "logistic_dif",
     "mantel",
     "mantel_haenszel",
+    "sibtest",
     "standardization",
 ]
 
@@ -67,7 +70,7 @@ class DIFResult:
         test on the initial anchors), one column per studied item.
     method : str
         ``"mantel_haenszel"``, ``"mantel"``, ``"generalized_mantel_haenszel"``,
-        ``"logistic"`` or ``"standardization"``.
+        ``"logistic"``, ``"standardization"`` or ``"sibtest"``.
     """
 
     table: pd.DataFrame
@@ -1001,3 +1004,170 @@ def standardization(
         "effect_size_class": classes,
     }
     return _result(prep, columns, run, p_adjust="none", alpha=0.05, method="standardization")
+
+
+# ---------------------------------------------------------------------------------------------
+# SIBTEST
+# ---------------------------------------------------------------------------------------------
+
+
+def sibtest(
+    data: pd.DataFrame | np.ndarray,
+    *,
+    group: GroupLabels,
+    focal: object,
+    items: Sequence[str] | None = None,
+    anchor_items: Sequence[str] | None = None,
+    purify: bool = False,
+    max_iter: int = 10,
+    p_adjust: PAdjust = "none",
+    alpha: float = 0.05,
+    min_count: int = 5,
+    weights: Literal["total", "focal"] = "total",
+    regression_correction: bool = True,
+) -> DIFResult:
+    r"""SIBTEST for uniform DIF, two groups (Shealy & Stout, 1993).
+
+    Respondents are stratified on :math:`X`, the total of the matching items without the
+    studied item. With :math:`\bar Y_{Rk}, \bar Y_{Fk}` the mean studied score of the reference
+    and focal respondents at :math:`X=k`,
+
+    .. math::
+        \hat\beta=\sum_k\hat p_k\,(\bar Y^{*}_{Rk}-\bar Y^{*}_{Fk}),\qquad
+        \hat\sigma(\hat\beta)=\Bigl[\sum_k\hat p_k^2\Bigl(\frac{s^2_{Rk}}{N_{Rk}}
+        +\frac{s^2_{Fk}}{N_{Fk}}\Bigr)\Bigr]^{1/2},\qquad
+        \chi^2=\bigl(\hat\beta/\hat\sigma(\hat\beta)\bigr)^2\ (1\ \mathrm{df}),
+
+    with :math:`\hat p_k` the proportion of respondents at :math:`k` among the valid strata.
+    :math:`\hat\beta>0` means the item favours the reference group. Because the groups differ
+    in ability, respondents with the same :math:`X` do not have the same expected true score;
+    the regression correction replaces each mean by its value at a common true score,
+
+    .. math::
+        \bar Y^{*}_{gk}=\bar Y_{gk}+\hat M_{gk}\,(\hat V_k-\hat V_{gk}),\quad
+        \hat V_{gk}=\frac{\bar X_g+\hat\rho_g\,(k-\bar X_g)}{n},\quad
+        \hat V_k=\tfrac12(\hat V_{Rk}+\hat V_{Fk}),\quad
+        \hat M_{gk}=\frac{\bar Y_{g,k^+}-\bar Y_{g,k^-}}{\hat V_{g,k^+}-\hat V_{g,k^-}},
+
+    where :math:`n` is the number of matching items, :math:`\hat\rho_g` coefficient alpha of
+    the matching subtest in group :math:`g` (Kelley's regression of true on observed score) and
+    :math:`k^-, k^+` the observed scores next to :math:`k`. Ordered polytomous items use the
+    same estimator on their item scores (Chang, Mazzeo & Roussos, 1996).
+
+    A stratum is valid when both groups have more than ``min_count`` respondents and a
+    non-constant studied score there, it is neither the lowest nor the highest observed
+    :math:`X`, and (with the correction) both groups occur at the two neighbouring scores.
+    This is mirt's ``SIBTEST()``, which difR's ``difSIBTEST()`` calls.
+
+    Parameters
+    ----------
+    data : pandas.DataFrame or numpy.ndarray
+        Respondents x items of numeric item scores (0 / 1 or ordered categories). No missing
+        values on the items used.
+    group : pandas.Series, numpy.ndarray or sequence
+        Group label of each respondent.
+    focal : object
+        Label of the focal group; every other respondent is in the reference group.
+    items : sequence of str, optional
+        Items to test (default: all).
+    anchor_items : sequence of str, optional
+        Items of the matching subtest (default: all). The studied item is never part of its
+        own matching score; at least two other items are needed.
+    purify : bool, default False
+        Iterative purification: items flagged (unadjusted ``p < alpha``) leave the anchors and
+        the tests are repeated until the flagged set repeats or ``max_iter`` is reached.
+    max_iter : int, default 10
+        Maximum number of purification iterations.
+    p_adjust : {"none", "holm", "BH"}, default "none"
+        Adjustment of the final p-values over the studied items.
+    alpha : float, default 0.05
+        Significance level for ``flagged`` and purification.
+    min_count : int, default 5
+        Strata where a group has ``min_count`` respondents or fewer are left out (mirt's
+        ``Jmin``). At least 2.
+    weights : {"total", "focal"}, default "total"
+        :math:`\hat p_k` from all respondents (mirt's default) or from the focal group (Shealy
+        & Stout's choice; mirt's ``pk_focal = TRUE``).
+    regression_correction : bool, default True
+        Apply the regression correction. Without it :math:`\bar Y^{*}_{gk}=\bar Y_{gk}`.
+
+    Returns
+    -------
+    DIFResult
+        ``table`` columns: ``item``, ``beta``, ``se``, ``chi2``, ``n_strata`` (valid strata),
+        ``p``, ``adj_p``, ``flagged``. ``beta`` is NaN when no stratum is valid.
+
+    Raises
+    ------
+    SpecificationError
+        Missing responses, an unknown item or focal label, fewer than two matching items for a
+        studied item, or inconsistent options.
+
+    Notes
+    -----
+    mirt computes :math:`\hat M_{gk}` with a mean of 0 for a group that does not occur at a
+    neighbouring score; such strata are left out here instead. Crossing SIBTEST (Li & Stout,
+    1996; Chalmers, 2018) and item bundles are not implemented.
+
+    References
+    ----------
+    Chang, H.-H., Mazzeo, J., & Roussos, L. (1996). Detecting DIF for polytomously scored items:
+    An adaptation of the SIBTEST procedure. *Journal of Educational Measurement, 33*(3),
+    333–353.
+
+    Shealy, R., & Stout, W. (1993). A model-based standardization approach that separates true
+    bias/DIF from group ability differences and detects test bias/DTF as well as item bias/DIF.
+    *Psychometrika, 58*(2), 159–194.
+    """
+    if weights not in ("total", "focal"):
+        raise SpecificationError(f"Unknown weights={weights!r}; use 'total' or 'focal'.")
+    if isinstance(min_count, bool) or not isinstance(min_count, (int, np.integer)) or min_count < 2:
+        raise SpecificationError(f"min_count must be an integer of at least 2, got {min_count!r}.")
+    prep = _prepare(
+        data,
+        group,
+        [focal],
+        items=items,
+        anchor_items=anchor_items,
+        matching=None,
+        purify=purify,
+        max_iter=max_iter,
+        p_adjust=p_adjust,
+        alpha=alpha,
+        what="sibtest()",
+    )
+
+    def statistic(anchors: np.ndarray) -> dict[str, np.ndarray]:
+        rows = []
+        for j in prep.tested:
+            match = anchors[anchors != j]
+            if match.size < 2:
+                raise SpecificationError(
+                    f"sibtest() needs at least two matching items besides {prep.names[j]!r}, "
+                    f"got {match.size}."
+                )
+            rows.append(
+                _dif.sibtest_item(
+                    prep.values[:, j],
+                    prep.member,
+                    prep.values[:, match],
+                    min_count=int(min_count),
+                    weights=weights,
+                    regression_correction=regression_correction,
+                )
+            )
+        stats = {key: np.array([r[key] for r in rows]) for key in rows[0]}
+        with np.errstate(divide="ignore", invalid="ignore"):
+            stats["chi2"] = (stats["beta"] / stats["se"]) ** 2
+        stats["p"] = _dif.chi2_sf(stats["chi2"], 1)
+        return stats
+
+    run = _run(prep, statistic, purify=purify, max_iter=max_iter, alpha=alpha)
+    stats = run[0]
+    columns: dict[str, np.ndarray | list[str | None]] = {
+        "beta": stats["beta"],
+        "se": stats["se"],
+        "chi2": stats["chi2"],
+        "n_strata": stats["n_strata"].astype(np.int64),
+    }
+    return _result(prep, columns, run, p_adjust=p_adjust, alpha=alpha, method="sibtest")

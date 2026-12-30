@@ -8,7 +8,7 @@
 flexpyctt は、IRT モデルを推定する [flexpyirt](https://pypi.org/project/flexpyirt/) と対になるパッケージです。
 flexpyirt をインストールすると flexpyctt も入ります。モデルを推定しない場合は flexpyctt だけをインストールできます。
 
-- **R と数値照合済み**: 結果を lavaan、psych、ltm、polycor、EFAtools、EFA.dimensions、sirt、difR と数値で比べています
+- **R と数値照合済み**: 結果を lavaan、psych、ltm、polycor、EFAtools、EFA.dimensions、sirt、difR、csemTools、mirt と数値で比べています
   （[精度と検証](https://takuizum.github.io/flexpyirt/ja/accuracy/)）。
 - **軽い**: コンパイルも 64 ビットの設定も要りません。
 
@@ -26,7 +26,8 @@ flexpyirt をインストールすると flexpyctt も入ります。モデル�
 | DETECT | `detect()`、`exploratory_detect()`（条件付き共分散、DETECT、ASSI、RATIO） | sirt |
 | DIMTEST | `dimtest()`（ブートストラップによるバイアス補正） | シミュレーション |
 | 古典的項目分析 | `score_responses()`（正答キーによる採点）、`item_analysis()`（困難度、項目–合計・項目–残りの相関: 点双列相関または双列・多分系列相関）、`coefficient_alpha()`（α / KR-20、標準化 α、Feldt の信頼区間、項目を除いたときの α）、`coefficient_omega()`（ω total。Pearson またはポリコリック相関）、`distractor_analysis()`（得点群ごとの選択肢の統計量） | psych、ltm、polycor |
-| 観測得点による DIF | `mantel_haenszel()`（χ²、共通オッズ比、ETS のデルタと A / B / C 分類）、`mantel()`（順序のある項目、Liu–Agresti のオッズ比）、`generalized_mantel_haenszel()`（多群、名義カテゴリ）、`logistic_dif()`（均一・不均一、Nagelkerke の ΔR²）。マッチング得点の純化つき | difR、`mantelhaen.test` |
+| 条件付き測定標準誤差 | `conditional_sem()`: 合計得点ごとの測定の標準誤差。Lord の二項誤差モデル、Keats の補正、得点群内の分散分析（Feldt・Steffen・Gupta）、Feldt–Qualls の部分テスト法、Mollenkopf の多項式平滑化、Thorndike の折半差得点法。得点 ± z·CSEM の信頼帯 | csemTools |
+| 観測得点による DIF | `mantel_haenszel()`（χ²、共通オッズ比、ETS のデルタと A / B / C 分類）、`mantel()`（順序のある項目、Liu–Agresti のオッズ比）、`generalized_mantel_haenszel()`（多群、名義カテゴリ）、`logistic_dif()`（均一・不均一、Nagelkerke の ΔR²）、`standardization()`（STD P-DIF、標準化オッズ比）、`sibtest()`（回帰補正つきの SIBTEST。2 値または順序のある項目）。マッチング得点の純化つき | difR、mirt、`mantelhaen.test` |
 
 ## インストール
 

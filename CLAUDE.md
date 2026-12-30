@@ -20,7 +20,7 @@
 
 ## 最優先の原則
 
-1. **正しさ > 速さ > 機能の多さ。** 各機能は R（lavaan・psych・ltm・polycor・EFAtools・EFA.dimensions・sirt・difR・csemTools）と
+1. **正しさ > 速さ > 機能の多さ。** 各機能は R（lavaan・psych・ltm・polycor・EFAtools・EFA.dimensions・sirt・difR・csemTools・mirt）と
    数値照合するテストが通るまで「完成」としない。R の焼き直しではなく数式から実装し、R は検証の参照値としてのみ使う。
 2. **機能を水増ししない。** 未検証の機能を README に載せない。
 3. **JAX も flexpyirt も import しない。** 乱数は `rng`（`numpy.random.Generator` または整数のシード）で受け取る。

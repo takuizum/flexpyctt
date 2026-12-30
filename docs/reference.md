@@ -417,6 +417,49 @@ total-score groups from low to high, cut at the quantiles of $T$ as R's
 `cut(T, quantile(T, 0:G / G), include.lowest = TRUE)` (ties stay in one group). Raises
 `SpecificationError` when the quantiles are not distinct (use fewer groups).
 
+### `conditional_sem`
+
+```text
+conditional_sem(data, *, method="lord", parts=None, degree=2, reliability=None,
+                confidence_level=None) -> CSEMResult
+```
+
+Conditional standard error of measurement (CSEM) at each total score $x$ of $J$ items:
+$\mathrm{CSEM}(x)=\sqrt{\hat\sigma^2_{E\mid x}}$. Rows with a missing score are dropped (a total
+score needs every item).
+
+| `method` | $\hat\sigma^2_{E\mid x}$ | Items |
+|---|---|---|
+| `"lord"` | $x(J-x)/(J-1)$, the binomial error model (Lord, 1955) | 0 / 1 |
+| `"keats"` | Lord's variance times $(1-\rho_{XX'})/(1-\mathrm{KR21})$ (Keats, 1957); $\rho_{XX'}$ is KR-20 unless `reliability` is given | 0 / 1 |
+| `"anova"` | $\frac{J}{J-1}\sum_j s^2_{j\mid x}$, the item variances among the respondents with total $x$ (Feldt, Steffen & Gupta, 1985) | any |
+| `"feldt_qualls"` | Mean over the respondents with total $x$ of $\frac{k}{k-1}\sum_i[(X_{pi}-\bar X_{\cdot i})-(\bar X_{p\cdot}-\bar X_{\cdot\cdot})]^2$ from $k$ part scores (Feldt & Qualls, 1996) | any |
+| `"mollenkopf"` | The same per-respondent estimates regressed on a polynomial of degree `degree` in the total score; negative fitted values become 0 (Mollenkopf, 1949) | any |
+| `"thorndike"` | Variance of the difference between two half tests among the respondents with total $x$ (Thorndike, 1951) | any |
+
+| Argument | Default | Description |
+|---|---|---|
+| `data` | | Respondents x items of item scores (DataFrame or array). At least two items |
+| `method` | `"lord"` | The estimator, see above |
+| `parts` | `None` | `"feldt_qualls"`, `"mollenkopf"`, `"thorndike"`: the items (names or 0-based positions) of each part. Every item is in exactly one part and the parts have equal length. Default: each item is its own part; `"thorndike"` needs exactly two parts and has no default |
+| `degree` | `2` | `"mollenkopf"`: degree of the polynomial |
+| `reliability` | `None` | `"keats"`: $\rho_{XX'}$ in [0, 1) |
+| `confidence_level` | `None` | Adds the band $x\pm z\,\mathrm{CSEM}(x)$ to the table as `lower` and `upper` (not cut off at the ends of the score scale) |
+
+csemTools: `csemBinom()`, `csemFSG()`, `csemFeldtQualls()`, `csemMF()`, `csemThorndike()`.
+
+### `CSEMResult`
+
+| Attribute | Type | Description |
+|---|---|---|
+| `table` | DataFrame | One row per total score (index `score`): `n`, `csem`, and `lower` / `upper` with `confidence_level`. `"lord"` and `"keats"` list every score from 0 to $J$, the other methods the observed scores. `csem` is NaN for `"anova"` and `"thorndike"` at a score with a single respondent |
+| `method` | str | The method used |
+| `sem` | float | $\sqrt{\sum_x n_x\mathrm{CSEM}(x)^2/\sum_x n_x}$ over the scores with an estimate |
+| `n_items`, `n_obs` | int | Items and complete respondents used |
+| `reliability`, `kr21` | float or None | `"keats"`: the reliability used and KR-21 |
+| `coefficients` | ndarray or None | `"mollenkopf"`: polynomial coefficients, constant first |
+| `confidence_level` | float or None | Level of the band, if requested |
+
 ## Differential item functioning (observed scores)
 
 Import: `from flexpyctt import mantel_haenszel, ...`. DIF screening without an IRT
@@ -424,7 +467,7 @@ model: respondents are matched on an observed score and the groups are compared 
 matching-score level. For DIF tests based on a fitted multiple-group model, see
 flexpyirt's [`FitResult.dif`](https://takuizum.github.io/flexpyirt/reference/#fitresult).
 
-Arguments shared by the four functions:
+Arguments shared by the functions (`standardization` and `sibtest` list their differences):
 
 | Argument | Default | Description |
 |---|---|---|
@@ -525,16 +568,69 @@ external `matching` may be continuous.
 `adj_p`, `flagged`. A `ConvergenceWarning` is issued when a regression does not converge (for
 example under separation).
 
+### `standardization`
+
+```text
+standardization(data, *, group, focal, items=None, anchor_items=None, matching=None,
+                purify=False, max_iter=10, weights="focal", threshold=0.1) -> DIFResult
+```
+
+Standardization DIF for 0 / 1 items and two groups (Dorans & Kulick, 1986). With $P_{Fs}, P_{Rs}$
+the proportions correct of the focal and reference respondents at matching score $s$,
+$\mathrm{STD\ P\text{-}DIF}=\sum_sK_s(P_{Fs}-P_{Rs})/\sum_sK_s$ over the scores where both groups
+occur; `weights` sets $K_s$ to the number of focal (`"focal"`), reference (`"reference"`) or all
+(`"total"`) respondents at $s$. A negative value means the item is harder for the focal group.
+`p_focal` and `p_reference` are $P_F$ and $P_R^{*}$, the reference proportion standardized to the
+focal score distribution; `odds_ratio` is $[P_R^{*}/(1-P_R^{*})]/[P_F/(1-P_F)]$ and `delta` is
+$-2.35$ times its log (Dorans & Holland, 1993). There is no test and no `p_adjust` or `alpha`: an
+item is flagged, also in purification, when $\lvert\mathrm{STD\ P\text{-}DIF}\rvert>$ `threshold`.
+Effect-size classes: A up to 0.05, B up to 0.10, C above (Dorans, Schmitt & Bleistein, 1992).
+difR: `difStd()`.
+
+`table` columns: `item`, `std_p_dif`, `p_focal`, `p_reference`, `odds_ratio`, `delta`,
+`effect_size_class`, `flagged`.
+
+### `sibtest`
+
+```text
+sibtest(data, *, group, focal, items=None, anchor_items=None, purify=False, max_iter=10,
+        p_adjust="none", alpha=0.05, min_count=5, weights="total",
+        regression_correction=True) -> DIFResult
+```
+
+SIBTEST for uniform DIF, two groups, 0 / 1 or ordered items (Shealy & Stout, 1993; Chang, Mazzeo
+& Roussos, 1996). Unlike the other functions, the matching score $X$ is the total of the anchor
+items **without** the studied item (at least two other items), and there is no external
+`matching`. With $\bar Y_{Rk}, \bar Y_{Fk}$ the mean studied score at $X=k$,
+$\hat\beta=\sum_k\hat p_k(\bar Y^{*}_{Rk}-\bar Y^{*}_{Fk})$, its standard error is
+$[\sum_k\hat p_k^2(s^2_{Rk}/N_{Rk}+s^2_{Fk}/N_{Fk})]^{1/2}$ and $\chi^2=(\hat\beta/SE)^2$ has 1
+df. $\hat\beta>0$ means the item favours the reference group. The regression correction
+(`regression_correction=True`) moves each mean to a common true score,
+$\bar Y^{*}_{gk}=\bar Y_{gk}+\hat M_{gk}(\hat V_k-\hat V_{gk})$, with
+$\hat V_{gk}=[\bar X_g+\hat\rho_g(k-\bar X_g)]/n$ from coefficient alpha $\hat\rho_g$ of the $n$
+matching items in group $g$, $\hat V_k$ the mean of the two groups and $\hat M_{gk}$ the slope
+between the neighbouring scores. `weights` takes $\hat p_k$ from all respondents (`"total"`) or
+from the focal group (`"focal"`).
+
+A stratum is used when both groups have more than `min_count` respondents and a non-constant
+studied score there, it is not the lowest or highest observed $X$, and (with the correction)
+both groups occur at the two neighbouring scores. mirt: `SIBTEST()` (`Jmin`, `pk_focal`,
+`correction`); difR: `difSIBTEST()`. mirt uses a mean of 0 for a group absent from a neighbouring
+score; such strata are left out here. Crossing SIBTEST and item bundles are not implemented.
+
+`table` columns: `item`, `beta`, `se`, `chi2`, `n_strata` (strata used), `p`, `adj_p`, `flagged`.
+`beta` is NaN when no stratum can be used.
+
 ### `DIFResult`
 
 | Attribute | Type | Description |
 |---|---|---|
-| `table` | DataFrame | One row per tested item (columns above); `flagged` is `adj_p < alpha` |
+| `table` | DataFrame | One row per tested item (columns above); `flagged` is `adj_p < alpha` (`standardization`: beyond `threshold`) |
 | `flagged_items` | list[str] | Items flagged in `table` |
 | `anchor_items` | list[str] | Items forming the matching score of the final step (empty with `matching`) |
 | `n_iter`, `converged` | int, bool | Purification iterations and whether the flagged set repeated (`ConvergenceWarning` otherwise) |
-| `flag_history` | DataFrame | Items flagged (unadjusted $p<$ `alpha`) at each step; row 0 is the first test |
-| `method` | str | `"mantel_haenszel"`, `"mantel"`, `"generalized_mantel_haenszel"` or `"logistic"` |
+| `flag_history` | DataFrame | Items flagged (unadjusted $p<$ `alpha`; `standardization`: beyond `threshold`) at each step; row 0 is the first test |
+| `method` | str | `"mantel_haenszel"`, `"mantel"`, `"generalized_mantel_haenszel"`, `"logistic"`, `"standardization"` or `"sibtest"` |
 
 ---
 
