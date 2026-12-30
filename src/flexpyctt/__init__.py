@@ -12,6 +12,7 @@ from flexpyctt.dif import (
     logistic_dif,
     mantel,
     mantel_haenszel,
+    standardization,
 )
 from flexpyctt.dimensionality import (
     ComparisonDataResult,
@@ -85,5 +86,6 @@ __all__ = [
     "parallel_analysis",
     "polychoric",
     "score_responses",
+    "standardization",
     "velicer_map",
 ]

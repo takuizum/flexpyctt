@@ -1,9 +1,10 @@
 """Differential item functioning on observed scores (DESIGN.md §8).
 
 :func:`mantel_haenszel` (0 / 1 items, two groups), :func:`mantel` (ordered polytomous items, two
-groups), :func:`generalized_mantel_haenszel` (several focal groups, or nominal categories) and
-:func:`logistic_dif` (0 / 1 items, uniform and non-uniform DIF). Respondents are matched on the
-total score of the anchor items, the studied item included, or on an external matching
+groups), :func:`generalized_mantel_haenszel` (several focal groups, or nominal categories),
+:func:`logistic_dif` (0 / 1 items, uniform and non-uniform DIF) and :func:`standardization`
+(0 / 1 items, the standardized difference in proportions correct). Respondents are matched on
+the total score of the anchor items, the studied item included, or on an external matching
 variable; every distinct value is a stratum. With ``purify=True`` the items flagged at one step
 leave the matching score of the next until the flagged set repeats (Holland & Thayer, 1988;
 difR's ``purify = TRUE``). No IRT model is involved and nothing here imports JAX.
@@ -29,6 +30,7 @@ __all__ = [
     "logistic_dif",
     "mantel",
     "mantel_haenszel",
+    "standardization",
 ]
 
 PAdjust = Literal["holm", "BH", "none"]
@@ -47,7 +49,9 @@ class DIFResult:
     ----------
     table : pandas.DataFrame
         One row per studied item: ``item``, the statistic and effect sizes of the method,
-        ``p``, ``adj_p`` and ``flagged`` (``adj_p < alpha``).
+        ``p``, ``adj_p`` and ``flagged`` (``adj_p < alpha``). :func:`standardization` has no
+        test: its table has no ``p`` and ``adj_p``, and ``flagged`` is the effect size beyond
+        its threshold.
     anchor_items : list of str
         Items whose total forms the matching score of the final step (after purification; each
         studied item is added to it for its own test). Empty with an external ``matching``.
@@ -58,11 +62,12 @@ class DIFResult:
         Whether purification ended with a repeated flagged set (always ``True`` without
         purification).
     flag_history : pandas.DataFrame
-        Items flagged (unadjusted ``p < alpha``) at each step, one row per step (``0`` is the
+        Items flagged (unadjusted ``p < alpha``; :func:`standardization`: beyond the
+        threshold) at each step, one row per step (``0`` is the
         test on the initial anchors), one column per studied item.
     method : str
-        ``"mantel_haenszel"``, ``"mantel"``, ``"generalized_mantel_haenszel"`` or
-        ``"logistic"``.
+        ``"mantel_haenszel"``, ``"mantel"``, ``"generalized_mantel_haenszel"``,
+        ``"logistic"`` or ``"standardization"``.
     """
 
     table: pd.DataFrame
@@ -219,11 +224,22 @@ Statistic = Callable[[np.ndarray], dict[str, np.ndarray]]
 
 
 def _run(
-    prep: _Prepared, statistic: Statistic, *, purify: bool, max_iter: int, alpha: float
+    prep: _Prepared,
+    statistic: Statistic,
+    *,
+    purify: bool,
+    max_iter: int,
+    alpha: float,
+    flag: Callable[[dict[str, np.ndarray]], np.ndarray] | None = None,
 ) -> tuple[dict[str, np.ndarray], np.ndarray, int, bool, list[np.ndarray]]:
-    """Run ``statistic`` on the anchors, then purify (difR's rule, unadjusted p-values)."""
+    """Run ``statistic`` on the anchors, then purify (difR's rule, unadjusted p-values).
+
+    ``flag`` replaces the rule ``p < alpha`` for methods without a test.
+    """
 
     def significant(stats: dict[str, np.ndarray]) -> np.ndarray:
+        if flag is not None:
+            return flag(stats)
         p = stats["p"]
         return np.isfinite(p) & (p < alpha)
 
@@ -269,9 +285,13 @@ def _result(
         )
     item_names = [prep.names[j] for j in prep.tested]
     table = pd.DataFrame({"item": item_names, **columns})
-    table["p"] = stats["p"]
-    table["adj_p"] = _dif.adjust_p(stats["p"], p_adjust)
-    table["flagged"] = np.isfinite(table["adj_p"].to_numpy()) & (table["adj_p"].to_numpy() < alpha)
+    if "p" in stats:
+        table["p"] = stats["p"]
+        table["adj_p"] = _dif.adjust_p(stats["p"], p_adjust)
+        adjusted = table["adj_p"].to_numpy()
+        table["flagged"] = np.isfinite(adjusted) & (adjusted < alpha)
+    else:
+        table["flagged"] = history[-1]
     history_frame = pd.DataFrame(np.vstack(history), columns=item_names)
     history_frame.index.name = "step"
     return DIFResult(
@@ -826,3 +846,158 @@ def logistic_dif(
         "interaction_coefficient_se": stats["si"],
     }
     return _result(prep, columns, run, p_adjust=p_adjust, alpha=alpha, method="logistic")
+
+
+# ---------------------------------------------------------------------------------------------
+# Standardization
+# ---------------------------------------------------------------------------------------------
+
+
+def standardization(
+    data: pd.DataFrame | np.ndarray,
+    *,
+    group: GroupLabels,
+    focal: object,
+    items: Sequence[str] | None = None,
+    anchor_items: Sequence[str] | None = None,
+    matching: pd.Series | np.ndarray | Sequence[float] | None = None,
+    purify: bool = False,
+    max_iter: int = 10,
+    weights: Literal["focal", "reference", "total"] = "focal",
+    threshold: float = 0.1,
+) -> DIFResult:
+    r"""Standardization DIF for 0 / 1 items and two groups (Dorans & Kulick, 1986).
+
+    With :math:`P_{Fs}, P_{Rs}` the proportions correct of the focal and reference respondents
+    at matching score :math:`s` and weights :math:`K_s`, the standardized difference is
+
+    .. math::
+        \mathrm{STD\ P\text{-}DIF}=\frac{\sum_sK_s\,(P_{Fs}-P_{Rs})}{\sum_sK_s},
+
+    summed over the scores where both groups occur. :math:`K_s` is the number of focal
+    respondents at :math:`s` (``"focal"``, Dorans & Kulick's choice), of reference respondents
+    (``"reference"``) or of both (``"total"``). A negative value means the item is harder for
+    the focal group than for matched reference respondents. With the focal weights
+    :math:`N_{Fs}`, :math:`P_F=\sum_sN_{Fs}P_{Fs}/\sum_sN_{Fs}` is the focal proportion
+    correct and :math:`P_R^{*}=\sum_sN_{Fs}P_{Rs}/\sum_sN_{Fs}` the proportion expected of
+    reference respondents with the focal score distribution; their odds ratio and its delta
+    (Dorans & Holland, 1993) are
+
+    .. math::
+        \hat\alpha_{\mathrm{STD}}=\frac{P_R^{*}/(1-P_R^{*})}{P_F/(1-P_F)},\qquad
+        \Delta_{\mathrm{STD}}=-2.35\ln\hat\alpha_{\mathrm{STD}}.
+
+    There is no significance test: an item is flagged when
+    :math:`\lvert\mathrm{STD\ P\text{-}DIF}\rvert>` ``threshold``. Effect-size classes (Dorans,
+    Schmitt & Bleistein, 1992): **A** if :math:`\lvert\mathrm{STD\ P\text{-}DIF}\rvert\le0.05`,
+    **B** up to 0.10, **C** above. difR: ``difStd()``.
+
+    Parameters
+    ----------
+    data : pandas.DataFrame or numpy.ndarray
+        Respondents x items. Studied items are scored 0 / 1; anchor items may have any numeric
+        scores (they only enter the total). No missing values on the items used.
+    group : pandas.Series, numpy.ndarray or sequence
+        Group label of each respondent.
+    focal : object
+        Label of the focal group; every other respondent is in the reference group.
+    items : sequence of str, optional
+        Items to test (default: all).
+    anchor_items : sequence of str, optional
+        Items whose total is the matching score (default: all). The studied item is always
+        part of its own matching score.
+    matching : array-like, optional
+        An external matching variable (one value per respondent; each distinct value is a
+        stratum) instead of the total score. Not with ``anchor_items`` or ``purify``.
+    purify : bool, default False
+        Iterative purification: flagged items leave the anchors and the statistics are
+        recomputed until the flagged set repeats or ``max_iter`` is reached.
+    max_iter : int, default 10
+        Maximum number of purification iterations.
+    weights : {"focal", "reference", "total"}, default "focal"
+        The weights :math:`K_s` of STD P-DIF. :math:`\hat\alpha_{\mathrm{STD}}` always uses the
+        focal weights.
+    threshold : float, default 0.1
+        Items with :math:`\lvert\mathrm{STD\ P\text{-}DIF}\rvert` above it are flagged.
+
+    Returns
+    -------
+    DIFResult
+        ``table`` columns: ``item``, ``std_p_dif``, ``p_focal``, ``p_reference`` (the
+        standardized :math:`P_R^{*}`), ``odds_ratio``, ``delta``, ``effect_size_class``,
+        ``flagged``.
+
+    Raises
+    ------
+    SpecificationError
+        Missing responses, studied items not 0 / 1, an unknown item or focal label, or
+        inconsistent options.
+
+    References
+    ----------
+    Dorans, N. J., & Holland, P. W. (1993). DIF detection and description: Mantel-Haenszel and
+    standardization. In P. W. Holland & H. Wainer (Eds.), *Differential item functioning*
+    (pp. 35–66). Erlbaum.
+
+    Dorans, N. J., & Kulick, E. (1986). Demonstrating the utility of the standardization
+    approach to assessing unexpected differential item performance on the Scholastic Aptitude
+    Test. *Journal of Educational Measurement, 23*(4), 355–368.
+
+    Dorans, N. J., Schmitt, A. P., & Bleistein, C. A. (1992). The standardization approach to
+    assessing comprehensive differential item functioning. *Journal of Educational Measurement,
+    29*(4), 309–319.
+    """
+    if weights not in ("focal", "reference", "total"):
+        raise SpecificationError(
+            f"Unknown weights={weights!r}; use 'focal', 'reference' or 'total'."
+        )
+    if not threshold >= 0.0:
+        raise SpecificationError(f"threshold must be non-negative, got {threshold!r}.")
+    prep = _prepare(
+        data,
+        group,
+        [focal],
+        items=items,
+        anchor_items=anchor_items,
+        matching=matching,
+        purify=purify,
+        max_iter=max_iter,
+        p_adjust="none",
+        alpha=0.05,
+        what="standardization()",
+    )
+    _require_binary(prep, "standardization()")
+
+    def statistic(anchors: np.ndarray) -> dict[str, np.ndarray]:
+        rows = [
+            _dif.standardization_item(
+                prep.values[:, j], prep.member, _matching_score(prep, j, anchors), weights=weights
+            )
+            for j in prep.tested
+        ]
+        return {key: np.array([r[key] for r in rows]) for key in rows[0]}
+
+    def beyond(stats: dict[str, np.ndarray]) -> np.ndarray:
+        size = np.abs(stats["std_p_dif"])
+        return np.isfinite(size) & (size > threshold)
+
+    run = _run(prep, statistic, purify=purify, max_iter=max_iter, alpha=0.05, flag=beyond)
+    stats = run[0]
+    p_focal, p_reference = stats["p_focal"], stats["p_reference"]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        odds = (p_reference / (1.0 - p_reference)) / (p_focal / (1.0 - p_focal))
+        delta = -2.35 * np.log(odds)
+    size = np.abs(stats["std_p_dif"])
+    classes: list[str | None] = [
+        None if not np.isfinite(v) else ("A" if v <= 0.05 else ("B" if v <= 0.1 else "C"))
+        for v in size
+    ]
+    columns: dict[str, np.ndarray | list[str | None]] = {
+        "std_p_dif": stats["std_p_dif"],
+        "p_focal": p_focal,
+        "p_reference": p_reference,
+        "odds_ratio": odds,
+        "delta": delta,
+        "effect_size_class": classes,
+    }
+    return _result(prep, columns, run, p_adjust="none", alpha=0.05, method="standardization")

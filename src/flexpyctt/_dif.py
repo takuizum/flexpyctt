@@ -19,6 +19,7 @@ __all__ = [
     "logistic_fit",
     "mantel_haenszel_item",
     "mantel_item",
+    "standardization_item",
 ]
 
 
@@ -311,6 +312,41 @@ def logistic_fit(
         cov = np.linalg.pinv(information, hermitian=True)
     deviance = float(-2.0 * np.sum(y * eta - np.logaddexp(0.0, eta)))
     return beta, cov, deviance, converged
+
+
+def standardization_item(
+    x: np.ndarray, member: np.ndarray, score: np.ndarray, *, weights: str
+) -> dict[str, float]:
+    r"""Standardized difference in proportions correct for one item (Dorans & Kulick, 1986).
+
+    Over the strata :math:`s` where both groups occur, with :math:`P_{Fs}, P_{Rs}` the
+    proportions correct and :math:`N_{Fs}, N_{Rs}` the group sizes,
+
+    .. math::
+        \mathrm{STD\ P\text{-}DIF}=\frac{\sum_sK_s(P_{Fs}-P_{Rs})}{\sum_sK_s},\qquad
+        P_F=\frac{\sum_sN_{Fs}P_{Fs}}{\sum_sN_{Fs}},\qquad
+        P_R^{*}=\frac{\sum_sN_{Fs}P_{Rs}}{\sum_sN_{Fs}},
+
+    with :math:`K_s=N_{Fs}` (``"focal"``), :math:`N_{Rs}` (``"reference"``) or their sum
+    (``"total"``). All NaN when no stratum has both groups.
+    """
+    strata, n_strata = _strata(score)
+    focal = member == 1
+    n_focal = np.bincount(strata[focal], minlength=n_strata).astype(np.float64)
+    n_reference = np.bincount(strata[~focal], minlength=n_strata).astype(np.float64)
+    both = (n_focal > 0) & (n_reference > 0)
+    if not both.any():
+        return {"std_p_dif": np.nan, "p_focal": np.nan, "p_reference": np.nan}
+    right_focal = np.bincount(strata[focal], weights=x[focal], minlength=n_strata)
+    right_reference = np.bincount(strata[~focal], weights=x[~focal], minlength=n_strata)
+    n_f, n_r = n_focal[both], n_reference[both]
+    p_fs, p_rs = right_focal[both] / n_f, right_reference[both] / n_r
+    k = {"focal": n_f, "reference": n_r, "total": n_f + n_r}[weights]
+    return {
+        "std_p_dif": float((k * (p_fs - p_rs)).sum() / k.sum()),
+        "p_focal": float((n_f * p_fs).sum() / n_f.sum()),
+        "p_reference": float((n_f * p_rs).sum() / n_f.sum()),
+    }
 
 
 def chi2_sf(stat: np.ndarray, df: np.ndarray | int) -> np.ndarray:
