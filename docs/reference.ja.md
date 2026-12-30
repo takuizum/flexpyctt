@@ -543,6 +543,26 @@ $\lvert\mathrm{STD\ P\text{-}DIF}\rvert>$ `threshold` のときに検出され�
 `table` の列: `item`, `std_p_dif`, `p_focal`, `p_reference`, `odds_ratio`, `delta`,
 `effect_size_class`, `flagged`。
 
+### `standardized_mean_difference`
+
+```text
+standardized_mean_difference(data, *, group, focal, items=None, anchor_items=None,
+                             matching=None, purify=False, max_iter=10, p_adjust="none",
+                             alpha=0.05) -> DIFResult
+```
+
+順序のある項目・2 群の標準化平均差（Dorans & Schmitt, 1991）。STD P-DIF を 3 つ以上の値をとる項目得点に広げた
+もの。マッチング得点 $k$ での項目得点の平均を $\bar x_{Fk}, \bar x_{Rk}$、両群がいる得点にわたる重みを
+$w_k=n_{Fk}/\sum_kn_{Fk}$ として、$\mathrm{SMD}=\sum_kw_k(\bar x_{Fk}-\bar x_{Rk})$。負の値は、その項目が焦点群に
+とって難しいことを表す。標準誤差は Mantel の超幾何モデルによる Zwick & Thayer (1996) のもの:
+$\operatorname{Var}(\mathrm{SMD})=\sum_kw_k^2(1/n_{Fk}+1/n_{Rk})^2\operatorname{Var}(F_k)$。
+$\operatorname{Var}(F_k)$ は `mantel` が使う焦点群の得点和の分散。`z` は $\mathrm{SMD}/SE$ で、`p` は両側の正規
+確率。`effect_size` は SMD を全回答者での項目の標準偏差で割ったもので、効果量だけによる分類は絶対値が 0.17 以下で
+A、0.25 以下で B、それを超えると C（Zwick, Thayer & Mazzeo, 1997）。0 / 1 項目では SMD は焦点群の重みによる
+`standardization` の `std_p_dif` に等しい。
+
+`table` の列: `item`, `smd`, `se`, `z`, `effect_size`, `effect_size_class`, `p`, `adj_p`, `flagged`。
+
 ### `sibtest`
 
 ```text
@@ -579,7 +599,7 @@ $\hat V_k$ は 2 群の平均、$\hat M_{gk}$ は隣り合う得点の間の傾�
 | `anchor_items` | list[str] | 最後の段階でマッチング得点を作った項目（`matching` を使ったときは空） |
 | `n_iter`, `converged` | int, bool | 純化の反復回数と、検出された項目の組が繰り返したか（しなければ `ConvergenceWarning`） |
 | `flag_history` | DataFrame | 各段階で検出された項目（補正前の $p<$ `alpha`。`standardization` では `threshold` を超えたか）。0 行目が最初の検定 |
-| `method` | str | `"mantel_haenszel"`, `"mantel"`, `"generalized_mantel_haenszel"`, `"logistic"`, `"standardization"`, `"sibtest"` |
+| `method` | str | `"mantel_haenszel"`, `"mantel"`, `"generalized_mantel_haenszel"`, `"logistic"`, `"standardization"`, `"standardized_mean_difference"`, `"sibtest"` |
 
 ### `delta_plot`
 

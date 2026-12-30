@@ -20,6 +20,7 @@ __all__ = [
     "mantel_haenszel_item",
     "mantel_item",
     "sibtest_item",
+    "smd_item",
     "standardization_item",
 ]
 
@@ -348,6 +349,42 @@ def standardization_item(
         "p_focal": float((n_f * p_fs).sum() / n_f.sum()),
         "p_reference": float((n_f * p_rs).sum() / n_f.sum()),
     }
+
+
+def smd_item(x: np.ndarray, member: np.ndarray, score: np.ndarray) -> tuple[float, float]:
+    r"""Standardized mean difference of an ordered item and its variance.
+
+    With :math:`\bar x_{Fk}, \bar x_{Rk}` the mean item scores of the focal and reference
+    respondents in stratum :math:`k` and :math:`w_k=n_{Fk}/\sum_kn_{Fk}` over the strata where
+    both groups occur (Dorans & Schmitt, 1991),
+
+    .. math::
+        \mathrm{SMD}=\sum_kw_k\,(\bar x_{Fk}-\bar x_{Rk}),\qquad
+        \operatorname{Var}(\mathrm{SMD})=\sum_kw_k^2\Bigl(\frac1{n_{Fk}}+\frac1{n_{Rk}}\Bigr)^2
+        \operatorname{Var}(F_k),
+
+    where :math:`\operatorname{Var}(F_k)` is the hypergeometric variance of the focal score sum
+    of :func:`mantel_item` (Zwick & Thayer, 1996): given the stratum's scores,
+    :math:`\bar x_{Fk}-\bar x_{Rk}=F_k(1/n_{Fk}+1/n_{Rk})-\sum_{i\in k}x_i/n_{Rk}`. Both are
+    NaN when no stratum has both groups.
+    """
+    inverse, n_strata = _strata(score)
+    foc = (member == 1).astype(np.float64)
+    n_foc = np.bincount(inverse, weights=foc, minlength=n_strata)
+    total = np.bincount(inverse, minlength=n_strata).astype(np.float64)
+    n_ref = total - n_foc
+    keep = (n_foc > 0) & (n_ref > 0)
+    if not keep.any():
+        return float("nan"), float("nan")
+    sum_x = np.bincount(inverse, weights=x, minlength=n_strata)[keep]
+    sum_x2 = np.bincount(inverse, weights=x * x, minlength=n_strata)[keep]
+    sum_foc = np.bincount(inverse, weights=x * foc, minlength=n_strata)[keep]
+    n_f, n_r, t = n_foc[keep], n_ref[keep], total[keep]
+    weight = n_f / n_f.sum()
+    smd = float(np.sum(weight * (sum_foc / n_f - (sum_x - sum_foc) / n_r)))
+    var_focal_sum = n_f * n_r / (t**2 * (t - 1.0)) * (t * sum_x2 - sum_x**2)
+    variance = float(np.sum(weight**2 * (1.0 / n_f + 1.0 / n_r) ** 2 * var_focal_sum))
+    return smd, variance
 
 
 def _coefficient_alpha(values: np.ndarray) -> float:

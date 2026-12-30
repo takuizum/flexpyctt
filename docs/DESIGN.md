@@ -387,6 +387,22 @@ iterations, where deltaPlotR's `nrIter` also counts the first fit. (4) Proportio
 into `proportion_range` (deltaPlotR's `extreme = "constraint"`); its `"add"` rule is not
 included. (5) Missing responses are allowed: each proportion uses the item's respondents.
 
+**Standardized mean difference (`standardized_mean_difference()`; V62).** Dorans & Schmitt's
+(1991) extension of STD P-DIF to ordered items, added at the owner's request (2026-12-31):
+$\mathrm{SMD}=\sum_kw_k(\bar x_{Fk}-\bar x_{Rk})$, $w_k=n_{Fk}/\sum_kn_{Fk}$. **Decisions**:
+(1) the standard error is the one Zwick & Thayer (1996) recommend, from Mantel's
+hypergeometric model. Given the scores in stratum $k$,
+$\bar x_{Fk}-\bar x_{Rk}=F_k(1/n_{Fk}+1/n_{Rk})-\sum_{i\in k}x_i/n_{Rk}$ is linear in the focal
+score sum $F_k$, so $\operatorname{Var}(\mathrm{SMD})=\sum_kw_k^2(1/n_{Fk}+1/n_{Rk})^2
+\operatorname{Var}(F_k)$ with the $\operatorname{Var}(F_k)$ of `mantel()`; their multinomial
+standard error, which they found too small, is not included. (2) Unlike `standardization()`,
+the function has a test ($z=\mathrm{SMD}/SE$, two-sided normal), so it uses the common
+`p` / `adj_p` / `flagged` columns and p-value purification. (3) `effect_size` is
+$\mathrm{SMD}/s_x$ with $s_x$ the item's standard deviation over all respondents (divisor
+$N-1$), and the classes A / B / C cut it at 0.17 and 0.25 (Zwick, Thayer & Mazzeo, 1997) without
+folding in significance; the ETS rule also asks for a significant Mantel test, which is
+`mantel()`'s `flagged`. (4) Only the focal weights are offered (the definition of SMD).
+
 ## 9. Classical item analysis (V46)
 
 In `item_analysis.py` (NumPy / SciPy / pandas), re-exported by flexpyirt (flexpyirt issue #101). The API is the one proposed in the issue and approved
@@ -468,6 +484,7 @@ own.
 | V59 | Standardization DIF: STD P-DIF with focal, reference and total weights, the standardized odds ratio, purification (two thresholds), user anchors, an external matching variable (`difR::verbal`, simulated 2PL with three DIF items) | difR 6.1.0 `difStd()` | — |
 | V60 | SIBTEST: $\hat\beta$, SE, $\chi^2$ and $p$ with total and focal weights, with and without the regression correction, `min_count`; purification, Holm / BH, user anchors (`difR::verbal`, simulated 2PL, simulated 0–3 items) | mirt 1.49 `SIBTEST()`; difR 6.1.0 `difSIBTEST(type = "udif")` | — |
 | V61 | Delta plot: delta scores, major axis, distances, fixed and normal thresholds, purification with IPP1 / IPP2 / IPP3, another $\alpha$, 5% missing responses, a proportion of 1 and another proportion range (`difR::verbal`, simulated Rasch data with 30 items and four DIF items) | deltaPlotR 1.9 `deltaPlot(type = "response", extreme = "constraint")` | — |
+| V62 | Standardized mean difference: SMD, Zwick–Thayer SE, $z$, $p$ and effect size with total-score matching, user anchors, an external matching variable and purification (simulated graded responses, 10 items scored 0–3, two DIF items); 0 / 1 items (`difR::verbal`); a single stratum | none for the polytomous SMD: base R from the definition (`validation/r/ctt_dif_smd_reference.R`); difR 6.1.0 `stdPDIF()` for 0 / 1 items; Mantel's statistic $(N-1)r^2$ for a single stratum; a simulation for the SE | — |
 
 Notes on each case:
 
@@ -605,6 +622,14 @@ Notes on each case:
   `tests/reference/v61_dif_delta_plot.json`. Proportions, deltas, axis parameters, distances
   and thresholds agree to $10^{-10}$; flags, purification histories and convergence are equal
   (`nrIter` is `n_iter` + 1, as deltaPlotR counts the first fit).
+- **Standardized mean difference (V62)**: no R package on hand implements the polytomous SMD,
+  so `validation/r/ctt_dif_smd_reference.R` computes SMD and its SE in base R from the
+  definition, stratum by stratum, with difR's purification rule, and writes
+  `tests/reference/v62_dif_smd.json`; agreement is $10^{-11}$. Three checks that do not depend
+  on that script's formulas: on `verbal` the SMD equals difR's `stdPDIF()` to $10^{-12}$; with
+  a single stratum $z^2$ equals Mantel's statistic, $(N-1)r^2$ in R and `mantel()` here; and a
+  simulation without DIF (300 replications, $N=500$, six items scored 0–3, focal mean $-0.5$)
+  checks that the mean SE is within 10% of the standard deviation of the estimates.
 
 ## 11. Conditional standard error of measurement (`conditional_sem()`, `CSEMResult`; V58)
 

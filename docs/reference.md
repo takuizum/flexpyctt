@@ -590,6 +590,29 @@ difR: `difStd()`.
 `table` columns: `item`, `std_p_dif`, `p_focal`, `p_reference`, `odds_ratio`, `delta`,
 `effect_size_class`, `flagged`.
 
+### `standardized_mean_difference`
+
+```text
+standardized_mean_difference(data, *, group, focal, items=None, anchor_items=None,
+                             matching=None, purify=False, max_iter=10, p_adjust="none",
+                             alpha=0.05) -> DIFResult
+```
+
+Standardized mean difference for ordered items and two groups (Dorans & Schmitt, 1991), the
+extension of STD P-DIF to item scores with more than two values. With $\bar x_{Fk}, \bar x_{Rk}$
+the mean item scores at matching score $k$ and $w_k=n_{Fk}/\sum_kn_{Fk}$ over the scores where
+both groups occur, $\mathrm{SMD}=\sum_kw_k(\bar x_{Fk}-\bar x_{Rk})$; a negative value means the
+item is harder for the focal group. The standard error is Zwick & Thayer's (1996), from Mantel's
+hypergeometric model: $\operatorname{Var}(\mathrm{SMD})=\sum_kw_k^2(1/n_{Fk}+1/n_{Rk})^2
+\operatorname{Var}(F_k)$, with $\operatorname{Var}(F_k)$ the variance of the focal score sum used
+by `mantel`. `z` is $\mathrm{SMD}/SE$ with a two-sided normal `p`. `effect_size` is SMD divided
+by the item's standard deviation over all respondents, with classes A ($\le0.17$ in absolute
+value), B ($\le0.25$) and C (Zwick, Thayer & Mazzeo, 1997) on the effect size alone. For 0 / 1
+items SMD equals `std_p_dif` of `standardization` with the focal weights.
+
+`table` columns: `item`, `smd`, `se`, `z`, `effect_size`, `effect_size_class`, `p`, `adj_p`,
+`flagged`.
+
 ### `sibtest`
 
 ```text
@@ -630,7 +653,7 @@ score; such strata are left out here. Crossing SIBTEST and item bundles are not 
 | `anchor_items` | list[str] | Items forming the matching score of the final step (empty with `matching`) |
 | `n_iter`, `converged` | int, bool | Purification iterations and whether the flagged set repeated (`ConvergenceWarning` otherwise) |
 | `flag_history` | DataFrame | Items flagged (unadjusted $p<$ `alpha`; `standardization`: beyond `threshold`) at each step; row 0 is the first test |
-| `method` | str | `"mantel_haenszel"`, `"mantel"`, `"generalized_mantel_haenszel"`, `"logistic"`, `"standardization"` or `"sibtest"` |
+| `method` | str | `"mantel_haenszel"`, `"mantel"`, `"generalized_mantel_haenszel"`, `"logistic"`, `"standardization"`, `"standardized_mean_difference"` or `"sibtest"` |
 
 ### `delta_plot`
 
