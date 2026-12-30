@@ -10,7 +10,7 @@ estimates IRT models. Installing flexpyirt installs flexpyctt as well; install f
 you do not fit models.
 
 - **Checked against R**: results are compared numerically with lavaan, psych, ltm, polycor,
-  EFAtools, EFA.dimensions, sirt, difR, csemTools and mirt (see
+  EFAtools, EFA.dimensions, sirt, difR, csemTools, mirt and deltaPlotR (see
   [accuracy and validation](https://takuizum.github.io/flexpyirt/accuracy/)).
 - **Light**: no compilation step and no 64-bit configuration.
 
@@ -31,7 +31,7 @@ you do not fit models.
 | DIMTEST | `dimtest()` with bootstrap bias correction | simulation study |
 | Classical item analysis | `score_responses()` (scoring with an answer key), `item_analysis()` (difficulty, item–total and item–rest correlations: point-biserial or biserial / polyserial), `coefficient_alpha()` (alpha / KR-20, standardized alpha, Feldt interval, alpha if deleted), `coefficient_omega()` (omega total, Pearson or polychoric), `distractor_analysis()` (option statistics by score group) | psych, ltm, polycor |
 | Conditional standard error of measurement | `conditional_sem()`: the standard error of measurement at each total score. Lord's binomial error model, Keats' correction, the within-score-group analysis of variance (Feldt, Steffen & Gupta), the Feldt–Qualls part-test estimate, Mollenkopf's polynomial smoothing, Thorndike's half-test difference; score ± z·CSEM bands | csemTools |
-| DIF on observed scores | `mantel_haenszel()` (χ², common odds ratio, ETS delta and A / B / C classes), `mantel()` (ordered items, Liu–Agresti odds ratio), `generalized_mantel_haenszel()` (several groups, nominal categories), `logistic_dif()` (uniform / non-uniform, Nagelkerke ΔR²), `standardization()` (STD P-DIF, standardized odds ratio), `sibtest()` (SIBTEST with the regression correction, 0 / 1 or ordered items); purification of the matching score | difR, mirt, `mantelhaen.test` |
+| DIF on observed scores | `mantel_haenszel()` (χ², common odds ratio, ETS delta and A / B / C classes), `mantel()` (ordered items, Liu–Agresti odds ratio), `generalized_mantel_haenszel()` (several groups, nominal categories), `logistic_dif()` (uniform / non-uniform, Nagelkerke ΔR²), `standardization()` (STD P-DIF, standardized odds ratio), `sibtest()` (SIBTEST with the regression correction, 0 / 1 or ordered items), `delta_plot()` (Angoff's delta plot, fixed or normal threshold); purification | difR, mirt, deltaPlotR, `mantelhaen.test` |
 
 ## Installation
 

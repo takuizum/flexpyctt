@@ -301,6 +301,18 @@ difR の規則（`_run()`）。検定する項目は自分のマッチング得�
 （mirt は交差点を有効数字 1 桁に丸め、0 で埋めた層も含めて回帰する。これらの選択を確かめられる別の実装がない）、
 項目束、当て推量の補正。
 
+**デルタプロット（`delta_plot()`、`DeltaPlotResult`。V61）。** Angoff & Ford (1973) の方法。オーナーの依頼
+（2026-12-31）で追加した。$\Delta_{gj}=4\Phi^{-1}(1-p_{gj})+13$。主軸 $\Delta_F=a+b\Delta_R$ は
+$b=[s_F^2-s_R^2+\sqrt{(s_F^2-s_R^2)^2+4s_{RF}^2}]/(2s_{RF})$、$a=\bar\Delta_F-b\bar\Delta_R$。
+$D_j=(b\Delta_{Rj}-\Delta_{Fj}+a)/\sqrt{b^2+1}$。**決定**: (1) 結果は専用のクラスにする。マッチング得点も検定も
+なく、主軸としきい値は `DIFResult` に置き場所がない。共通のフィールド（`anchor_items`、`n_iter`、`converged`、
+`flag_history`、`flagged_items`）は同じ意味で使う。(2) 既定は deltaPlotR と同じ `threshold="normal"`
+（Magis & Facon, 2012）。数値を与えると固定のしきい値になる。(3) 純化は Magis & Facon (2013) に従い、しきい値の
+3 つの規則を `"ipp1"`、`"ipp2"`、`"ipp3"` と呼ぶ。検出されない項目が 3 つ未満になったら、収束しないまま止める。
+`n_iter` は純化の反復だけを数える（deltaPlotR の `nrIter` は最初の当てはめも数える）。(4) 正答率は
+`proportion_range` に収める（deltaPlotR の `extreme = "constraint"`）。`"add"` の規則は含めない。(5) 欠測を
+許す。正答率はその項目に答えた回答者から求める。
+
 ## 9. 古典的項目分析（V46）
 
 `item_analysis.py`（NumPy / SciPy / pandas）に置く。flexpyirt からも再公開する（flexpyirt の issue #101）。API は issue で提案し、オーナーが承認したもの（2026-11-26）: `score_responses()`、
@@ -366,6 +378,7 @@ V58 以降は flexpyctt だけのケース。
 | V58 | 条件付き測定標準誤差: Lord、Keats（KR-20、KR-21）、得点群内の分散分析、Feldt–Qualls（項目・2 分割・3 分割を部分とする）、Mollenkopf（2 次と 3 次）、Thorndike、得点 ± z·CSEM の信頼帯。シミュレーションの 12 項目 0 / 1 データ（$N=400$）と 8 項目 0〜3 データ（$N=300$） | csemTools 0.2.1 `csemBinom()`、`csemFSG()`、`csemFeldtQualls()`、`csemMF()`、`csemThorndike()`、`kr20()`、`kr21()`。回答者が 1 人の得点での Feldt–Qualls の推定値は base R | — |
 | V59 | 標準化法による DIF: 焦点群・参照群・全体の重みによる STD P-DIF、標準化オッズ比、純化（しきい値 2 通り）、利用者指定のアンカー、外部のマッチング変数（`difR::verbal`、DIF 項目 3 つのシミュレーション 2PL） | difR 6.1.0 `difStd()` | — |
 | V60 | SIBTEST: 全体・焦点群の重み、回帰補正の有無、`min_count` での $\hat\beta$、標準誤差、$\chi^2$、$p$。純化、Holm / BH、利用者指定のアンカー（`difR::verbal`、シミュレーション 2PL、シミュレーションの 0〜3 項目） | mirt 1.49 `SIBTEST()`、difR 6.1.0 `difSIBTEST(type = "udif")` | — |
+| V61 | デルタプロット: デルタ、主軸、距離、固定と正規近似のしきい値、IPP1 / IPP2 / IPP3 による純化、別の $\alpha$、5% の欠測、正答率 1、別の正答率の範囲（`difR::verbal`、30 項目で DIF 項目 4 つのシミュレーション Rasch データ） | deltaPlotR 1.9 `deltaPlot(type = "response", extreme = "constraint")` | — |
 
 各ケースについての記述:
 
@@ -466,6 +479,10 @@ V58 以降は flexpyctt だけのケース。
   なし）、一致のテストはその項目を除き、別のテストがその層が除かれて結果が mirt と違うことを確認する。
   シミュレーションのデータには、全問誤答と全問正答の回答者を各群に 2 人ずつ加え、どのマッチング項目でも最小・最大の
   マッチング得点に両群がいるようにする。それでも純化のケースで起きたら、スクリプトは止まる。
+- **デルタプロット（V61）**: `validation/r/ctt_dif_delta_plot_reference.R`（deltaPlotR 1.9）が
+  `tests/reference/v61_dif_delta_plot.json` を書く。正答率、デルタ、主軸のパラメータ、距離、しきい値は
+  $10^{-10}$ で一致し、検出、純化の履歴、収束の判定は等しい（deltaPlotR は最初の当てはめも数えるので、`nrIter` は
+  `n_iter` + 1）。
 
 ## 11. 条件付き測定標準誤差（`conditional_sem()`、`CSEMResult`。V58）
 

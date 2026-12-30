@@ -632,6 +632,46 @@ score; such strata are left out here. Crossing SIBTEST and item bundles are not 
 | `flag_history` | DataFrame | Items flagged (unadjusted $p<$ `alpha`; `standardization`: beyond `threshold`) at each step; row 0 is the first test |
 | `method` | str | `"mantel_haenszel"`, `"mantel"`, `"generalized_mantel_haenszel"`, `"logistic"`, `"standardization"` or `"sibtest"` |
 
+### `delta_plot`
+
+```text
+delta_plot(data, *, group, focal, items=None, threshold="normal", purify=False,
+           purification="ipp1", max_iter=10, alpha=0.05,
+           proportion_range=(0.001, 0.999)) -> DeltaPlotResult
+```
+
+Angoff's delta plot for 0 / 1 items and two groups (Angoff & Ford, 1973). There is no matching
+score: each item's proportion correct in a group becomes $\Delta=4\Phi^{-1}(1-p)+13$, the points
+$(\Delta_R,\Delta_F)$ are summarized by their major axis $\Delta_F=a+b\Delta_R$, and an item is
+flagged when its perpendicular distance $D_j=(b\Delta_{Rj}-\Delta_{Fj}+a)/\sqrt{b^2+1}$ exceeds the
+threshold in absolute value. $D_j>0$: easier for the focal group than the axis predicts.
+Missing responses are NaN; each proportion uses the respondents who answered the item.
+
+| Argument | Default | Description |
+|---|---|---|
+| `items` | `None` | Items to analyse (default: all); at least three |
+| `threshold` | `"normal"` | A fixed threshold (1.5 is the classical choice), or `"normal"`: $z_{1-\alpha/2}\hat\sigma_D$ with $\hat\sigma_D^2=\mathbf c^\top S\mathbf c$, $\mathbf c=(b,-1)^\top/\sqrt{b^2+1}$, $S$ the covariance matrix of the deltas (Magis & Facon, 2012) |
+| `purify` | `False` | Refit the axis to the items not flagged until the flagged set repeats |
+| `purification` | `"ipp1"` | The normal threshold during purification (Magis & Facon, 2013): `"ipp1"` keeps the first one; `"ipp2"` recomputes it with the new axis and $S$ of all items; `"ipp3"` with the new axis and $S$ of the items not flagged |
+| `max_iter` | `10` | Maximum number of purification iterations |
+| `alpha` | `0.05` | Level of the normal threshold |
+| `proportion_range` | `(0.001, 0.999)` | Proportions are moved into this range, so that 0 and 1 have a finite delta |
+
+The method does not separate DIF from a difference in ability unless the items differ little in
+discrimination; it is meant for small samples. deltaPlotR: `deltaPlot()`; difR: `difTID()`.
+
+### `DeltaPlotResult`
+
+| Attribute | Type | Description |
+|---|---|---|
+| `table` | DataFrame | One row per item: `item`, `p_reference`, `p_focal`, `delta_reference`, `delta_focal`, `distance`, `flagged` |
+| `flagged_items` | list[str] | Items flagged in `table` |
+| `intercept`, `slope` | float | The final major axis |
+| `threshold` | float | The final threshold on $\lvert D_j\rvert$ |
+| `anchor_items` | list[str] | Items the final axis was fitted to |
+| `n_iter`, `converged` | int, bool | Purification iterations and whether the flagged set repeated (`ConvergenceWarning` otherwise) |
+| `flag_history` | DataFrame | Items flagged at each step; row 0 is the first fit |
+
 ---
 
 ## Exceptions and warnings

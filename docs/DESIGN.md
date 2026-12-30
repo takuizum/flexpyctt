@@ -373,6 +373,20 @@ Crossing SIBTEST (mirt rounds the crossing point to one significant digit and re
 zero-filled strata; there is no second implementation to settle those choices), item bundles
 and the guessing correction.
 
+**Delta plot (`delta_plot()`, `DeltaPlotResult`; V61).** Angoff & Ford's (1973) method, added at
+the owner's request (2026-12-31). $\Delta_{gj}=4\Phi^{-1}(1-p_{gj})+13$; the major axis
+$\Delta_F=a+b\Delta_R$ has $b=[s_F^2-s_R^2+\sqrt{(s_F^2-s_R^2)^2+4s_{RF}^2}]/(2s_{RF})$ and
+$a=\bar\Delta_F-b\bar\Delta_R$; $D_j=(b\Delta_{Rj}-\Delta_{Fj}+a)/\sqrt{b^2+1}$. **Decisions**: (1) a
+result class of its own: there is no matching score and no test, and the axis and threshold
+have no place in `DIFResult`; the shared fields (`anchor_items`, `n_iter`, `converged`,
+`flag_history`, `flagged_items`) keep their meaning. (2) `threshold="normal"` (Magis & Facon,
+2012) is the default, as in deltaPlotR; a number gives the fixed rule. (3) Purification follows
+Magis & Facon (2013) with their three threshold rules, named `"ipp1"`, `"ipp2"`, `"ipp3"`; it
+stops unconverged when fewer than three items remain unflagged. `n_iter` counts purification
+iterations, where deltaPlotR's `nrIter` also counts the first fit. (4) Proportions are moved
+into `proportion_range` (deltaPlotR's `extreme = "constraint"`); its `"add"` rule is not
+included. (5) Missing responses are allowed: each proportion uses the item's respondents.
+
 ## 9. Classical item analysis (V46)
 
 In `item_analysis.py` (NumPy / SciPy / pandas), re-exported by flexpyirt (flexpyirt issue #101). The API is the one proposed in the issue and approved
@@ -453,6 +467,7 @@ own.
 | V58 | Conditional standard error of measurement: Lord, Keats (KR-20, KR-21), within-score-group ANOVA, Feldt–Qualls (items, halves and thirds as parts), Mollenkopf (degrees 2 and 3), Thorndike, the score ± z·CSEM band; simulated 12-item 0 / 1 data ($N=400$) and 8-item 0–3 data ($N=300$) | csemTools 0.2.1 `csemBinom()`, `csemFSG()`, `csemFeldtQualls()`, `csemMF()`, `csemThorndike()`, `kr20()`, `kr21()`; base R for the Feldt–Qualls estimate at scores with one respondent | — |
 | V59 | Standardization DIF: STD P-DIF with focal, reference and total weights, the standardized odds ratio, purification (two thresholds), user anchors, an external matching variable (`difR::verbal`, simulated 2PL with three DIF items) | difR 6.1.0 `difStd()` | — |
 | V60 | SIBTEST: $\hat\beta$, SE, $\chi^2$ and $p$ with total and focal weights, with and without the regression correction, `min_count`; purification, Holm / BH, user anchors (`difR::verbal`, simulated 2PL, simulated 0–3 items) | mirt 1.49 `SIBTEST()`; difR 6.1.0 `difSIBTEST(type = "udif")` | — |
+| V61 | Delta plot: delta scores, major axis, distances, fixed and normal thresholds, purification with IPP1 / IPP2 / IPP3, another $\alpha$, 5% missing responses, a proportion of 1 and another proportion range (`difR::verbal`, simulated Rasch data with 30 items and four DIF items) | deltaPlotR 1.9 `deltaPlot(type = "response", extreme = "constraint")` | — |
 
 Notes on each case:
 
@@ -586,6 +601,10 @@ Notes on each case:
   all-right respondents per group, so that the lowest and highest matching scores hold both
   groups whatever the matching items are; the script stops if the case still occurs in a
   purification run.
+- **Delta plot (V61)**: `validation/r/ctt_dif_delta_plot_reference.R` (deltaPlotR 1.9) writes
+  `tests/reference/v61_dif_delta_plot.json`. Proportions, deltas, axis parameters, distances
+  and thresholds agree to $10^{-10}$; flags, purification histories and convergence are equal
+  (`nrIter` is `n_iter` + 1, as deltaPlotR counts the first fit).
 
 ## 11. Conditional standard error of measurement (`conditional_sem()`, `CSEMResult`; V58)
 
