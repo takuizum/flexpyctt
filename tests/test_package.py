@@ -85,12 +85,16 @@ def test_readme_languages_have_the_same_code() -> None:
 
 
 def test_design_document_has_the_same_sections_in_both_languages() -> None:
-    """docs/DESIGN.md and DESIGN.ja.md have the same ten sections and list the same cases."""
+    """docs/DESIGN.md and DESIGN.ja.md have the same numbered sections and list the same cases."""
     docs = README_DIR / "docs"
     english, japanese = (
         (docs / name).read_text(encoding="utf-8") for name in ("DESIGN.md", "DESIGN.ja.md")
     )
     numbers = [re.findall(r"^## (\d+)\. ", text, re.M) for text in (english, japanese)]
-    assert numbers[0] == numbers[1] == [str(k) for k in range(1, 11)]
-    for case in ("V24", "V25", "V27", "V28", "V29", "V30", "V46", "V47"):
-        assert f"| {case} |" in english and f"| {case} |" in japanese
+    assert numbers[0] == numbers[1] == [str(k) for k in range(1, len(numbers[0]) + 1)]
+    assert len(numbers[0]) >= 11
+    cases = [re.findall(r"^\| (V\d+) \|", text, re.M) for text in (english, japanese)]
+    assert cases[0] == cases[1]
+    assert {"V24", "V25", "V27", "V28", "V29", "V30", "V46", "V47", "V58", "V59", "V60"} <= set(
+        cases[0]
+    )
