@@ -28,7 +28,7 @@ flexpyirt をインストールすると flexpyctt も入ります。モデル�
 | DETECT | `detect()`、`exploratory_detect()`（条件付き共分散、DETECT、ASSI、RATIO） | sirt |
 | DIMTEST | `dimtest()`（ブートストラップによるバイアス補正） | シミュレーション |
 | 古典的項目分析 | `score_responses()`（正答キーによる採点）、`item_analysis()`（困難度、項目–合計・項目–残りの相関: 点双列相関または双列・多分系列相関）、`coefficient_alpha()`（α / KR-20、標準化 α、Feldt の信頼区間、項目を除いたときの α）、`coefficient_omega()`（ω total。Pearson またはポリコリック相関）、`distractor_analysis()`（得点群ごとの選択肢の統計量） | psych、ltm、polycor |
-| 条件付き測定標準誤差 | `conditional_sem()`: 合計得点ごとの測定の標準誤差。Lord の二項誤差モデル、Keats の補正、得点群内の分散分析（Feldt・Steffen・Gupta）、Feldt–Qualls の部分テスト法、Mollenkopf の多項式平滑化 | csemTools |
+| 条件付き測定標準誤差 | `conditional_sem()`: 合計得点ごとの測定の標準誤差。Lord の二項誤差モデル、Keats の補正、得点群内の分散分析（Feldt・Steffen・Gupta）、Feldt–Qualls の部分テスト法、Mollenkopf の多項式平滑化、Thorndike の折半差得点法。得点 ± z·CSEM の信頼帯 | csemTools |
 | 観測得点による DIF | `mantel_haenszel()`（χ²、共通オッズ比、ETS のデルタと A / B / C 分類）、`mantel()`（順序のある項目、Liu–Agresti のオッズ比）、`generalized_mantel_haenszel()`（多群、名義カテゴリ）、`logistic_dif()`（均一・不均一、Nagelkerke の ΔR²）。マッチング得点の純化つき | difR、`mantelhaen.test` |
 
 ## インストール

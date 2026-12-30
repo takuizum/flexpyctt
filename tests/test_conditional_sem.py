@@ -103,6 +103,54 @@ def test_mollenkopf_matches_csemtools(name: str, index: int) -> None:
         np.testing.assert_allclose(result.table["csem"] ** 2, np.maximum(fitted, 0.0), atol=1e-10)
 
 
+@pytest.mark.parametrize(("name", "index"), PART_SETS)
+def test_thorndike_matches_csemtools(name: str, index: int) -> None:
+    case = CASES[name]
+    expected = case["parts"][index]
+    if expected["thorndike"] is None:
+        with pytest.raises(SpecificationError, match="exactly two parts"):
+            conditional_sem(_scores(case), method="thorndike", parts=expected["parts"])
+        return
+    result = conditional_sem(_scores(case), method="thorndike", parts=expected["parts"])
+    _check_table(result, expected["thorndike"], ROUNDED)
+    single = result.table["n"] == 1
+    assert result.table.loc[single, "csem"].isna().all()
+    assert sorted(result.table.index[~single]) == expected["thorndike"]["score"]
+
+
+def _check_band(result: CSEMResult, expected: dict[str, Any], case: dict[str, Any]) -> None:
+    # csemTools cuts the band off at the lowest and highest observed total score.
+    low, high = case["total_range"]
+    rows = result.table.loc[expected["score"]]
+    np.testing.assert_allclose(rows["lower"].clip(lower=low), expected["lower"], atol=1e-10)
+    np.testing.assert_allclose(rows["upper"].clip(upper=high), expected["upper"], atol=1e-10)
+
+
+@pytest.mark.parametrize("name", list(CASES))
+def test_confidence_band_matches_csemtools(name: str) -> None:
+    case = CASES[name]
+    scores = _scores(case)
+    anova = conditional_sem(scores, method="anova", confidence_level=0.9)
+    assert anova.confidence_level == 0.9
+    assert list(anova.table.columns) == ["n", "csem", "lower", "upper"]
+    _check_band(anova, case["anova"], case)
+    for expected in case["parts"]:
+        if expected["thorndike"] is not None:
+            result = conditional_sem(
+                scores, method="thorndike", parts=expected["parts"], confidence_level=0.9
+            )
+            _check_band(result, expected["thorndike"], case)
+
+
+def test_confidence_band_is_score_plus_minus_z_csem() -> None:
+    result = conditional_sem(_scores(CASES["binary"]), method="keats", confidence_level=0.95)
+    scores = result.table.index.to_numpy(dtype=np.float64)
+    half_width = 1.959963984540054 * result.table["csem"]
+    np.testing.assert_allclose(result.table["lower"], scores - half_width, atol=CLOSED_FORM)
+    np.testing.assert_allclose(result.table["upper"], scores + half_width, atol=CLOSED_FORM)
+    assert conditional_sem(_scores(CASES["binary"])).confidence_level is None
+
+
 def test_default_parts_are_the_items_and_names_work() -> None:
     case = CASES["ordinal"]
     scores = _scores(case)
@@ -129,9 +177,11 @@ def test_rows_with_missing_scores_are_dropped() -> None:
     scores = _scores(CASES["binary"])
     holed = scores.copy()
     holed.iloc[:5, 0] = np.nan
-    for method in ("lord", "keats", "anova", "feldt_qualls", "mollenkopf"):
-        expected = conditional_sem(scores.iloc[5:], method=method)
-        result = conditional_sem(holed, method=method)
+    halves = [list(range(6)), list(range(6, 12))]
+    for method in ("lord", "keats", "anova", "feldt_qualls", "mollenkopf", "thorndike"):
+        parts = halves if method == "thorndike" else None
+        expected = conditional_sem(scores.iloc[5:], method=method, parts=parts)
+        result = conditional_sem(holed, method=method, parts=parts)
         assert result.n_obs == 395
         pd.testing.assert_frame_equal(result.table, expected.table)
 
@@ -151,7 +201,9 @@ def test_numpy_input_and_result_fields() -> None:
 @pytest.mark.parametrize(
     ("kwargs", "match"),
     [
-        ({"method": "thorndike"}, "method must be one of"),
+        ({"method": "difference"}, "method must be one of"),
+        ({"method": "thorndike"}, "needs parts="),
+        ({"confidence_level": 1.0}, "confidence_level must be in"),
         ({"method": "lord", "parts": [[0], [1]]}, "parts applies only"),
         ({"method": "lord", "reliability": 0.8}, "reliability applies only"),
         ({"method": "keats", "reliability": 1.0}, "reliability must be in"),

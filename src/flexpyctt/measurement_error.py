@@ -2,8 +2,8 @@
 
 :func:`conditional_sem` estimates the standard error of measurement at each total score with
 classical methods: Lord's binomial error model, Keats' correction of it, the within-score-group
-analysis of variance, the Feldt–Qualls part-test estimate, and Mollenkopf's polynomial
-smoothing. NumPy / SciPy / pandas only.
+analysis of variance, the Feldt–Qualls part-test estimate, Mollenkopf's polynomial
+smoothing and Thorndike's half-test difference. NumPy / SciPy / pandas only.
 """
 
 from __future__ import annotations
@@ -14,17 +14,18 @@ from typing import Literal
 
 import numpy as np
 import pandas as pd
+from scipy.stats import norm
 
 from flexpyctt.errors import SpecificationError
 from flexpyctt.item_analysis import _alpha, _coerce_scores
 
 __all__ = ["CSEMResult", "conditional_sem"]
 
-CSEMMethod = Literal["lord", "keats", "anova", "feldt_qualls", "mollenkopf"]
+CSEMMethod = Literal["lord", "keats", "anova", "feldt_qualls", "mollenkopf", "thorndike"]
 PartsLike = Sequence[Sequence[str | int]]
 
-_METHODS = ("lord", "keats", "anova", "feldt_qualls", "mollenkopf")
-_PART_METHODS = ("feldt_qualls", "mollenkopf")
+_METHODS = ("lord", "keats", "anova", "feldt_qualls", "mollenkopf", "thorndike")
+_PART_METHODS = ("feldt_qualls", "mollenkopf", "thorndike")
 
 
 @dataclass(frozen=True)
@@ -37,7 +38,8 @@ class CSEMResult:
         One row per total score (index ``score``): ``n``, the respondents with that score, and
         ``csem``, the conditional standard error of measurement. ``"lord"`` and ``"keats"`` list
         every score from 0 to the number of items; the other methods list the observed scores.
-        ``csem`` is NaN where it is not estimable (``"anova"`` with a single respondent).
+        ``csem`` is NaN where it is not estimable (``"anova"`` and ``"thorndike"`` with a single
+        respondent). With ``confidence_level``, also ``lower`` and ``upper``.
     method : str
         The method used.
     sem : float
@@ -54,6 +56,8 @@ class CSEMResult:
     coefficients : numpy.ndarray or None
         ``"mollenkopf"``: polynomial coefficients of the error variance in the total score,
         constant first.
+    confidence_level : float or None
+        Level of the ``lower`` / ``upper`` band, if requested.
     """
 
     table: pd.DataFrame
@@ -64,6 +68,7 @@ class CSEMResult:
     reliability: float | None = None
     kr21: float | None = None
     coefficients: np.ndarray | None = None
+    confidence_level: float | None = None
 
 
 def _resolve_parts(parts: PartsLike | None, names: list[str]) -> list[list[int]]:
@@ -132,6 +137,7 @@ def conditional_sem(
     parts: PartsLike | None = None,
     degree: int = 2,
     reliability: float | None = None,
+    confidence_level: float | None = None,
 ) -> CSEMResult:
     r"""Conditional standard error of measurement (CSEM) at each total score.
 
@@ -173,15 +179,27 @@ def conditional_sem(
         \bigl[(X_{pi}-\bar X_{\cdot i})-(\bar X_{p\cdot}-\bar X_{\cdot\cdot})\bigr]^2,
 
     and :math:`\hat\sigma^2_{E\mid x}` is its mean over the respondents with total :math:`x`.
-    With two parts this is the squared half-test difference, centred at its mean (Thorndike,
-    1951).
+    With two parts each estimate is the squared half-test difference, centred at its overall
+    mean.
+
+    ``"thorndike"`` (Thorndike, 1951). With two half tests and :math:`D_p=X_{p1}-X_{p2}`,
+
+    .. math::
+        \hat\sigma^2_{E\mid x}=\frac{1}{n_x-1}\sum_{p:\,X_p=x}(D_p-\bar D_x)^2,
+
+    the variance of the half-test difference among the respondents with total :math:`x`,
+    centred at their own mean :math:`\bar D_x`.
 
     ``"mollenkopf"`` (Mollenkopf, 1949; Feldt & Qualls, 1996). The same
     :math:`\hat\sigma^2_{E\mid p}` are regressed on a polynomial of degree ``degree`` in
     :math:`X_p` by least squares, and :math:`\hat\sigma^2_{E\mid x}` is the fitted value,
     set to 0 where it is negative.
 
-    In every case :math:`\mathrm{CSEM}(x)=\sqrt{\hat\sigma^2_{E\mid x}}`.
+    In every case :math:`\mathrm{CSEM}(x)=\sqrt{\hat\sigma^2_{E\mid x}}`. With
+    ``confidence_level`` :math:`1-\gamma`, the table also has the normal-theory band
+
+    .. math::
+        x\pm z_{1-\gamma/2}\,\mathrm{CSEM}(x).
 
     Parameters
     ----------
@@ -193,12 +211,15 @@ def conditional_sem(
     parts : sequence of sequences of str or int, optional
         ``"feldt_qualls"`` and ``"mollenkopf"``: the items (column names or 0-based positions)
         of each part. Every item belongs to exactly one part and the parts have equal length.
-        Default: each item is its own part.
+        Default: each item is its own part. ``"thorndike"`` needs exactly two parts, and has no
+        default.
     degree : int, default 2
         ``"mollenkopf"``: degree of the polynomial, at least 1 and below the number of distinct
         observed total scores.
     reliability : float, optional
         ``"keats"``: :math:`\rho_{XX'}`, in [0, 1). Default: KR-20 of ``data``.
+    confidence_level : float, optional
+        Level, in (0, 1), of the band added to the table as ``lower`` and ``upper``.
 
     Returns
     -------
@@ -216,9 +237,10 @@ def conditional_sem(
     the rows used.
 
     These are csemTools' ``csemBinom`` (``"Lord"``, ``"LordKeats"``), ``csemFSG``,
-    ``csemFeldtQualls`` and ``csemMF``. csemTools omits scores with a single respondent;
-    ``"feldt_qualls"`` reports them, as one respondent's :math:`\hat\sigma^2_{E\mid p}` is
-    already an estimate.
+    ``csemFeldtQualls``, ``csemMF`` and ``csemThorndike``. csemTools also cuts its band off at
+    the lowest and highest observed score; the band here is not cut off. csemTools omits
+    scores with a single respondent; ``"feldt_qualls"`` reports them, as one respondent's
+    :math:`\hat\sigma^2_{E\mid p}` is already an estimate.
 
     References
     ----------
@@ -245,6 +267,10 @@ def conditional_sem(
         raise SpecificationError(f"method must be one of {_METHODS}, got {method!r}.")
     if parts is not None and method not in _PART_METHODS:
         raise SpecificationError(f"parts applies only to method in {_PART_METHODS}.")
+    if method == "thorndike" and parts is None:
+        raise SpecificationError('method="thorndike" needs parts= with the two half tests.')
+    if confidence_level is not None and not 0.0 < confidence_level < 1.0:
+        raise SpecificationError(f"confidence_level must be in (0, 1), got {confidence_level!r}.")
     if reliability is not None and method != "keats":
         raise SpecificationError('reliability applies only to method="keats".')
     names, raw = _coerce_scores(data, what="conditional_sem", min_items=2)
@@ -297,6 +323,17 @@ def conditional_sem(
                     counts > 1, n_items / (n_items - 1) * within / (counts - 1), np.nan
                 )
             variance = np.where(variance < 0.0, 0.0, variance)  # rounding at exact zeros
+        elif method == "thorndike":
+            halves = _resolve_parts(parts, names)
+            if len(halves) != 2:
+                raise SpecificationError(
+                    f'method="thorndike" needs exactly two parts, got {len(halves)}.'
+                )
+            difference = values[:, halves[0]].sum(axis=1) - values[:, halves[1]].sum(axis=1)
+            centred = difference - _group_mean(difference, inverse, counts)[inverse]
+            within = _group_mean(centred**2, inverse, counts) * counts
+            with np.errstate(invalid="ignore", divide="ignore"):
+                variance = np.where(counts > 1, within / (counts - 1), np.nan)
         else:
             person = _person_error_variance(values, _resolve_parts(parts, names))
             if method == "feldt_qualls":
@@ -322,7 +359,12 @@ def conditional_sem(
     index = pd.Index(
         scores.astype(np.int64) if np.all(scores == np.round(scores)) else scores, name="score"
     )
-    table = pd.DataFrame({"n": counts.astype(np.int64), "csem": np.sqrt(variance)}, index=index)
+    csem = np.sqrt(variance)
+    table = pd.DataFrame({"n": counts.astype(np.int64), "csem": csem}, index=index)
+    if confidence_level is not None:
+        half_width = float(norm.ppf(0.5 + confidence_level / 2.0)) * csem
+        table["lower"] = scores - half_width
+        table["upper"] = scores + half_width
     return CSEMResult(
         table=table,
         method=method,
@@ -332,4 +374,5 @@ def conditional_sem(
         reliability=rho,
         kr21=kr21,
         coefficients=coefficients,
+        confidence_level=None if confidence_level is None else float(confidence_level),
     )

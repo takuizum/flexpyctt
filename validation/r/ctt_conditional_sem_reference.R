@@ -1,10 +1,11 @@
 # Conditional standard errors of measurement (V48): Lord, Keats, ANOVA (Feldt, Steffen & Gupta),
-# Feldt-Qualls and Mollenkopf-Feldt.
+# Feldt-Qualls, Mollenkopf-Feldt and Thorndike, and the score +/- z CSEM band.
 # Run from the repository root:
 #   Rscript validation/r/ctt_conditional_sem_reference.R
 # Writes tests/reference/v48_conditional_sem.json. CI does not run R; the JSON is committed.
 #
-# Reference: csemTools 0.2.1 (csemBinom, csemFSG, csemFeldtQualls, csemMF, kr20, kr21), with
+# Reference: csemTools 0.2.1 (csemBinom, csemFSG, csemFeldtQualls, csemMF, csemThorndike,
+# kr20, kr21), with
 # digits = 12 so its rounding does not limit the comparison.
 #
 # Known differences, recorded rather than hidden:
@@ -12,6 +13,8 @@
 #   NaN ("anova") or the single respondent's estimate ("feldt_qualls") there; the tests compare
 #   the scores csemTools reports, and the Feldt-Qualls estimate at the other scores is computed
 #   below in base R from its definition.
+# - csemTools cuts its band off at the lowest and highest observed total score; flexpyctt does
+#   not, and the tests cut flexpyctt's band off the same way before comparing.
 # - csemTools warns when a part has one item or the parts are given by hand; the warnings are
 #   about stability, not the formula, and are suppressed.
 suppressMessages({
@@ -43,7 +46,14 @@ simulate_ordinal <- function(n, n_items, seed) {
 }
 
 rows <- function(m) lapply(seq_len(nrow(m)), function(i) as.list(unname(m[i, ])))
-table_of <- function(df, col) list(score = df$score, n = df$n, csem = df[[col]])
+table_of <- function(df, col) {
+  out <- list(score = df$score, n = df$n, csem = df[[col]])
+  if (!is.null(df$lwr.ci)) {
+    out$lower <- df$lwr.ci
+    out$upper <- df$upr.ci
+  }
+  out
+}
 
 # Feldt-Qualls estimate at every observed score, from its definition.
 feldt_qualls_base <- function(x, parts) {
@@ -59,8 +69,15 @@ feldt_qualls_base <- function(x, parts) {
 
 part_case <- function(x, parts, degrees) {
   fq <- suppressWarnings(csemFeldtQualls(x, part_items = parts, digits = DIGITS))$CSEM
+  thorndike <- NULL
+  if (length(parts) == 2) {
+    th <- csemThorndike(x[, parts[[1]]], x[, parts[[2]]], ci = TRUE, conf.level = 0.9,
+                        digits = DIGITS)$CSEM
+    thorndike <- table_of(th, "CSEM")
+  }
   list(
     parts = lapply(parts, function(p) as.list(p - 1L)),
+    thorndike = thorndike,
     feldt_qualls = table_of(fq, "CSEM"),
     feldt_qualls_base = feldt_qualls_base(x, parts),
     mollenkopf = lapply(degrees, function(d) {
@@ -73,7 +90,8 @@ part_case <- function(x, parts, degrees) {
 build_case <- function(name, x, binary, part_sets) {
   out <- list(
     name = name, items = colnames(x), scores = rows(x),
-    anova = table_of(csemFSG(x, digits = DIGITS)$CSEM, "CSEM"),
+    anova = table_of(csemFSG(x, ci = TRUE, conf.level = 0.9, digits = DIGITS)$CSEM, "CSEM"),
+    total_range = range(rowSums(x)),
     parts = lapply(part_sets, function(p) part_case(x, p, c(2, 3)))
   )
   if (binary) {
