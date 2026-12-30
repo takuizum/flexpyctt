@@ -1,5 +1,5 @@
 site_name: flexpyctt
-site_description: Item and test analysis without a fitted IRT model — polychoric correlations, dimensionality, classical item analysis, observed-score DIF.
+site_description: Item and test analysis without a fitted IRT model — polychoric correlations, dimensionality, classical item analysis, reliability, observed-score DIF.
 site_url: https://takuizum.github.io/flexpyctt/
 repo_url: https://github.com/takuizum/flexpyctt
 repo_name: takuizum/flexpyctt
@@ -60,7 +60,7 @@ plugins:
         - locale: ja
           name: 日本語
           build: true
-          site_description: 推定済みの IRT モデルを使わない項目・テスト分析（ポリコリック相関、次元性、古典的項目分析、観測得点による DIF）。
+          site_description: 推定済みの IRT モデルを使わない項目・テスト分析（ポリコリック相関、次元性、古典的項目分析、信頼性、観測得点による DIF）。
           nav_translations:
             Home: ホーム
             User guide: ユーザーガイド
