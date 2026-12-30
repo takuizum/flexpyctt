@@ -11,8 +11,8 @@ numbers are shared with flexpyirt.
 ## 1. Scope and principles
 
 - **Scope.** Item and test analysis that needs no fitted IRT model: polychoric correlations (§2),
-  the number of dimensions (§3, §5, §6), DETECT (§4), DIMTEST (§7), observed-score DIF (§8) and
-  classical item analysis (§9). A tool that needs a fitted model (a `FitResult`) belongs in
+  the number of dimensions (§3, §5, §6), DETECT (§4), DIMTEST (§7), observed-score DIF (§8),
+  classical item analysis (§9) and the conditional standard error of measurement (§11). A tool that needs a fitted model (a `FitResult`) belongs in
   flexpyirt: local dependence, the jackknife slope index, model-based parallel analysis and the
   `dimensionality()` ensemble are there (flexpyirt §16.11, §16.12, §16.17). The plan that these
   tools came from is flexpyirt §16.8.
@@ -31,7 +31,7 @@ numbers are shared with flexpyirt.
   (flexpyirt §16.24).
 - **Modules.** `correlation` (`polychoric`, `PolychoricResult`, `smooth_correlation`),
   `_polychoric` (kernels), `dimensionality` (the tools of §3–§7 and their result classes), `_efa`,
-  `_detect`, `_dimtest`, `_comparison_data`, `dif` (§8), `item_analysis` (§9), `errors`.
+  `_detect`, `_dimtest`, `_comparison_data`, `dif` (§8), `item_analysis` (§9), `measurement_error` (§11), `errors`.
 
 ## 2. Polychoric correlations: the NumPy implementation
 
@@ -334,6 +334,45 @@ different methods line up). (3) `DIFResult` also has `flag_history`, `method` an
 decision 4 (standardization, STD P-DIF): not included, as in the scope list of flexpyirt#102.
 **Not in this PR**: ordinal logistic DIF (the second PR of flexpyirt#102).
 
+**Standardization (`standardization()`; V59).** Added after flexpyirt#102 at the owner's request
+(2026-12-30), which replaces decision (5) above. For 0 / 1 items and two groups,
+$\mathrm{STD\ P\text{-}DIF}=\sum_sK_s(P_{Fs}-P_{Rs})/\sum_sK_s$ over the matching scores where
+both groups occur, with $K_s$ the focal (default; Dorans & Kulick, 1986), reference or total
+count. The table also gives $P_F$, the standardized $P_R^{*}=\sum_sN_{Fs}P_{Rs}/\sum_sN_{Fs}$,
+their odds ratio $\hat\alpha_{\mathrm{STD}}$ and $\Delta_{\mathrm{STD}}=-2.35\ln\hat\alpha_{\mathrm{STD}}$
+(Dorans & Holland, 1993; always with the focal weights, as difR's `stdAlpha`), and the classes
+A ($\le0.05$), B ($\le0.10$), C of Dorans, Schmitt & Bleistein (1992). **Decisions**: (1) the
+method has no test, so the table has no `p` / `adj_p` and the function no `p_adjust` / `alpha`;
+`flagged`, `flag_history` and purification use $\lvert\mathrm{STD\ P\text{-}DIF}\rvert>$
+`threshold` (default 0.1, difR's `thrSTD`). `_run()` takes the flagging rule as an argument for
+this. (2) The sign follows the literature (negative: harder for the focal group), which is the
+opposite of $\Delta_{MH}$'s reading of $\hat\alpha>1$; `odds_ratio` and `delta` keep the
+orientation of `mantel_haenszel()`. (3) 0 / 1 items only; the standard error of STD P-DIF
+(Dorans & Holland, 1993) is not reported because no R implementation is available to check
+it.
+
+**SIBTEST (`sibtest()`; V60).** Shealy & Stout's (1993) test of uniform DIF with the regression
+correction, also for ordered items (Chang, Mazzeo & Roussos, 1996, with the same estimator on
+the item scores, as mirt). The matching score $X$ is the total of the anchor items without the
+studied item, so `sibtest()` has no external `matching` (the correction needs the matching
+items: their number $n$ and coefficient alpha $\hat\rho_g$ in each group).
+$\hat\beta=\sum_k\hat p_k(\bar Y^{*}_{Rk}-\bar Y^{*}_{Fk})$,
+$\hat\sigma^2=\sum_k\hat p_k^2(s^2_{Rk}/N_{Rk}+s^2_{Fk}/N_{Fk})$,
+$\bar Y^{*}_{gk}=\bar Y_{gk}+\hat M_{gk}(\hat V_k-\hat V_{gk})$,
+$\hat V_{gk}=[\bar X_g+\hat\rho_g(k-\bar X_g)]/n$, $\hat V_k$ the mean of the two groups and
+$\hat M_{gk}$ the slope between the two observed scores next to $k$; $\hat\beta>0$ favours the
+reference group. **Decisions**: (1) the rules for a valid stratum are mirt's, so that results
+can be compared: more than `min_count` (mirt's `Jmin`, 5) respondents in each group, a
+non-constant studied score in each group, not the lowest or highest observed $X$. (2) $\hat p_k$
+is the pooled proportion by default (mirt) and the focal proportion with `weights="focal"`
+(Shealy & Stout; mirt's `pk_focal`). (3) **One difference from mirt**: when a group has no
+respondent at a score next to a valid stratum, mirt takes that group's mean there as 0 in
+$\hat M_{gk}$; an empty cell has no mean, so `sibtest()` leaves the stratum out. (4) Purification
+is difR's (`_run()`); the studied item is never in its own matching score. **Left out**:
+Crossing SIBTEST (mirt rounds the crossing point to one significant digit and regresses over
+zero-filled strata; there is no second implementation to settle those choices), item bundles
+and the guessing correction.
+
 ## 9. Classical item analysis (V46)
 
 In `item_analysis.py` (NumPy / SciPy / pandas), re-exported by flexpyirt (flexpyirt issue #101). The API is the one proposed in the issue and approved
@@ -398,7 +437,8 @@ $\lambda$, glb, the upper–lower 27% index, plots (flexpyirt#103), weights.
 Reference values come from R and are committed as JSON in `tests/reference/`; CI does not run R.
 The generator scripts are in `validation/r/` (run them from the repository root), and
 `validation/simulation/` holds the DIMTEST study. The case numbers continue flexpyirt's list
-(V1–V57), so that a case keeps its number in both repositories.
+(V1–V57), so that a case keeps its number in both repositories; V58 onwards are flexpyctt's
+own.
 
 | ID | Contents | Reference | MS |
 |---|---|---|---|
@@ -410,6 +450,9 @@ The generator scripts are in `validation/r/` (run them from the repository root)
 | V30 | DIMTEST: type I error and power (2PL; $N$ 1000–2000, $J$ 20–30; unidimensional and two dimensions correlated 0.7–0.8; 200 replications each) | none (no implementation outside DIMPACK): `validation/simulation/dimtest_study.py` | M5 |
 | V46 | Classical item analysis (flexpyctt): keyed scoring, alpha (pairwise and listwise), item statistics, point-biserial / biserial / polyserial correlations, omega total (Pearson and polychoric), option analysis; simulated 10-item multiple-choice (complete, 5% MCAR) and 6-item 0–4 data (complete, 6% MCAR) | none (not mirt): psych `alpha()`, `score.multiple.choice()`, `responseFrequency()`, `polyserial()`, `biserial()`, `fa()`, `omega(nfactors = 1)`; ltm `cronbach.alpha()`, `biserial.cor()`; polycor `polyserial(ML = FALSE)`; lavaan `lavCor()`; base R for option statistics | flexpyctt |
 | V47 | Observed-score DIF (flexpyctt, flexpyirt#102): Mantel–Haenszel with and without continuity correction, Holm / BH, purification, user anchors, an external matching variable (`difR::verbal`, simulated 2PL with uniform and non-uniform DIF); generalized MH for three groups and for nominal categories (simulated graded responses); Mantel's test and the Liu–Agresti odds ratio; logistic regression (both / uniform / non-uniform, LRT / Wald, purification, anchors, matching) | difR 6.1.0 `difMH()`, `difGMH()`, `difLogistic()`, `difMantel.poly()`, `liu_agresti_ccor()`; `stats::mantelhaen.test()`; direct R implementations: `validation/r/ctt_dif_reference.R`; the worked example of Liu & Agresti (1996, Table 1) | — |
+| V58 | Conditional standard error of measurement: Lord, Keats (KR-20, KR-21), within-score-group ANOVA, Feldt–Qualls (items, halves and thirds as parts), Mollenkopf (degrees 2 and 3), Thorndike, the score ± z·CSEM band; simulated 12-item 0 / 1 data ($N=400$) and 8-item 0–3 data ($N=300$) | csemTools 0.2.1 `csemBinom()`, `csemFSG()`, `csemFeldtQualls()`, `csemMF()`, `csemThorndike()`, `kr20()`, `kr21()`; base R for the Feldt–Qualls estimate at scores with one respondent | — |
+| V59 | Standardization DIF: STD P-DIF with focal, reference and total weights, the standardized odds ratio, purification (two thresholds), user anchors, an external matching variable (`difR::verbal`, simulated 2PL with three DIF items) | difR 6.1.0 `difStd()` | — |
+| V60 | SIBTEST: $\hat\beta$, SE, $\chi^2$ and $p$ with total and focal weights, with and without the regression correction, `min_count`; purification, Holm / BH, user anchors (`difR::verbal`, simulated 2PL, simulated 0–3 items) | mirt 1.49 `SIBTEST()`; difR 6.1.0 `difSIBTEST(type = "udif")` | — |
 
 Notes on each case:
 
@@ -519,3 +562,63 @@ Notes on each case:
   the mean eq. 3 SE is within 10% of the Monte Carlo SD of $\ln\hat\psi$, and another checks
   that for 0 / 1 items with large strata it is within 1% of the Phillips–Holland SE. (4) `liu_agresti_ccor()` reports $1/\hat\psi$ of
   flexpyctt (difR's orientation: above 1 favours the focal group).
+- **Conditional standard error of measurement (V58)**: `validation/r/ctt_conditional_sem_reference.R`
+  (csemTools 0.2.1, with `digits = 12` so that its rounding does not limit the comparison)
+  writes `tests/reference/v58_conditional_sem.json`; `tests/test_conditional_sem.py` compares.
+  All six methods, KR-20 and KR-21 agree to the 12 printed decimals ($5\times10^{-12}$; Mollenkopf
+  $10^{-10}$, a polynomial fit). Known differences, each asserted in the tests: (1) csemTools
+  omits a score with a single respondent; `"anova"` and `"thorndike"` report NaN there, and
+  `"feldt_qualls"` reports the respondent's own estimate, compared with a base R computation of
+  the definition. (2) csemTools cuts its band off at the lowest and highest observed total;
+  the band here is not cut off, and the tests cut it off the same way before comparing.
+- **Standardization DIF (V59)**: `validation/r/ctt_dif_standardization_reference.R` (difR
+  6.1.0) writes `tests/reference/v59_dif_standardization.json`. STD P-DIF agrees to $10^{-12}$
+  and the odds ratio to $10^{-11}$ relative; flags, purification paths, iteration counts and
+  convergence flags are equal. With `anchor = `, `difStd()` reports NA for the anchor items, so
+  the tests pass the other items as `items=`.
+- **SIBTEST (V60)**: `validation/r/ctt_dif_sibtest_reference.R` (mirt 1.49, difR 6.1.0) writes
+  `tests/reference/v60_dif_sibtest.json`. $\hat\beta$, SE, $\chi^2$, $p$ and adjusted $p$ agree
+  to $10^{-10}$; purification paths and flags are equal. The difference of §8 (an empty cell
+  next to a valid stratum) is handled openly: the script records for each item whether it
+  occurs (`empty_neighbour`: 1 of 24 items on `verbal`, none on the simulated data), the
+  agreement test leaves those items out, and another test checks that the stratum is dropped
+  and that the result then differs from mirt's. The simulated data get two all-wrong and two
+  all-right respondents per group, so that the lowest and highest matching scores hold both
+  groups whatever the matching items are; the script stops if the case still occurs in a
+  purification run.
+
+## 11. Conditional standard error of measurement (`conditional_sem()`, `CSEMResult`; V58)
+
+In `measurement_error.py`. Added at the owner's request (2026-12-30). `conditional_sem()`
+estimates the standard error of measurement at each total score $x$ of $J$ items,
+$\mathrm{CSEM}(x)=\sqrt{\hat\sigma^2_{E\mid x}}$, by one of six classical methods:
+
+| `method` | $\hat\sigma^2_{E\mid x}$ |
+|---|---|
+| `"lord"` | $x(J-x)/(J-1)$ (Lord, 1955; 0 / 1 items) |
+| `"keats"` | Lord's value times $(1-\rho_{XX'})/(1-\mathrm{KR21})$ (Keats, 1957; 0 / 1 items) |
+| `"anova"` | $\frac{J}{J-1}\sum_js^2_{j\mid x}$ (Feldt, Steffen & Gupta, 1985) |
+| `"feldt_qualls"` | mean over the respondents at $x$ of $\hat\sigma^2_{E\mid p}=\frac{k}{k-1}\sum_i[(X_{pi}-\bar X_{\cdot i})-(\bar X_{p\cdot}-\bar X_{\cdot\cdot})]^2$ from $k$ parts (Feldt & Qualls, 1996) |
+| `"mollenkopf"` | fitted value of the polynomial regression of $\hat\sigma^2_{E\mid p}$ on $X_p$ (Mollenkopf, 1949) |
+| `"thorndike"` | variance (divisor $n_x-1$) of the half-test difference at $x$ (Thorndike, 1951) |
+
+**Decisions.** (1) **Keats**: KR-21 uses the variance of the total with divisor $N$, for which
+$\sum_xn_x\hat\sigma^2_{E\mid x}/N=\sigma_X^2(1-\rho_{XX'})$ holds exactly; $\rho_{XX'}$ is KR-20
+unless `reliability` is given, and a negative KR-20 raises. (2) **ANOVA**: among respondents with
+the same total the respondents-by-items table has no between-respondent sum of squares, so $J$
+times the residual mean square reduces to the formula; a score with one respondent is NaN.
+(3) **Parts**: `parts` must split the items into parts of equal length (the estimate assumes
+it; csemTools only warns); the default is one item per part. With two parts
+$\hat\sigma^2_{E\mid p}$ is the squared half difference centred at its overall mean, while
+`"thorndike"` centres at the mean of each score group; `"thorndike"` needs `parts` (no default
+split is better than another). (4) **Mollenkopf**: least squares on every respondent (not on
+the score-group means), degree 2 by default; a negative fitted value becomes 0; the total is
+centred and scaled inside the fit and `coefficients` are for the raw total. (5) **Scores
+listed**: `"lord"` and `"keats"` list 0 to $J$; the others the observed totals (the possible
+range of ordered items is not known from the data). (6) **Missing data**: a total needs every
+item, so incomplete rows are dropped; there is no `missing` argument. (7) **`sem`** is the root
+of the respondent-weighted mean of $\hat\sigma^2_{E\mid x}$. (8) **Band**: `confidence_level`
+adds $x\pm z\,\mathrm{CSEM}(x)$, not cut off at the ends of the scale (the ends are not known
+for ordered items, and cutting would hide the width). **Left out**: the compound binomial
+(strong true score) model, bootstrap CSEM, CSEM for scale scores, binned tables and plots.
+**Validation (V58)**: see §10.

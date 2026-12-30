@@ -1,6 +1,6 @@
-# Standardization DIF (V49): STD P-DIF (Dorans & Kulick, 1986) and the standardized odds ratio.
+# Standardization DIF (V59): STD P-DIF (Dorans & Kulick, 1986) and the standardized odds ratio.
 # Run from the repository root:  Rscript validation/r/ctt_dif_standardization_reference.R
-# Writes tests/reference/v49_dif_standardization.json. CI does not run R; the JSON is committed.
+# Writes tests/reference/v59_dif_standardization.json. CI does not run R; the JSON is committed.
 #
 # Reference: difR (difStd / stdPDIF): focal, reference and total weights, purification, user
 # anchors and an external matching variable.
@@ -98,9 +98,9 @@ datasets <- list(
 )
 
 out <- list(
-  meta = list(case = "v49_dif_standardization", converged = TRUE, r = R.version.string,
+  meta = list(case = "v59_dif_standardization", converged = TRUE, r = R.version.string,
               difR = as.character(packageVersion("difR"))),
   datasets = datasets
 )
 writeLines(toJSON(out, auto_unbox = TRUE, digits = NA, null = "null"),
-           "tests/reference/v49_dif_standardization.json")
+           "tests/reference/v59_dif_standardization.json")

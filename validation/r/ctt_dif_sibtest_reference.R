@@ -1,7 +1,7 @@
-# SIBTEST (V50): uniform DIF with the regression correction (Shealy & Stout, 1993), for 0 / 1
+# SIBTEST (V60): uniform DIF with the regression correction (Shealy & Stout, 1993), for 0 / 1
 # and ordered items.
 # Run from the repository root:  Rscript validation/r/ctt_dif_sibtest_reference.R
-# Writes tests/reference/v50_dif_sibtest.json. CI does not run R; the JSON is committed.
+# Writes tests/reference/v60_dif_sibtest.json. CI does not run R; the JSON is committed.
 #
 # References: mirt::SIBTEST (the "SIBTEST" row; pk_focal, correction, Jmin) and
 # difR::difSIBTEST (type = "udif": purification, anchors, p-value adjustment), which calls it.
@@ -148,10 +148,10 @@ datasets <- list(
 )
 
 out <- list(
-  meta = list(case = "v50_dif_sibtest", converged = TRUE, r = R.version.string,
+  meta = list(case = "v60_dif_sibtest", converged = TRUE, r = R.version.string,
               mirt = as.character(packageVersion("mirt")),
               difR = as.character(packageVersion("difR"))),
   datasets = datasets
 )
 writeLines(toJSON(out, auto_unbox = TRUE, digits = NA, null = "null"),
-           "tests/reference/v50_dif_sibtest.json")
+           "tests/reference/v60_dif_sibtest.json")

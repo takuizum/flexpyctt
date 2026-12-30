@@ -10,7 +10,8 @@ flexpyctt の設計: 各道具が何を計算するか、数式、決めたこ�
 ## 1. 範囲と原則
 
 - **範囲。** 推定済みの IRT モデルを使わない項目・テスト分析: ポリコリック相関（§2）、次元数（§3、§5、§6）、
-  DETECT（§4）、DIMTEST（§7）、観測得点による DIF（§8）、古典的項目分析（§9）。推定済みのモデル（`FitResult`）が
+  DETECT（§4）、DIMTEST（§7）、観測得点による DIF（§8）、古典的項目分析（§9）、
+  条件付き測定標準誤差（§11）。推定済みのモデル（`FitResult`）が
   要る道具は flexpyirt に置く。局所依存、ジャックナイフ傾き指標、モデルに基づく平行分析、`dimensionality()` の
   アンサンブルは flexpyirt にある（flexpyirt §16.11、§16.12、§16.17）。これらの道具のもとになった計画は
   flexpyirt §16.8 にある。
@@ -28,7 +29,7 @@ flexpyctt の設計: 各道具が何を計算するか、数式、決めたこ�
   マイナーリリースにする（flexpyirt §16.24）。
 - **モジュール。** `correlation`（`polychoric`、`PolychoricResult`、`smooth_correlation`）、`_polychoric`
   （カーネル）、`dimensionality`（§3〜§7 の道具とその結果クラス）、`_efa`、`_detect`、`_dimtest`、
-  `_comparison_data`、`dif`（§8）、`item_analysis`（§9）、`errors`。
+  `_comparison_data`、`dif`（§8）、`item_analysis`（§9）、`measurement_error`（§11）、`errors`。
 
 ## 2. ポリコリック相関: NumPy による実装
 
@@ -271,6 +272,35 @@ $R^2$ は $N$ = 行数、$\Delta R^2$ = 大きいモデル − 小さいモデ�
 STD P-DIF）: flexpyirt#102 の範囲の一覧どおり含めない。**この PR に含めないもの**: 順序ロジスティック回帰による DIF（flexpyirt#102 の
 2 本目の PR）。
 
+**標準化法（`standardization()`。V59）。** flexpyirt#102 のあと、オーナーの依頼（2026-12-30）で追加した。上の
+(5) はこれで置き換える。0 / 1 項目・2 群について、両群がいるマッチング得点にわたり
+$\mathrm{STD\ P\text{-}DIF}=\sum_sK_s(P_{Fs}-P_{Rs})/\sum_sK_s$。$K_s$ は焦点群（既定。Dorans & Kulick, 1986）、
+参照群、全体の人数。表には $P_F$、標準化した $P_R^{*}=\sum_sN_{Fs}P_{Rs}/\sum_sN_{Fs}$、そのオッズ比
+$\hat\alpha_{\mathrm{STD}}$ と $\Delta_{\mathrm{STD}}=-2.35\ln\hat\alpha_{\mathrm{STD}}$（Dorans & Holland, 1993。
+difR の `stdAlpha` と同じく常に焦点群の重み）、Dorans, Schmitt & Bleistein (1992) の分類 A（$\le0.05$）、
+B（$\le0.10$）、C も載せる。**決定**: (1) 検定のない方法なので、表に `p`・`adj_p` はなく、関数に `p_adjust`・
+`alpha` もない。`flagged`、`flag_history`、純化は $\lvert\mathrm{STD\ P\text{-}DIF}\rvert>$ `threshold`
+（既定 0.1。difR の `thrSTD`）を使う。このために `_run()` は検出の規則を引数で受け取る。(2) 符号は文献どおり
+（負: 焦点群にとって難しい）で、$\hat\alpha>1$ を読む $\Delta_{MH}$ とは逆になる。`odds_ratio` と `delta` は
+`mantel_haenszel()` と同じ向き。(3) 0 / 1 項目だけ。STD P-DIF の標準誤差（Dorans & Holland, 1993）は、照合できる
+R の実装がないので出さない。
+
+**SIBTEST（`sibtest()`。V60）。** Shealy & Stout (1993) の一様 DIF の検定で、回帰補正つき。順序のある項目にも
+使える（Chang, Mazzeo & Roussos, 1996。mirt と同じく、項目得点に同じ推定量を使う）。マッチング得点 $X$ はアンカー
+項目の合計から検定する項目を除いたもので、外部の `matching` は使えない（補正にマッチング項目の数 $n$ と各群での
+α 係数 $\hat\rho_g$ が要る）。$\hat\beta=\sum_k\hat p_k(\bar Y^{*}_{Rk}-\bar Y^{*}_{Fk})$、
+$\hat\sigma^2=\sum_k\hat p_k^2(s^2_{Rk}/N_{Rk}+s^2_{Fk}/N_{Fk})$、
+$\bar Y^{*}_{gk}=\bar Y_{gk}+\hat M_{gk}(\hat V_k-\hat V_{gk})$、
+$\hat V_{gk}=[\bar X_g+\hat\rho_g(k-\bar X_g)]/n$、$\hat V_k$ は 2 群の平均、$\hat M_{gk}$ は $k$ の両隣の観測得点の
+間の傾き。$\hat\beta>0$ は参照群に有利。**決定**: (1) 有効な層の規則は、結果を比べられるように mirt に合わせる:
+各群に `min_count`（mirt の `Jmin`、5）人を超える回答者がいる、各群で検定項目の得点が一定でない、観測された
+$X$ の最小・最大でない。(2) $\hat p_k$ は既定で全体の割合（mirt）、`weights="focal"` で焦点群の割合（Shealy &
+Stout。mirt の `pk_focal`）。(3) **mirt との違いが 1 つある**: 有効な層の隣の得点にある群の回答者がいないとき、
+mirt は $\hat M_{gk}$ でその群の平均を 0 とする。空のセルに平均はないので、`sibtest()` はその層を除く。(4) 純化は
+difR の規則（`_run()`）。検定する項目は自分のマッチング得点に入らない。**含めないもの**: Crossing SIBTEST
+（mirt は交差点を有効数字 1 桁に丸め、0 で埋めた層も含めて回帰する。これらの選択を確かめられる別の実装がない）、
+項目束、当て推量の補正。
+
 ## 9. 古典的項目分析（V46）
 
 `item_analysis.py`（NumPy / SciPy / pandas）に置く。flexpyirt からも再公開する（flexpyirt の issue #101）。API は issue で提案し、オーナーが承認したもの（2026-11-26）: `score_responses()`、
@@ -321,6 +351,7 @@ $\rho$ について最大化しない（最尤の多分系列相関 `ML = TRUE` 
 参照値は R で生成し、JSON として `tests/reference/` にコミットする。CI では R を実行しない。生成スクリプトは
 `validation/r/` にあり（リポジトリのルートから実行する）、`validation/simulation/` には DIMTEST のシミュレーション
 研究がある。ケースの番号は flexpyirt の一覧（V1〜V57）の続きで、同じケースは両方のリポジトリで同じ番号を持つ。
+V58 以降は flexpyctt だけのケース。
 
 | ID | 内容 | 参照 | MS |
 |---|---|---|---|
@@ -332,6 +363,9 @@ $\rho$ について最大化しない（最尤の多分系列相関 `ML = TRUE` 
 | V30 | DIMTEST: 第 1 種の誤りと検出力（2PL。$N$ 1000〜2000、$J$ 20〜30。1 次元と相関 0.7〜0.8 の 2 次元。各 200 反復） | なし（DIMPACK 以外に実装がない）。`validation/simulation/dimtest_study.py` | M5 |
 | V46 | 古典的項目分析（flexpyctt）: キーによる採点、α（ペアワイズとリストワイズ）、項目統計量、点双列・双列・多分系列相関、ω total（Pearson とポリコリック）、選択肢分析。シミュレーションによる 10 項目の多肢選択データ（欠測なし、5% MCAR）と 6 項目の 0〜4 のデータ（欠測なし、6% MCAR） | なし（mirt ではない）: psych `alpha()`、`score.multiple.choice()`、`responseFrequency()`、`polyserial()`、`biserial()`、`fa()`、`omega(nfactors = 1)`。ltm `cronbach.alpha()`、`biserial.cor()`。polycor `polyserial(ML = FALSE)`。lavaan `lavCor()`。選択肢の統計量は素の R | flexpyctt |
 | V47 | 観測得点による DIF（flexpyctt、flexpyirt#102）: 連続修正の有無、Holm / BH、純化、利用者のアンカー、外部のマッチング変数を含む Mantel–Haenszel（`difR::verbal`、均一・不均一 DIF を入れたシミュレーションの 2PL）。3 群と名義カテゴリの一般化 MH（シミュレーションの段階反応）。Mantel 検定と Liu–Agresti のオッズ比。ロジスティック回帰（both / uniform / non-uniform、尤度比 / Wald、純化、アンカー、マッチング） | difR 6.1.0 の `difMH()`、`difGMH()`、`difLogistic()`、`difMantel.poly()`、`liu_agresti_ccor()`。`stats::mantelhaen.test()`。R での直接の実装: `validation/r/ctt_dif_reference.R`。Liu & Agresti（1996、表 1）の計算例 | — |
+| V58 | 条件付き測定標準誤差: Lord、Keats（KR-20、KR-21）、得点群内の分散分析、Feldt–Qualls（項目・2 分割・3 分割を部分とする）、Mollenkopf（2 次と 3 次）、Thorndike、得点 ± z·CSEM の信頼帯。シミュレーションの 12 項目 0 / 1 データ（$N=400$）と 8 項目 0〜3 データ（$N=300$） | csemTools 0.2.1 `csemBinom()`、`csemFSG()`、`csemFeldtQualls()`、`csemMF()`、`csemThorndike()`、`kr20()`、`kr21()`。回答者が 1 人の得点での Feldt–Qualls の推定値は base R | — |
+| V59 | 標準化法による DIF: 焦点群・参照群・全体の重みによる STD P-DIF、標準化オッズ比、純化（しきい値 2 通り）、利用者指定のアンカー、外部のマッチング変数（`difR::verbal`、DIF 項目 3 つのシミュレーション 2PL） | difR 6.1.0 `difStd()` | — |
+| V60 | SIBTEST: 全体・焦点群の重み、回帰補正の有無、`min_count` での $\hat\beta$、標準誤差、$\chi^2$、$p$。純化、Holm / BH、利用者指定のアンカー（`difR::verbal`、シミュレーション 2PL、シミュレーションの 0〜3 項目） | mirt 1.49 `SIBTEST()`、difR 6.1.0 `difSIBTEST(type = "udif")` | — |
 
 各ケースについての記述:
 
@@ -414,3 +448,51 @@ $\rho$ について最大化しない（最尤の多分系列相関 `ML = TRUE` 
   $\ln\hat\psi$ のモンテカルロ SD と 10% 以内で一致すること、別のテストで層が大きい 0 / 1 項目では
   Phillips–Holland の標準誤差と 1% 以内で一致することを確認する。
   (4) `liu_agresti_ccor()` は flexpyctt の $1/\hat\psi$ を返す（difR の向き: 1 より大きいと焦点群に有利）。
+- **条件付き測定標準誤差（V58）**: `validation/r/ctt_conditional_sem_reference.R`（csemTools 0.2.1。丸めが比較の
+  精度を決めないよう `digits = 12`）が `tests/reference/v58_conditional_sem.json` を書き、
+  `tests/test_conditional_sem.py` が比べる。6 つの方法、KR-20、KR-21 は出力の 12 桁まで一致する
+  （$5\times10^{-12}$。Mollenkopf は多項式の当てはめなので $10^{-10}$）。既知の違い（それぞれテストで確認する）:
+  (1) csemTools は回答者が 1 人の得点を省く。`"anova"` と `"thorndike"` はそこで NaN を返し、`"feldt_qualls"` は
+  その回答者自身の推定値を返す（定義どおりの base R の計算と比べる）。(2) csemTools は信頼帯を観測された合計の
+  最小・最大で打ち切る。ここでは打ち切らず、テストでは同じように打ち切ってから比べる。
+- **標準化法による DIF（V59）**: `validation/r/ctt_dif_standardization_reference.R`（difR 6.1.0）が
+  `tests/reference/v59_dif_standardization.json` を書く。STD P-DIF は $10^{-12}$、オッズ比は相対 $10^{-11}$ で
+  一致し、検出、純化の経路、反復回数、収束の判定は等しい。`anchor = ` を与えると `difStd()` はアンカー項目を
+  NA にするので、テストではそれ以外の項目を `items=` に渡す。
+- **SIBTEST（V60）**: `validation/r/ctt_dif_sibtest_reference.R`（mirt 1.49、difR 6.1.0）が
+  `tests/reference/v60_dif_sibtest.json` を書く。$\hat\beta$、標準誤差、$\chi^2$、$p$、補正後の $p$ は
+  $10^{-10}$ で一致し、純化の経路と検出は等しい。§8 の違い（有効な層の隣の空のセル）は隠さずに扱う: スクリプトが
+  項目ごとにそれが起きるかを記録し（`empty_neighbour`。`verbal` では 24 項目中 1 項目、シミュレーションでは
+  なし）、一致のテストはその項目を除き、別のテストがその層が除かれて結果が mirt と違うことを確認する。
+  シミュレーションのデータには、全問誤答と全問正答の回答者を各群に 2 人ずつ加え、どのマッチング項目でも最小・最大の
+  マッチング得点に両群がいるようにする。それでも純化のケースで起きたら、スクリプトは止まる。
+
+## 11. 条件付き測定標準誤差（`conditional_sem()`、`CSEMResult`。V58）
+
+`measurement_error.py` にある。オーナーの依頼（2026-12-30）で追加した。`conditional_sem()` は $J$ 項目の合計得点
+$x$ ごとの測定の標準誤差 $\mathrm{CSEM}(x)=\sqrt{\hat\sigma^2_{E\mid x}}$ を、6 つの古典的な方法のどれかで推定する。
+
+| `method` | $\hat\sigma^2_{E\mid x}$ |
+|---|---|
+| `"lord"` | $x(J-x)/(J-1)$（Lord, 1955。0 / 1 項目） |
+| `"keats"` | Lord の値に $(1-\rho_{XX'})/(1-\mathrm{KR21})$ を掛ける（Keats, 1957。0 / 1 項目） |
+| `"anova"` | $\frac{J}{J-1}\sum_js^2_{j\mid x}$（Feldt, Steffen & Gupta, 1985） |
+| `"feldt_qualls"` | $k$ 個の部分による $\hat\sigma^2_{E\mid p}=\frac{k}{k-1}\sum_i[(X_{pi}-\bar X_{\cdot i})-(\bar X_{p\cdot}-\bar X_{\cdot\cdot})]^2$ の、得点 $x$ の回答者での平均（Feldt & Qualls, 1996） |
+| `"mollenkopf"` | $\hat\sigma^2_{E\mid p}$ を $X_p$ の多項式に回帰した当てはめ値（Mollenkopf, 1949） |
+| `"thorndike"` | 得点 $x$ での折半テストの差の分散（分母 $n_x-1$。Thorndike, 1951） |
+
+**決定。** (1) **Keats**: KR-21 には分母 $N$ の合計得点の分散を使う。このとき
+$\sum_xn_x\hat\sigma^2_{E\mid x}/N=\sigma_X^2(1-\rho_{XX'})$ が厳密に成り立つ。$\rho_{XX'}$ は `reliability` を
+与えなければ KR-20 で、KR-20 が負ならエラーにする。(2) **ANOVA**: 合計が同じ回答者の中では、回答者 x 項目の表に
+回答者間の平方和がないので、残差平均平方の $J$ 倍がこの式になる。回答者が 1 人の得点は NaN。(3) **部分**:
+`parts` は項目を等しい長さの部分に分けなければならない（推定量の前提。csemTools は警告だけ）。既定は 1 項目が
+1 つの部分。2 分割のとき $\hat\sigma^2_{E\mid p}$ は全体の平均で中心化した折半差の二乗で、`"thorndike"` は得点群
+ごとの平均で中心化する。`"thorndike"` には `parts` が要る（どの分け方も既定にする理由がない）。(4) **Mollenkopf**:
+得点群の平均ではなく全回答者に対する最小二乗。既定は 2 次。負の当てはめ値は 0 にする。当てはめの中では合計得点を
+中心化・尺度化し、`coefficients` は元の合計得点に対する係数。(5) **表に載せる得点**: `"lord"` と `"keats"` は
+0 から $J$ まで、ほかは観測された合計（順序のある項目の取りうる範囲はデータから分からない）。(6) **欠測**: 合計
+得点には全項目が要るので、不完全な行は除く。`missing` 引数はない。(7) **`sem`** は $\hat\sigma^2_{E\mid x}$ の
+回答者数による加重平均の平方根。(8) **信頼帯**: `confidence_level` で $x\pm z\,\mathrm{CSEM}(x)$ を加える。
+尺度の端では打ち切らない（順序のある項目では端が分からず、打ち切ると幅が見えなくなる）。**含めないもの**: 複合
+二項（強真の得点）モデル、ブートストラップによる CSEM、尺度得点の CSEM、得点をまとめた表、図。
+**照合（V58）**: §10 を参照。
