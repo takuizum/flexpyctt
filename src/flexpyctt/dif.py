@@ -3,7 +3,8 @@
 :func:`mantel_haenszel` (0 / 1 items, two groups), :func:`mantel` (ordered polytomous items, two
 groups), :func:`generalized_mantel_haenszel` (several focal groups, or nominal categories),
 :func:`logistic_dif` (0 / 1 items, uniform and non-uniform DIF) and :func:`standardization`
-(0 / 1 items, the standardized difference in proportions correct). Respondents are matched on
+(0 / 1 items, the standardized difference in proportions correct; for ordered items,
+:func:`standardized_mean_difference`). Respondents are matched on
 the total score of the anchor items, the studied item included, or on an external matching
 variable; every distinct value is a stratum. With ``purify=True`` the items flagged at one step
 leave the matching score of the next until the flagged set repeats (Holland & Thayer, 1988;
@@ -38,6 +39,7 @@ __all__ = [
     "mantel_haenszel",
     "sibtest",
     "standardization",
+    "standardized_mean_difference",
 ]
 
 PAdjust = Literal["holm", "BH", "none"]
@@ -74,7 +76,8 @@ class DIFResult:
         test on the initial anchors), one column per studied item.
     method : str
         ``"mantel_haenszel"``, ``"mantel"``, ``"generalized_mantel_haenszel"``,
-        ``"logistic"``, ``"standardization"`` or ``"sibtest"``.
+        ``"logistic"``, ``"standardization"``, ``"standardized_mean_difference"`` or
+        ``"sibtest"``.
     """
 
     table: pd.DataFrame
@@ -1008,6 +1011,147 @@ def standardization(
         "effect_size_class": classes,
     }
     return _result(prep, columns, run, p_adjust="none", alpha=0.05, method="standardization")
+
+
+def standardized_mean_difference(
+    data: pd.DataFrame | np.ndarray,
+    *,
+    group: GroupLabels,
+    focal: object,
+    items: Sequence[str] | None = None,
+    anchor_items: Sequence[str] | None = None,
+    matching: pd.Series | np.ndarray | Sequence[float] | None = None,
+    purify: bool = False,
+    max_iter: int = 10,
+    p_adjust: PAdjust = "none",
+    alpha: float = 0.05,
+) -> DIFResult:
+    r"""Standardized mean difference for ordered items and two groups (Dorans & Schmitt, 1991).
+
+    The extension of STD P-DIF to item scores with more than two values. With
+    :math:`\bar x_{Fk}, \bar x_{Rk}` the mean item scores of the focal and reference respondents
+    at matching score :math:`k` and :math:`w_k=n_{Fk}/\sum_kn_{Fk}` over the scores where both
+    groups occur,
+
+    .. math::
+        \mathrm{SMD}=\sum_kw_k\,(\bar x_{Fk}-\bar x_{Rk}),
+
+    the focal group's mean item score minus the mean expected of reference respondents with the
+    focal score distribution. A negative value means the item is harder for the focal group.
+    Its standard error is Zwick & Thayer's (1996), from Mantel's hypergeometric model:
+
+    .. math::
+        \operatorname{Var}(\mathrm{SMD})=\sum_kw_k^2\Bigl(\frac1{n_{Fk}}+\frac1{n_{Rk}}\Bigr)^2
+        \operatorname{Var}(F_k),\qquad
+        \operatorname{Var}(F_k)=\frac{n_{Fk}n_{Rk}}{T_k^2(T_k-1)}
+        \Bigl(T_k\sum_{i\in k}x_i^2-\bigl(\sum_{i\in k}x_i\bigr)^2\Bigr),
+
+    with :math:`F_k` the sum of the focal scores and :math:`T_k` the size of stratum :math:`k`
+    (:func:`mantel` uses the same :math:`\operatorname{Var}(F_k)`). ``z`` is
+    :math:`\mathrm{SMD}/SE`, referred to the standard normal distribution. ``effect_size`` is
+    :math:`\mathrm{SMD}/s_x` with :math:`s_x` the standard deviation of the item over all
+    respondents, with classes **A** (:math:`\lvert\mathrm{SMD}/s_x\rvert\le0.17`), **B**
+    (:math:`\le0.25`) and **C** (Zwick, Thayer & Mazzeo, 1997); the ETS rule also asks for a
+    significant Mantel test before B or C, which is the ``flagged`` column of :func:`mantel`.
+    For 0 / 1 items SMD is STD P-DIF with the focal weights (:func:`standardization`).
+
+    Parameters
+    ----------
+    data : pandas.DataFrame or numpy.ndarray
+        Respondents x items of numeric item scores (ordered categories). No missing values on
+        the items used.
+    group : pandas.Series, numpy.ndarray or sequence
+        Group label of each respondent.
+    focal : object
+        Label of the focal group; every other respondent is in the reference group.
+    items : sequence of str, optional
+        Items to test (default: all).
+    anchor_items : sequence of str, optional
+        Items whose total is the matching score (default: all). The studied item is always
+        part of its own matching score.
+    matching : array-like, optional
+        An external matching variable (one value per respondent; each distinct value is a
+        stratum) instead of the total score. Not with ``anchor_items`` or ``purify``.
+    purify : bool, default False
+        Iterative purification: items flagged (unadjusted ``p < alpha``) leave the anchors and
+        the statistics are recomputed until the flagged set repeats or ``max_iter`` is reached.
+    max_iter : int, default 10
+        Maximum number of purification iterations.
+    p_adjust : {"none", "holm", "BH"}, default "none"
+        Adjustment of the final p-values over the studied items.
+    alpha : float, default 0.05
+        Significance level for ``flagged`` and purification.
+
+    Returns
+    -------
+    DIFResult
+        ``table`` columns: ``item``, ``smd``, ``se``, ``z``, ``effect_size``,
+        ``effect_size_class``, ``p``, ``adj_p``, ``flagged``.
+
+    Raises
+    ------
+    SpecificationError
+        Missing responses, an unknown item or focal label, or inconsistent options.
+
+    References
+    ----------
+    Dorans, N. J., & Schmitt, A. P. (1991). *Constructed response and differential item
+    functioning: A pragmatic approach* (Research Report 91-47). Educational Testing Service.
+
+    Zwick, R., & Thayer, D. T. (1996). Evaluating the magnitude of differential item
+    functioning in polytomous items. *Journal of Educational and Behavioral Statistics, 21*(3),
+    187–201.
+
+    Zwick, R., Thayer, D. T., & Mazzeo, J. (1997). Descriptive and inferential procedures for
+    assessing differential item functioning in polytomous items. *Applied Measurement in
+    Education, 10*(4), 321–344.
+    """
+    prep = _prepare(
+        data,
+        group,
+        [focal],
+        items=items,
+        anchor_items=anchor_items,
+        matching=matching,
+        purify=purify,
+        max_iter=max_iter,
+        p_adjust=p_adjust,
+        alpha=alpha,
+        what="standardized_mean_difference()",
+    )
+
+    def statistic(anchors: np.ndarray) -> dict[str, np.ndarray]:
+        rows = [
+            _dif.smd_item(prep.values[:, j], prep.member, _matching_score(prep, j, anchors))
+            for j in prep.tested
+        ]
+        smd = np.array([r[0] for r in rows])
+        with np.errstate(divide="ignore", invalid="ignore"):
+            se = np.sqrt(np.array([r[1] for r in rows]))
+            z = np.where(se > 0, smd / se, np.nan)
+        return {"smd": smd, "se": se, "z": z, "p": 2.0 * norm.sf(np.abs(z))}
+
+    run = _run(prep, statistic, purify=purify, max_iter=max_iter, alpha=alpha)
+    stats = run[0]
+    spread = prep.values[:, prep.tested].std(axis=0, ddof=1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        effect = np.where(spread > 0, stats["smd"] / spread, np.nan)
+    classes: list[str | None] = [
+        None
+        if not np.isfinite(v)
+        else ("A" if abs(v) <= 0.17 else ("B" if abs(v) <= 0.25 else "C"))
+        for v in effect
+    ]
+    columns: dict[str, np.ndarray | list[str | None]] = {
+        "smd": stats["smd"],
+        "se": stats["se"],
+        "z": stats["z"],
+        "effect_size": effect,
+        "effect_size_class": classes,
+    }
+    return _result(
+        prep, columns, run, p_adjust=p_adjust, alpha=alpha, method="standardized_mean_difference"
+    )
 
 
 # ---------------------------------------------------------------------------------------------

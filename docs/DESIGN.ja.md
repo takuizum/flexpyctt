@@ -313,6 +313,18 @@ $D_j=(b\Delta_{Rj}-\Delta_{Fj}+a)/\sqrt{b^2+1}$。**決定**: (1) 結果は専�
 `proportion_range` に収める（deltaPlotR の `extreme = "constraint"`）。`"add"` の規則は含めない。(5) 欠測を
 許す。正答率はその項目に答えた回答者から求める。
 
+**標準化平均差（`standardized_mean_difference()`。V62）。** STD P-DIF を順序のある項目に広げた Dorans & Schmitt
+(1991) の指標。オーナーの依頼（2026-12-31）で追加した。$\mathrm{SMD}=\sum_kw_k(\bar x_{Fk}-\bar x_{Rk})$、
+$w_k=n_{Fk}/\sum_kn_{Fk}$。**決定**: (1) 標準誤差は Zwick & Thayer (1996) が薦める、Mantel の超幾何モデルに
+よるもの。層 $k$ の得点を所与とすると
+$\bar x_{Fk}-\bar x_{Rk}=F_k(1/n_{Fk}+1/n_{Rk})-\sum_{i\in k}x_i/n_{Rk}$ は焦点群の得点和 $F_k$ の一次式なので、
+$\operatorname{Var}(\mathrm{SMD})=\sum_kw_k^2(1/n_{Fk}+1/n_{Rk})^2\operatorname{Var}(F_k)$（$\operatorname{Var}(F_k)$
+は `mantel()` と同じ）。彼らが小さすぎるとした多項モデルの標準誤差は含めない。(2) `standardization()` と違い検定が
+ある（$z=\mathrm{SMD}/SE$、両側の正規確率）ので、共通の `p`・`adj_p`・`flagged` の列と p 値による純化を使う。
+(3) `effect_size` は $\mathrm{SMD}/s_x$（$s_x$ は全回答者での項目の標準偏差、分母 $N-1$）。分類 A / B / C は
+0.17 と 0.25 で区切り（Zwick, Thayer & Mazzeo, 1997）、有意性は織り込まない。ETS の規則は Mantel 検定が有意である
+ことも求めるが、それは `mantel()` の `flagged` で見る。(4) 重みは焦点群だけ（SMD の定義）。
+
 ## 9. 古典的項目分析（V46）
 
 `item_analysis.py`（NumPy / SciPy / pandas）に置く。flexpyirt からも再公開する（flexpyirt の issue #101）。API は issue で提案し、オーナーが承認したもの（2026-11-26）: `score_responses()`、
@@ -379,6 +391,7 @@ V58 以降は flexpyctt だけのケース。
 | V59 | 標準化法による DIF: 焦点群・参照群・全体の重みによる STD P-DIF、標準化オッズ比、純化（しきい値 2 通り）、利用者指定のアンカー、外部のマッチング変数（`difR::verbal`、DIF 項目 3 つのシミュレーション 2PL） | difR 6.1.0 `difStd()` | — |
 | V60 | SIBTEST: 全体・焦点群の重み、回帰補正の有無、`min_count` での $\hat\beta$、標準誤差、$\chi^2$、$p$。純化、Holm / BH、利用者指定のアンカー（`difR::verbal`、シミュレーション 2PL、シミュレーションの 0〜3 項目） | mirt 1.49 `SIBTEST()`、difR 6.1.0 `difSIBTEST(type = "udif")` | — |
 | V61 | デルタプロット: デルタ、主軸、距離、固定と正規近似のしきい値、IPP1 / IPP2 / IPP3 による純化、別の $\alpha$、5% の欠測、正答率 1、別の正答率の範囲（`difR::verbal`、30 項目で DIF 項目 4 つのシミュレーション Rasch データ） | deltaPlotR 1.9 `deltaPlot(type = "response", extreme = "constraint")` | — |
+| V62 | 標準化平均差: 合計得点によるマッチング、利用者指定のアンカー、外部のマッチング変数、純化での SMD、Zwick–Thayer の標準誤差、$z$、$p$、効果量（シミュレーションの段階反応、0〜3 点の 10 項目、DIF 項目 2 つ）。0 / 1 項目（`difR::verbal`）。層が 1 つの場合 | 多値の SMD には参照実装がない: 定義どおりの base R（`validation/r/ctt_dif_smd_reference.R`）。0 / 1 項目は difR 6.1.0 `stdPDIF()`。層が 1 つのときは Mantel の統計量 $(N-1)r^2$。標準誤差はシミュレーション | — |
 
 各ケースについての記述:
 
@@ -483,6 +496,12 @@ V58 以降は flexpyctt だけのケース。
   `tests/reference/v61_dif_delta_plot.json` を書く。正答率、デルタ、主軸のパラメータ、距離、しきい値は
   $10^{-10}$ で一致し、検出、純化の履歴、収束の判定は等しい（deltaPlotR は最初の当てはめも数えるので、`nrIter` は
   `n_iter` + 1）。
+- **標準化平均差（V62）**: 多値の SMD を実装した R パッケージが手元にないので、
+  `validation/r/ctt_dif_smd_reference.R` が SMD と標準誤差を定義どおりに層ごとに base R で計算し（純化は difR の
+  規則）、`tests/reference/v62_dif_smd.json` を書く。一致は $10^{-11}$。このスクリプトの式に依存しない確認が
+  3 つある: `verbal` では SMD が difR の `stdPDIF()` と $10^{-12}$ で一致する。層が 1 つのとき $z^2$ は Mantel の
+  統計量（R では $(N-1)r^2$、ここでは `mantel()`）に等しい。DIF のないシミュレーション（300 反復、$N=500$、
+  0〜3 点の 6 項目、焦点群の平均 $-0.5$）で、標準誤差の平均が推定値の標準偏差と 10% 以内で一致する。
 
 ## 11. 条件付き測定標準誤差（`conditional_sem()`、`CSEMResult`。V58）
 

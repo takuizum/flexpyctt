@@ -16,6 +16,7 @@ from flexpyctt.dif import (
     mantel_haenszel,
     sibtest,
     standardization,
+    standardized_mean_difference,
 )
 from flexpyctt.dimensionality import (
     ComparisonDataResult,
@@ -93,5 +94,6 @@ __all__ = [
     "score_responses",
     "sibtest",
     "standardization",
+    "standardized_mean_difference",
     "velicer_map",
 ]
