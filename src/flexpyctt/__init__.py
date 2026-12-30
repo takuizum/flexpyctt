@@ -42,6 +42,7 @@ from flexpyctt.item_analysis import (
     item_analysis,
     score_responses,
 )
+from flexpyctt.measurement_error import CSEMResult, conditional_sem
 
 try:
     __version__ = version("flexpyctt")
@@ -50,6 +51,7 @@ except PackageNotFoundError:  # pragma: no cover - only when running from an unb
 
 __all__ = [
     "AlphaResult",
+    "CSEMResult",
     "ComparisonDataResult",
     "DIFResult",
     "DetectResult",
@@ -66,6 +68,7 @@ __all__ = [
     "coefficient_alpha",
     "coefficient_omega",
     "comparison_data",
+    "conditional_sem",
     "detect",
     "dimtest",
     "distractor_analysis",
