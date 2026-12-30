@@ -11,7 +11,7 @@ flexpyctt の設計: 各道具が何を計算するか、数式、決めたこ�
 
 - **範囲。** 推定済みの IRT モデルを使わない項目・テスト分析: ポリコリック相関（§2）、次元数（§3、§5、§6）、
   DETECT（§4）、DIMTEST（§7）、観測得点による DIF（§8）、古典的項目分析（§9）、
-  条件付き測定標準誤差（§11）。推定済みのモデル（`FitResult`）が
+  条件付き測定標準誤差（§11）、信頼性の下界（§12）。推定済みのモデル（`FitResult`）が
   要る道具は flexpyirt に置く。局所依存、ジャックナイフ傾き指標、モデルに基づく平行分析、`dimensionality()` の
   アンサンブルは flexpyirt にある（flexpyirt §16.11、§16.12、§16.17）。これらの道具のもとになった計画は
   flexpyirt §16.8 にある。
@@ -29,7 +29,7 @@ flexpyctt の設計: 各道具が何を計算するか、数式、決めたこ�
   マイナーリリースにする（flexpyirt §16.24）。
 - **モジュール。** `correlation`（`polychoric`、`PolychoricResult`、`smooth_correlation`）、`_polychoric`
   （カーネル）、`dimensionality`（§3〜§7 の道具とその結果クラス）、`_efa`、`_detect`、`_dimtest`、
-  `_comparison_data`、`dif`（§8）、`item_analysis`（§9）、`measurement_error`（§11）、`errors`。
+  `_comparison_data`、`dif`（§8）、`item_analysis`（§9）、`measurement_error`（§11）、`reliability`（§12）、`errors`。
 
 ## 2. ポリコリック相関: NumPy による実装
 
@@ -368,7 +368,7 @@ $\rho$ について最大化しない（最尤の多分系列相関 `ML = TRUE` 
 黙って群を併合せずにエラーにする。
 **照合（V46）**: `validation/r/ctt_item_analysis_reference.R`。§10 を参照。
 **範囲外**（issue と同じ）: 階層 $\omega$、折半法、Guttman の $\lambda$、glb、上位下位 27% の識別指数、図（flexpyirt#103）、
-ウェイト。
+ウェイト。折半法と Guttman の $\lambda$ はあとで追加した（§12）。
 
 ## 10. 検証
 
@@ -392,6 +392,7 @@ V58 以降は flexpyctt だけのケース。
 | V60 | SIBTEST: 全体・焦点群の重み、回帰補正の有無、`min_count` での $\hat\beta$、標準誤差、$\chi^2$、$p$。純化、Holm / BH、利用者指定のアンカー（`difR::verbal`、シミュレーション 2PL、シミュレーションの 0〜3 項目） | mirt 1.49 `SIBTEST()`、difR 6.1.0 `difSIBTEST(type = "udif")` | — |
 | V61 | デルタプロット: デルタ、主軸、距離、固定と正規近似のしきい値、IPP1 / IPP2 / IPP3 による純化、別の $\alpha$、5% の欠測、正答率 1、別の正答率の範囲（`difR::verbal`、30 項目で DIF 項目 4 つのシミュレーション Rasch データ） | deltaPlotR 1.9 `deltaPlot(type = "response", extreme = "constraint")` | — |
 | V62 | 標準化平均差: 合計得点によるマッチング、利用者指定のアンカー、外部のマッチング変数、純化での SMD、Zwick–Thayer の標準誤差、$z$、$p$、効果量（シミュレーションの段階反応、0〜3 点の 10 項目、DIF 項目 2 つ）。0 / 1 項目（`difR::verbal`）。層が 1 つの場合 | 多値の SMD には参照実装がない: 定義どおりの base R（`validation/r/ctt_dif_smd_reference.R`）。0 / 1 項目は difR 6.1.0 `stdPDIF()`。層が 1 つのときは Mantel の統計量 $(N-1)r^2$。標準誤差はシミュレーション | — |
+| V63 | 信頼性の下界: Guttman の $\lambda_1$〜$\lambda_6$、折半係数の最大・最小・平均とそれを与える分け方（シミュレーションの順序項目: 5 カテゴリ 8 項目、4 カテゴリ 9 項目、2 値 12 項目、最初のデータに 8% の欠測を入れたもの）。標準化した項目での同じ量。与えた 2 つの分け方での Spearman–Brown と Flanagan–Rulon の係数 | psych 2.6.5 `splitHalf(covar = TRUE, check.keys = FALSE, brute = TRUE)`、`guttman()`（相関行列）。半分ずつの得点の base R `cor()` | — |
 
 各ケースについての記述:
 
@@ -502,6 +503,13 @@ V58 以降は flexpyctt だけのケース。
   3 つある: `verbal` では SMD が difR の `stdPDIF()` と $10^{-12}$ で一致する。層が 1 つのとき $z^2$ は Mantel の
   統計量（R では $(N-1)r^2$、ここでは `mantel()`）に等しい。DIF のないシミュレーション（300 反復、$N=500$、
   0〜3 点の 6 項目、焦点群の平均 $-0.5$）で、標準誤差の平均が推定値の標準偏差と 10% 以内で一致する。
+- **信頼性の下界（V63）**: `validation/r/ctt_reliability_reference.R`（psych 2.6.5）が
+  `tests/reference/v63_reliability.json` を書く。一致は $10^{-11}$（実測は $10^{-15}$）。psych の
+  `splitHalf(covar = TRUE)` から $\lambda_2$、$\lambda_3$、$\lambda_4$、$\lambda_6$、最小と平均の係数、最大・最小の
+  分け方を得る（ペアワイズの共分散でも）。共分散行列での $\lambda_1$ と $\lambda_5$ は定義どおりの base R で、
+  さらに 6 つすべてを、flexpyctt に標準化した項目を与えて psych の `guttman()` と比べる。与えた分け方の係数は、
+  半分ずつの得点の `cor()` と比べる。無作為に選んだ分け方には R の対応がない（乱数列が違う）ので、全列挙の
+  最大・最小の範囲に収まることをテストする。
 
 ## 11. 条件付き測定標準誤差（`conditional_sem()`、`CSEMResult`。V58）
 
@@ -532,3 +540,37 @@ $\sum_xn_x\hat\sigma^2_{E\mid x}/N=\sigma_X^2(1-\rho_{XX'})$ が厳密に成り�
 尺度の端では打ち切らない（順序のある項目では端が分からず、打ち切ると幅が見えなくなる）。**含めないもの**: 複合
 二項（強真の得点）モデル、ブートストラップによる CSEM、尺度得点の CSEM、得点をまとめた表、図。
 **照合（V58）**: §10 を参照。
+
+## 12. 信頼性の下界（`split_half()`、`guttman_lambda()`。V63）
+
+`reliability.py` にある。§9 では当時の issue に合わせて折半法と Guttman の $\lambda$ を範囲外にしていたが、オーナーの
+依頼（2026-12-31）で追加した。どちらも項目の共分散行列 $C$ から計算し、欠測の扱いは `coefficient_alpha()`（§9）と
+同じ（その補助関数を使う）。したがって $\lambda_3$ は `coefficient_alpha().alpha` に厳密に等しい。
+
+**`split_half()`**（`SplitHalfResult`）: $A$ と $B$ への 1 つの分け方について、
+$r_{AB}=\sigma_{AB}/(\sigma_A\sigma_B)$、$\rho_{SB}=2r_{AB}/(1+r_{AB})$、$\lambda_4=4\sigma_{AB}/\sigma_X^2$。既定の
+分け方は奇数番目と偶数番目。2 つの半分の項目数は等しくなくてよい。
+
+**`guttman_lambda()`**（`GuttmanResult`）: $\sigma_X^2=\mathbf 1^\top C\mathbf 1$ として、
+
+$$\lambda_1=1-\frac{\operatorname{tr}C}{\sigma_X^2},\quad
+\lambda_2=\lambda_1+\frac{\sqrt{\frac{k}{k-1}\sum_{i\ne j}c_{ij}^2}}{\sigma_X^2},\quad
+\lambda_3=\frac{k}{k-1}\lambda_1,\quad
+\lambda_5=\lambda_1+\frac{2\sqrt{\max_j\sum_{i\ne j}c_{ij}^2}}{\sigma_X^2},\quad
+\lambda_6=1-\frac{\sum_j1/(C^{-1})_{jj}}{\sigma_X^2},$$
+
+$\lambda_4$ は $\lfloor k/2\rfloor$ 項目と $\lceil k/2\rceil$ 項目への分け方にわたる $4\sigma_{AB}/\sigma_X^2$ の最大。
+**決定**: (1) 相関行列（psych の既定 `covar = FALSE`）ではなく共分散行列を使う。下界は採点されたままの項目の合計に
+ついてのものにする。項目を先に標準化すれば psych の既定と同じになる。(2) $\lambda_4$ は異なる分け方をすべて列挙して
+求める（$k$ が偶数のとき、ある分け方とその鏡像は同じなので、最初の項目を前半に固定する）。psych と同じく、項目数の
+等しくない分け方は探さない。`max_splits`（既定 100,000。20 項目を超えると達する）より多いときは、`rng` で
+`max_splits` 個の分け方を無作為に選んで調べ、`exhaustive=False` を返す。このとき `lambda4` は見つかった最大の係数で
+しかない。psych は順序つきの分け方が 15,000 を超えると標本抽出に切り替える。(3) 最小と平均の係数、および最大・最小を
+与える分け方も返す。psych の $\beta$ は最小の係数。(4) 絶対値をとらず、項目を自動で逆転しない。psych はすべての
+折半係数の絶対値をとり、既定で負に負荷する項目を逆転する（`check.keys`）。ここでは `coefficient_alpha()` と同じく、
+逆転項目は利用者が採点し直す。(5) $\lambda_6$ には $C^{-1}$ が要る。$C$ の最小固有値が最大固有値の $10^{-10}$ 倍
+以下のときは NaN にして `NotPositiveDefiniteWarning` を出す（psych は一般化逆行列を使う）。(6) 最大化した
+$\lambda_4$ が標本では上に偏ること（ten Berge & Sočan, 2004）を docstring に書く。**含めないもの**: 階層 $\omega$
+（斜交回転と Schmid–Leiman 変換が要るが、`efa()` にはまだ回転がない）、最大下界（glb）、ten Berge の $\mu$、
+$\lambda_5'$、信頼区間。
+**照合（V63）**: §10 を参照。
