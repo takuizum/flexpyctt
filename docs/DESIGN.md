@@ -12,7 +12,7 @@ numbers are shared with flexpyirt.
 
 - **Scope.** Item and test analysis that needs no fitted IRT model: polychoric correlations (§2),
   the number of dimensions (§3, §5, §6), DETECT (§4), DIMTEST (§7), observed-score DIF (§8),
-  classical item analysis (§9), the conditional standard error of measurement (§11) and lower bounds to reliability (§12). A tool that needs a fitted model (a `FitResult`) belongs in
+  classical item analysis (§9), the conditional standard error of measurement (§11) and lower bounds to reliability and hierarchical omega (§12). A tool that needs a fitted model (a `FitResult`) belongs in
   flexpyirt: local dependence, the jackknife slope index, model-based parallel analysis and the
   `dimensionality()` ensemble are there (flexpyirt §16.11, §16.12, §16.17). The plan that these
   tools came from is flexpyirt §16.8.
@@ -31,7 +31,7 @@ numbers are shared with flexpyirt.
   (flexpyirt §16.24).
 - **Modules.** `correlation` (`polychoric`, `PolychoricResult`, `smooth_correlation`),
   `_polychoric` (kernels), `dimensionality` (the tools of §3–§7 and their result classes), `_efa`,
-  `_detect`, `_dimtest`, `_comparison_data`, `dif` (§8), `item_analysis` (§9), `measurement_error` (§11), `reliability` (§12), `errors`.
+  `_rotation`, `_detect`, `_dimtest`, `_comparison_data`, `dif` (§8), `item_analysis` (§9), `measurement_error` (§11), `reliability` (§12), `errors`.
 
 ## 2. Polychoric correlations: the NumPy implementation
 
@@ -124,7 +124,7 @@ $10^{-12}$ (observed $10^{-14}$), and Ward merge heights to $10^{-12}$. With the
 subtracts raw item scores for the rest score, so its rest-score groups are wrong (DETECT 6.73
 instead of 1.60 for `sim_2d`); recorded on the accuracy page, not followed.
 
-## 5. EFA and the Hull method (`efa()`, `hull()`; V28)
+## 5. EFA, rotations and the Hull method (`efa()`, `factor_rotation()`, `schmid_leiman()`, `hull()`; V28, V70)
 
 In `_efa.py` (NumPy / SciPy). D5 of the plan in flexpyirt §16.8.
 **Estimation**: unrotated solutions from the uniquenesses $\Psi$, minimized by SciPy L-BFGS-B
@@ -136,7 +136,7 @@ gradient of this $F$); this is psych's minres and EFAtools' ULS (psych's `fit.re
 only off-diagonal residuals, which has the same minimizer in the interior). ML: Jöreskog's
 concentrated discrepancy on the eigenvalues of $\Psi^{-1/2}R\Psi^{-1/2}$ with gradient
 $\operatorname{diag}(\Lambda\Lambda^\top+\Psi-R)/\psi^2$ (psych's `FAfn` / `FAgr`). Columns are
-signed to non-negative sums; no rotation. A uniqueness at the floor is a Heywood case
+signed to non-negative sums; rotations are below. A uniqueness at the floor is a Heywood case
 (`HeywoodWarning` from `efa()`). The tolerances are tighter than R's `optim()` defaults, so the
 flexpyirt objective is never above EFAtools' at its solution (checked in the tests).
 **Fit indices** (EFAtools' `.gof`): CAF $=1-$KMO of the residual matrix with unit diagonal;
@@ -162,6 +162,89 @@ exactly; psych's `fa()` on the 3-factor matrix to $10^{-4}$. Hull for every matr
 fit index with EFAtools' recorded $J$: the selected $k$ and the hull membership identical, the
 fit values to $10^{-5}$ (observed $\le1.4\times10^{-6}$), $st$ to 1% relative (a ratio of small
 differences; observed $\le3.5\times10^{-3}$ absolute). Comparison data is §6.
+
+**Rotations (`factor_rotation()`, `efa(rotation=)`; V70).** Added on 2026-12-31, in `_rotation.py`
+(NumPy). **API decisions.** (1) A function of its own, `factor_rotation(loadings, *, method=...)`
+→ `RotationResult`, rotates any loading matrix; `efa()` gets `rotation="none"` (the default, which
+returns exactly what it returned before), `normalize`, `n_starts` and `rng`, and calls the same
+kernel. The name is not `rotate`: flexpyirt re-exports flexpyctt's public names and has a
+`rotate` of its own. (2) `EFAResult` gets two fields at the end, `rotation: str = "none"` and
+`rotated: RotationResult | None = None`, and the properties `factor_correlations` and
+`structure`; with a rotation, `loadings` holds the rotated pattern (the unrotated loadings are
+`loadings @ inv(rotated.rotation_matrix)`); `uniquenesses`, `communalities`, `fit`, `converged`
+and `heywood` describe the extraction and do not depend on the rotation. (3) The options that
+belong to one criterion (`gamma`, `epsilon`, `power`) and `tol` / `max_iter` are arguments of
+`factor_rotation()` only; `efa()` uses their defaults.
+**Notation.** $A$ ($p\times k$) is the unrotated matrix, $M$ the rotation matrix, $L=AM$ the
+rotated pattern, $\Phi=(M^\top M)^{-1}$ the factor correlations and $S=L\Phi$ the structure
+matrix. For an orthogonal rotation $M$ is orthogonal and $\Phi=I$. (stats' `rotmat` is this
+$M$; GPArotation's `Th` is $T$ with $M=T$ for orthogonal and $M=(T^\top)^{-1}$ for oblique
+rotations.)
+**Criteria** (minimized; $L^{\circ2}$ is the elementwise square):
+
+| `method` | Kind | $Q(L)$ | $\partial Q/\partial L$ | Source |
+|---|---|---|---|---|
+| `"varimax"` | orthogonal | $-\tfrac14\sum_r\sum_i(l_{ir}^2-\overline{l^2_{\cdot r}})^2$ | $-L\circ(L^{\circ2}-\mathbf 1\,\overline{l^2}^{\top})$ | Kaiser (1958) |
+| `"quartimax"` | orthogonal | $-\tfrac14\sum_{i,r}l_{ir}^4$ | $-L^{\circ3}$ | Neuhaus & Wrigley (1954) |
+| `"oblimin"` | oblique | $\tfrac14\sum_{r\ne s}\bigl(\sum_il_{ir}^2l_{is}^2-\tfrac{\gamma}{p}\sum_il_{ir}^2\sum_il_{is}^2\bigr)$ | $L\circ\bigl((I-\tfrac{\gamma}{p}\mathbf 1\mathbf 1^\top)L^{\circ2}N\bigr)$, $N=\mathbf 1\mathbf 1^\top-I$ | Jennrich (1979); $\gamma=0$ (the default) is quartimin (Carroll, 1953) |
+| `"geomin"` | oblique | $\sum_i\bigl(\prod_r(l_{ir}^2+\epsilon)\bigr)^{1/k}$ | $\tfrac2k\,L\circ(L^{\circ2}+\epsilon)^{\circ-1}\circ\bigl(\prod_r(l_{ir}^2+\epsilon)\bigr)^{1/k}$ | Yates (1987); Browne (2001); $\epsilon=0.01$ |
+| `"promax"` | oblique | varimax, then the power target | — | Hendrickson & White (1964) |
+
+**Algorithm**: gradient projection (Jennrich, 2001, 2002; Bernaards & Jennrich, 2005).
+Orthogonal: $L=AT$, $G=A^\top\partial Q/\partial L$, $G_p=G-T\,\mathrm{sym}(T^\top G)$, and
+$T-\alpha G_p$ is mapped back to an orthogonal matrix by its polar factor ($UV^\top$ of the
+singular value decomposition). Oblique: $L=A(T^\top)^{-1}$ with unit-length columns of $T$,
+$G=-(L^\top\,\partial Q/\partial L\,T^{-1})^\top$, $G_p=G-T\operatorname{diag}(T^\top G)$, and
+$T-\alpha G_p$ is mapped back by scaling its columns. $\alpha$ doubles at the start of an
+iteration and is halved up to ten times until $Q$ falls by $\tfrac12\alpha\lVert G_p\rVert^2$.
+Converged when $\lVert G_p\rVert_F<$ `tol` (default $10^{-10}$; `max_iter` 10,000; a
+`ConvergenceWarning` otherwise). **A change to the published algorithm**: once the predicted
+fall $\tfrac12\alpha\lVert G_p\rVert^2$ is below $10^{-13}\max(1,|Q|)$, the values of $Q$
+cannot tell a good step from a bad one (rounding), and the published rule then accepts steps
+at random and stalls at $\lVert G_p\rVert\approx10^{-8}$ (GPArotation with `eps = 1e-8` runs to
+`maxit` on about a third of the V70 problems). From there a step is accepted when it reduces
+$\lVert G_p\rVert$. On 1,200 random problems (8–20 items, 2–4 factors, four criteria, with and
+without normalization) every one converged to $10^{-10}$, the median in 24–53 iterations.
+**Promax**: varimax loadings $V=AT$; target $P=V\circ|V|^{m-1}$ ($m$ = `power`, default 4);
+$U=(V^\top V)^{-1}V^\top P$, its columns scaled by $\sqrt{\operatorname{diag}((U^\top U)^{-1})}$
+so that $\Phi$ has a unit diagonal; $M=TU$. The reported criterion value, convergence and
+iterations are those of the varimax step.
+**Kaiser normalization** (`normalize`, default `False`): the rows of $A$ are divided by
+$\sqrt{h_i^2}$, the rotation matrix is found for that matrix and applied to $A$ (Kaiser, 1958);
+the criterion value is that of the normalized loadings. For promax it applies to the varimax
+step only and the target is built from the varimax loadings in the original metric, as
+`stats::promax()`. The default is `False` for every method, as in GPArotation and in
+`psych::fa()`'s oblique rotations; **this differs from** `stats::varimax()` and
+`psych::fa(rotate = "varimax")`, which normalize by default (the owner may prefer `True` for
+the orthogonal methods; one default for all methods was chosen so that the argument means the
+same everywhere). What reproduces what:
+
+| flexpyctt | R |
+|---|---|
+| `method="varimax", normalize=False` / `True` | `GPArotation::Varimax(normalize = FALSE / TRUE)`; `True` is also `stats::varimax()` |
+| `method="quartimax"` | `GPArotation::quartimax()` |
+| `method="oblimin", gamma=g` | `GPArotation::oblimin(gam = g)`; `psych::fa(rotate = "oblimin")` |
+| `method="geomin", epsilon=e` | `GPArotation::geominQ(delta = e)` |
+| `method="promax", normalize=True` | `stats::promax(m = 4)`; `psych::fa(rotate = "promax")` |
+| `method="promax", normalize=False` | `psych::Promax(m = 4)`; `psych::fa(rotate = "Promax")` |
+
+**Local optima**: the default start is $T=I$, so the result is deterministic and no seed is
+needed. `n_starts > 1` adds `n_starts - 1` random orthogonal starts (the $Q$ factor of a
+standard normal matrix, drawn with `rng`) and keeps the solution with the smallest $Q$ (the
+identity start wins ties). `psych::fa()` uses 20 random starts by default (`n.rotations`),
+GPArotation none.
+**Order and signs of the factors** (a rotated solution is defined only up to a permutation and
+reflections of the factors): each factor is reflected so that the sum of its pattern loadings
+is non-negative, then the factors are ordered by decreasing sum of squared pattern loadings
+(ties keep their order) and named `F1`, `F2`, ...; $M$ and $\Phi$ are permuted and reflected
+with them. One factor: only the reflection. The tests align the factors of the R solution
+(permutation and signs) before comparing.
+**`schmid_leiman()`** (Schmid & Leiman, 1957) is described in §12 with hierarchical omega.
+**Left out**: equamax, parsimax and the rest of the Crawford–Ferguson family, orthogonal
+geomin, bifactor / biquartimin (Jennrich & Bentler, 2011), simplimax, target rotation, promax
+with the normalization applied to the target as well (SPSS; psych's `kaiser(rotate =
+"Promax")`), standard errors of rotated loadings, and factor scores.
+**Validation (V70)**: see §10.
 
 ## 6. Comparison data (`comparison_data()`; V29)
 
@@ -522,8 +605,8 @@ item's respondents; the key is listed even if nobody chose it. Score groups foll
 quantiles raise instead of silently merging groups.
 **Validation (V46)**: `validation/r/ctt_item_analysis_reference.R`, see
 §10. **Left out** (as in the issue): hierarchical $\omega$, split-half, Guttman
-$\lambda$, glb, the upper–lower 27% index, plots (flexpyirt#103), weights. Split-half and
-Guttman's $\lambda$ were added later (§12).
+$\lambda$, glb, the upper–lower 27% index, plots (flexpyirt#103), weights. Split-half,
+Guttman's $\lambda$, the glb and hierarchical $\omega$ were added later (§12).
 
 ## 10. Validation
 
@@ -1194,7 +1277,7 @@ consistency); the stratified scale-score procedure of Brennan & Lee (1999); the 
 (derivative) version of the Feldt–Qualls method; bootstrap CSEM of scale scores; binned
 tables and plots. **Validation (V68)**: see §10.
 
-## 12. Lower bounds to reliability (`split_half()`, `guttman_lambda()`, `revelle_beta()`, `reliability_standard_errors()`, `bayesian_reliability()`, `ten_berge_mu()`, `greatest_lower_bound()`; V63, V64, V65, V66, V69)
+## 12. Lower bounds to reliability (`split_half()`, `guttman_lambda()`, `revelle_beta()`, `reliability_standard_errors()`, `bayesian_reliability()`, `ten_berge_mu()`, `greatest_lower_bound()`, `hierarchical_omega()`; V63, V64, V65, V66, V69, V71)
 
 In `reliability.py`. §9 left split-half and Guttman's $\lambda$ out, as the issue of that time
 did; they are added at the owner's request (2026-12-31). Both work from the item covariance
@@ -1231,8 +1314,8 @@ items by default (`check.keys`); here a reverse-keyed item must be rescored by t
 `coefficient_alpha()`. (5) $\lambda_6$ needs $C^{-1}$: when the smallest eigenvalue of $C$ is
 not above $10^{-10}$ times the largest, it is NaN with a `NotPositiveDefiniteWarning` (psych
 uses a generalized inverse). (6) The docstring warns that the maximized $\lambda_4$ is biased
-upward in samples (ten Berge & Sočan, 2004). **Left out**: hierarchical $\omega$ (it needs an
-oblique rotation and the Schmid–Leiman transformation, and `efa()` has no rotations yet) and
+upward in samples (ten Berge & Sočan, 2004). **Left out**: hierarchical $\omega$ (added later,
+at the end of this section, V71) and
 standard errors of $\lambda_4$–$\lambda_6$ (those of $\lambda_1$–$\lambda_3$ are in
 `reliability_standard_errors()`, below). The greatest lower bound, ten Berge's $\mu$ and
 $\lambda_5'$, left out at first, are at the end of this section (V69).
@@ -1628,7 +1711,7 @@ glb overestimates the population glb, the more so with many items and few respon
 thousand unless the items are few); the docstring, the reference and the guide say so. No
 bias correction is implemented (below). (8) `tests` reach the matrix-level solver through the
 private `_glb_from_covariance()`; the public function takes data, like the rest of the module.
-**Left out**: hierarchical $\omega$ (as above); standard errors and intervals of $\mu_r$ for
+**Left out**: standard errors and intervals of $\mu_r$ for
 $r\ge2$, $\lambda_5'$ and the glb; a bias-corrected glb (e.g. Li & Bentler, 2011, and the asymptotic
 bias of Shapiro & ten Berge, 2000; none could be validated here); the glb inside `bayesian_reliability()`
 (one programme per draw is now affordable, about 2 ms for 10 items, but Bayesrel was not
@@ -1636,3 +1719,72 @@ available to check it against); bounds on $\mathbf u$ other than $[0,c_{jj}]$ (p
 `LoBounds`, `UpBounds`); weights for the items; the rank of $C-\operatorname{diag}(\mathbf u)$
 and ten Berge & Sočan's test of unidimensionality; the glb from a covariance matrix given by
 the caller. **Validation (V69)**: see §10.
+
+**`schmid_leiman()` and `hierarchical_omega()`** (`SchmidLeimanResult`,
+`HierarchicalOmegaResult`; V71), added on 2026-12-31 once `efa()` had rotations (§5).
+**Schmid–Leiman** (Schmid & Leiman, 1957): from an oblique first-order solution with pattern
+$F$ ($p\times k$) and factor correlations $\Phi$, a second-order model with one general factor,
+$\Phi=\boldsymbol\gamma\boldsymbol\gamma^\top+\operatorname{diag}(1-\gamma_r^2)$, gives
+
+$$\mathbf g=F\boldsymbol\gamma,\qquad F^{*}=F\operatorname{diag}\bigl(\sqrt{1-\gamma_r^2}\bigr),$$
+
+the loadings on a general factor and on $k$ group factors that are all uncorrelated. When the
+second-order model fits, $\mathbf g\mathbf g^\top+F^{*}F^{*\top}=F\Phi F^\top$.
+**The coefficients** (McDonald, 1999; Zinbarg, Revelle, Yovel & Li, 2005; Revelle & Zinbarg,
+2009), with $V_X=\mathbf s^\top R\,\mathbf s$ the variance of the unit-weighted total of the
+standardized items, $s_j=\pm1$ (below) and $u_j^2=1-(F\Phi F^\top)_{jj}$:
+
+$$\omega_h=\frac{(\sum_js_jg_j)^2}{V_X},\qquad \omega_t=1-\frac{\sum_ju_j^2}{V_X},\qquad
+\mathrm{ECV}=\frac{\sum_jg_j^2}{\sum_jg_j^2+\sum_{j,r}f^{*2}_{jr}}.$$
+
+Per group factor $r$, with $I_r$ the items whose largest absolute group loading is on $r$ and
+$V_r=\mathbf s_{I_r}^\top R_{I_rI_r}\mathbf s_{I_r}$: `omega_general` $=(\sum_{I_r}s_jg_j)^2/V_r$,
+`omega_group` $=(\sum_{I_r}s_jf^*_{jr})^2/V_r$ and `omega_total` their sum (Reise's
+$\omega_{HS}$ and $\omega_S$; psych's `omega.group`). The subscale total counts the general
+factor and the subscale's own group factor only, so it is slightly below
+$1-\sum_{I_r}u_j^2/V_r$ when items load on other group factors.
+**Decisions.** (1) *A new function*, `hierarchical_omega(data, *, n_factors=3,
+rotation="oblimin", ...)`; `coefficient_omega()` and `OmegaResult` are unchanged. The
+transformation is also public on its own, `schmid_leiman(loadings, factor_correlations)` in
+`dimensionality.py`, for a solution obtained elsewhere. (2) *The matrix*: the item correlation
+matrix, pairwise Pearson by default or polychoric (`correlation="polychoric"`), smoothed if
+not positive definite, exactly as `coefficient_omega()` (§9); psych's default `covar = FALSE`.
+The coefficients describe the total of the standardized items. (3) *The estimator and the
+rotation*: ULS (minres) by default, or ML (`method`), with any oblique rotation of §5
+(`"oblimin"`, `"geomin"`, `"promax"`; default quartimin without normalization, psych's
+default). An orthogonal rotation is rejected: its $\Phi=I$ has no general factor. (4) *The
+second-order factor* is the one-factor ULS solution of $\Phi$ from the kernel of `efa()`
+(uniquenesses bounded at 0.005), signed to a non-negative sum of $\gamma$. **Three group
+factors** are just identified and the fit is exact when the solution is admissible. **Two
+group factors**: the two loadings are not identified (only $\gamma_1\gamma_2=\phi_{12}$ is);
+they are set equal in absolute value, $\gamma_1=\sqrt{|\phi_{12}|}$,
+$\gamma_2=\operatorname{sign}(\phi_{12})\sqrt{|\phi_{12}|}$, which is psych's default `option =
+"equal"`, and a `FlexpycttWarning` says that the general factor is not identified. psych's
+`"first"` and `"second"` are not offered. **One factor** (`n_factors=1`): $\gamma=1$,
+$\mathbf g$ is the one-factor solution, there are no group loadings, $\omega_t$ equals
+`coefficient_omega().omega` and $\omega_h=(\sum_j|\lambda_j|)^2/V_X$ is the model-implied
+counterpart (psych prints the same two numbers and says $\omega_h$ is not meaningful here).
+(5) *Heywood cases at the second order*: a $\gamma_r$ at its bound $\sqrt{0.995}$ (the
+uniqueness of a group factor at 0.005; with three factors, when $\phi_{12}\phi_{13}/\phi_{23}$
+is 1 or more) gives a `HeywoodWarning` and `heywood=True`; the bounded solution is reported, as
+psych does, and that group factor has almost no loadings of its own. Not NaN: the
+coefficients remain defined, and the flag says they rest on a boundary solution.
+(6) *Items with a negative general loading* are reversed, $s_j=\operatorname{sign}(g_j)$ ($+1$
+for 0), as `coefficient_omega()` does and psych's default `flip = TRUE`: a `FlexpycttWarning`
+names them, `reversed_items` lists them, and the tables keep the loadings of the items as
+scored (psych prints the reversed loadings and marks the names with `-`). Reversing is exact
+without a second analysis, because every criterion of §5 is unchanged when rows of the loading
+matrix change sign. (7) *Communality and uniqueness* in the tables are those of the
+first-order solution, $h_j^2=(F\Phi F^\top)_{jj}$, as in psych's `schmid()$sl`; with four or
+more group factors the second-order model does not fit exactly and
+$g_j^2+\sum_rf^{*2}_{jr}\ne h_j^2$ (by 0.006 at most in V71). $\omega_t$ uses the first-order
+$u_j^2$, ECV the Schmid–Leiman loadings. (8) *Random starts*: `n_starts` and `rng` go to the
+rotation; the default is the deterministic identity start. `psych::omega()` uses
+`fa()`'s 20 random starts, so the script fixes `n.rotations = 1` or passes the rotated
+solution. (9) `hierarchical_omega()` is in `reliability.py`, although $\omega_h$ is not a
+lower bound to reliability: it is the share of the total's variance due to the general factor.
+**Left out**: psych's `option = "first"` / `"second"`; the covariance metric (`covar = TRUE`);
+the asymptotic $\omega_h$ (`omega.lim`); a key given by the caller; confirmatory bifactor
+estimation (`omegaSem()`), the direct Schmid–Leiman rotation (`omegaDirect()`); standard
+errors and bootstrap intervals; $\omega_h$ in `bayesian_reliability()`.
+**Validation (V71)**: see §10.
