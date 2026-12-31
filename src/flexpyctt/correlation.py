@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import warnings
 from dataclasses import dataclass
+from typing import ClassVar
 
 import numpy as np
 import pandas as pd
 from scipy.special import ndtri
 
 from flexpyctt._polychoric import fit_pairs
+from flexpyctt._result import ResultMixin
 from flexpyctt.errors import (
     ConvergenceWarning,
     HeywoodWarning,
@@ -30,7 +32,7 @@ _SMOOTH_EIGEN_TOL = 1e-12
 
 
 @dataclass(frozen=True)
-class PolychoricResult:
+class PolychoricResult(ResultMixin):
     r"""Polychoric / tetrachoric correlation matrix and per-pair diagnostics.
 
     Attributes
@@ -59,6 +61,12 @@ class PolychoricResult:
     min_eigenvalue : float
         Smallest eigenvalue of ``unsmoothed_correlation``.
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "smoothed",
+        "min_eigenvalue",
+        "correlation",
+    )
 
     correlation: pd.DataFrame
     unsmoothed_correlation: pd.DataFrame

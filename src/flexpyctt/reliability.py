@@ -19,13 +19,14 @@ from contextlib import suppress
 from dataclasses import dataclass, replace
 from itertools import combinations
 from math import comb
-from typing import Literal
+from typing import ClassVar, Literal
 
 import numpy as np
 import pandas as pd
 from scipy.linalg import solve_triangular
 from scipy.special import ndtri
 
+from flexpyctt._result import ResultMixin
 from flexpyctt._validation import as_generator
 from flexpyctt.errors import (
     ConvergenceWarning,
@@ -127,7 +128,7 @@ def _first_half_mask(names: list[str], first_half: Sequence[str] | None) -> np.n
 
 
 @dataclass(frozen=True)
-class SplitHalfResult:
+class SplitHalfResult(ResultMixin):
     r"""Result of :func:`split_half`.
 
     Attributes
@@ -240,7 +241,7 @@ def split_half(
 
 
 @dataclass(frozen=True)
-class GuttmanResult:
+class GuttmanResult(ResultMixin):
     r"""Result of :func:`guttman_lambda`.
 
     Attributes
@@ -462,7 +463,7 @@ def guttman_lambda(
 
 
 @dataclass(frozen=True)
-class RevelleBetaResult:
+class RevelleBetaResult(ResultMixin):
     """Result of :func:`revelle_beta`.
 
     Attributes
@@ -750,7 +751,7 @@ def revelle_beta(
 
 
 @dataclass(frozen=True)
-class ReliabilitySEResult:
+class ReliabilitySEResult(ResultMixin):
     r"""Result of :func:`reliability_standard_errors`.
 
     Attributes
@@ -1091,7 +1092,7 @@ class BayesianReliabilityPrior:
 
 
 @dataclass(frozen=True)
-class BayesianReliabilityResult:
+class BayesianReliabilityResult(ResultMixin):
     r"""Result of :func:`bayesian_reliability`.
 
     Attributes
@@ -1123,6 +1124,19 @@ class BayesianReliabilityResult:
     n_obs : int
         Respondents used (complete rows).
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "credible_level",
+        "interval",
+        "n_chains",
+        "n_draws",
+        "n_burn_in",
+        "thin",
+        "n_items",
+        "n_obs",
+        "table",
+        "diagnostics",
+    )
 
     table: pd.DataFrame
     diagnostics: pd.DataFrame
@@ -1704,7 +1718,7 @@ def bayesian_reliability(
 
 
 @dataclass(frozen=True)
-class TenBergeMuResult:
+class TenBergeMuResult(ResultMixin):
     r"""Result of :func:`tenberge_mu`.
 
     Attributes
@@ -1801,7 +1815,7 @@ def tenberge_mu(
 
 
 @dataclass(frozen=True)
-class GreatestLowerBoundResult:
+class GreatestLowerBoundResult(ResultMixin):
     r"""Result of :func:`greatest_lower_bound`.
 
     Attributes

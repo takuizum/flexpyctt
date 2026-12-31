@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import binom, norm
 
+from flexpyctt._result import ResultMixin
 from flexpyctt._validation import as_generator
 from flexpyctt.errors import SpecificationError
 from flexpyctt.item_analysis import _alpha, _coerce_scores
@@ -56,7 +57,7 @@ _BOOTSTRAP_BLOCK = 4_000_000
 
 
 @dataclass(frozen=True)
-class CSEMResult:
+class CSEMResult(ResultMixin):
     r"""Result of :func:`conditional_sem`.
 
     Attributes

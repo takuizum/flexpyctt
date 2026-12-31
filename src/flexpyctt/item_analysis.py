@@ -10,7 +10,7 @@ from __future__ import annotations
 import warnings
 from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import ClassVar, Literal
 
 import numpy as np
 import pandas as pd
@@ -19,6 +19,7 @@ from scipy.stats import f as f_distribution
 from scipy.stats import norm
 
 from flexpyctt import _efa
+from flexpyctt._result import ResultMixin
 from flexpyctt.correlation import polychoric, smooth_correlation
 from flexpyctt.dimensionality import _pearson, _warn_efa
 from flexpyctt.errors import (
@@ -293,7 +294,7 @@ def score_responses(
 
 
 @dataclass(frozen=True)
-class AlphaResult:
+class AlphaResult(ResultMixin):
     r"""Result of :func:`coefficient_alpha`.
 
     Attributes
@@ -551,7 +552,7 @@ def item_analysis(
 
 
 @dataclass(frozen=True)
-class OmegaResult:
+class OmegaResult(ResultMixin):
     r"""Result of :func:`coefficient_omega`.
 
     Attributes
@@ -568,6 +569,13 @@ class OmegaResult:
     reversed_items : tuple of str
         Items with a negative loading, reversed before computing ``omega`` (empty if none).
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "omega",
+        "reversed_items",
+        "loadings",
+        "uniquenesses",
+    )
 
     omega: float
     loadings: pd.Series

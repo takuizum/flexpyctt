@@ -12,13 +12,14 @@ from __future__ import annotations
 import warnings
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import ClassVar, Literal
 
 import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
 from flexpyctt import _comparison_data, _detect, _dimtest, _efa
+from flexpyctt._result import ResultMixin
 from flexpyctt._validation import as_generator
 from flexpyctt.correlation import (
     PolychoricResult,
@@ -118,7 +119,7 @@ def _count_leading(observed: np.ndarray, reference: np.ndarray) -> int:
 
 # ----------------------------------------------------------------------------- EKC
 @dataclass(frozen=True)
-class EmpiricalKaiserResult:
+class EmpiricalKaiserResult(ResultMixin):
     """Result of :func:`empirical_kaiser`.
 
     Attributes
@@ -197,7 +198,7 @@ def empirical_kaiser(
 
 # ----------------------------------------------------------------------------- MAP
 @dataclass(frozen=True)
-class MAPResult:
+class MAPResult(ResultMixin):
     r"""Result of :func:`velicer_map`.
 
     Attributes
@@ -270,7 +271,7 @@ def velicer_map(
 
 # ----------------------------------------------------------------------------- parallel analysis
 @dataclass(frozen=True)
-class ParallelAnalysisResult:
+class ParallelAnalysisResult(ResultMixin):
     """Result of :func:`parallel_analysis`.
 
     Attributes
@@ -296,6 +297,17 @@ class ParallelAnalysisResult:
         Permutation replications whose correlations could not be estimated (see Notes of
         :func:`parallel_analysis`); they are excluded.
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "n_factors",
+        "correlation_kind",
+        "eigen_type",
+        "reference_kind",
+        "quantile",
+        "n_skipped",
+        "observed",
+        "reference",
+    )
 
     n_factors: int
     observed: np.ndarray
@@ -547,7 +559,7 @@ def _index_frame(indices: dict[str, tuple[float, float]]) -> pd.DataFrame:
 
 
 @dataclass(frozen=True)
-class DetectResult:
+class DetectResult(ResultMixin):
     """Result of :func:`detect`.
 
     Attributes
@@ -563,6 +575,12 @@ class DetectResult:
     n_obs : int
         Number of respondents.
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "n_obs",
+        "indices",
+        "clusters",
+    )
 
     indices: pd.DataFrame
     conditional_covariance: pd.DataFrame
@@ -652,7 +670,7 @@ def detect(
 
 
 @dataclass(frozen=True)
-class ExploratoryDetectResult:
+class ExploratoryDetectResult(ResultMixin):
     """Result of :func:`exploratory_detect`.
 
     Attributes
@@ -668,6 +686,11 @@ class ExploratoryDetectResult:
     estimation_rows, validation_rows : numpy.ndarray
         Row positions of the two halves.
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "n_clusters",
+        "table",
+    )
 
     table: pd.DataFrame
     clusters: dict[int, pd.Series]
@@ -773,7 +796,7 @@ _HULL_FIT: tuple[str, ...] = ("caf", "cfi", "rmsea")
 
 
 @dataclass(frozen=True)
-class EFAResult:
+class EFAResult(ResultMixin):
     r"""Result of :func:`efa`.
 
     Attributes
@@ -904,7 +927,7 @@ def _warn_efa(sol: _efa.FactorSolution, k: int) -> None:
 
 
 @dataclass(frozen=True)
-class HullResult:
+class HullResult(ResultMixin):
     """Result of :func:`hull`.
 
     Attributes
@@ -1075,7 +1098,7 @@ def hull(
 
 # ----------------------------------------------------------------------------- comparison data
 @dataclass(frozen=True)
-class ComparisonDataResult:
+class ComparisonDataResult(ResultMixin):
     """Result of :func:`comparison_data`.
 
     Attributes
@@ -1093,6 +1116,13 @@ class ComparisonDataResult:
     max_factors : int
         Largest number of factors that could be tested.
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "n_factors",
+        "max_factors",
+        "p_values",
+        "population_rmse",
+    )
 
     n_factors: int
     rmse: pd.DataFrame
@@ -1214,7 +1244,7 @@ def comparison_data(
 
 # ----------------------------------------------------------------------------- DIMTEST
 @dataclass(frozen=True)
-class DimtestResult:
+class DimtestResult(ResultMixin):
     r"""Result of :func:`dimtest`.
 
     Attributes
@@ -1235,6 +1265,15 @@ class DimtestResult:
     training_rows, test_rows : numpy.ndarray
         Row positions used to select the AT (empty when ``assessment_items`` is given) and to test.
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "statistic",
+        "p_value",
+        "t_l",
+        "n_groups",
+        "assessment_items",
+        "partitioning_items",
+    )
 
     statistic: float
     p_value: float

@@ -21,13 +21,14 @@ from __future__ import annotations
 import warnings
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import ClassVar, Literal
 
 import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
 from flexpyctt import _dif
+from flexpyctt._result import ResultMixin
 from flexpyctt.errors import ConvergenceWarning, FlexpycttWarning, SpecificationError
 
 __all__ = [
@@ -53,7 +54,7 @@ JODOIN_GIERL = (0.035, 0.07)
 
 
 @dataclass(frozen=True)
-class DIFResult:
+class DIFResult(ResultMixin):
     """Result of an observed-score DIF analysis.
 
     Attributes
@@ -81,6 +82,15 @@ class DIFResult:
         ``"logistic"``, ``"ordinal_logistic"``, ``"standardization"``,
         ``"standardized_mean_difference"`` or ``"sibtest"``.
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "method",
+        "n_iter",
+        "converged",
+        "anchor_items",
+        "flagged_items",
+        "table",
+    )
 
     table: pd.DataFrame
     anchor_items: list[str]
@@ -1536,7 +1546,7 @@ def sibtest(
 
 
 @dataclass(frozen=True)
-class DeltaPlotResult:
+class DeltaPlotResult(ResultMixin):
     """Result of :func:`delta_plot`.
 
     Attributes
@@ -1559,6 +1569,17 @@ class DeltaPlotResult:
     flag_history : pandas.DataFrame
         Items flagged at each step, one row per step (``0`` is the first fit).
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "intercept",
+        "slope",
+        "threshold",
+        "n_iter",
+        "converged",
+        "anchor_items",
+        "flagged_items",
+        "table",
+    )
 
     table: pd.DataFrame
     intercept: float
