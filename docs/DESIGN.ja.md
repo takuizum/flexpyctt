@@ -395,6 +395,7 @@ V58 以降は flexpyctt だけのケース。
 | V63 | 信頼性の下界: Guttman の $\lambda_1$〜$\lambda_6$、折半係数の最大・最小・平均とそれを与える分け方（シミュレーションの順序項目: 5 カテゴリ 8 項目、4 カテゴリ 9 項目、2 値 12 項目、最初のデータに 8% の欠測を入れたもの）。標準化した項目での同じ量。与えた 2 つの分け方での Spearman–Brown と Flanagan–Rulon の係数 | psych 2.6.5 `splitHalf(covar = TRUE, check.keys = FALSE, brute = TRUE)`、`guttman()`（相関行列）。半分ずつの得点の base R `cor()` | — |
 | V64 | Revelle の $\beta$ と最悪の分け方: シミュレーションの順序項目（1 因子の 8 項目、4 項目と 6 項目のクラスタからなる 10 項目、3 つのクラスタの 11 項目、その 10 項目の 2 項目を逆転したもの、その 10 項目に 8% の欠測を入れたもの、列挙できない 30 項目）。Bauer (2026) の Example 2.6。Bauer (2026, §3.3) の 2 つのシミュレーション設計による 8、11、14 項目の相関行列 90 個 | blox 0.0.2 `bd.approx(search = "exhaustive")` と `bd.approx()`（HC-SVD）に `hc.beta()`。テストの中に書いた列挙 | — |
 | V65 | 分布によらない標準誤差（van der Ark, 2025）: $\lambda_1$、$\lambda_2$、$\alpha$、Spearman–Brown の係数と、項目ごとの項目–残り相関、項目を除いたときの α。シミュレーションの順序項目（4 カテゴリ 6 項目で $N=300$、5 カテゴリ 5 項目で項目数の違う分け方、$N=150$）、2 値 8 項目（$N=400$）、論文の Table 2 の 0 / 1 の 3 項目（$N=425$）。標準誤差と被覆率のシミュレーション | 著者の R 関数（`seFunctions.R`、osf.io/y3bae）。R での 2 段階の手続きと `numDeriv::jacobian()`（numDeriv 2016.8-1.1）、飽和モデルで定義したパラメータの lavaan 0.7.2 の頑健な標準誤差（`estimator = "MLM"`）、base R による付録 F の行列 | — |
+| V66 | $\alpha$、$\lambda_2$、$\lambda_6$、$\omega$ のベイズ推定（Pfadt et al., 2022）: 事後の尺度行列と自由度、共分散行列から決まる係数の事後分布、$\omega$ のサンプラーの完全条件付き分布と出力、HPD 区間と等裾区間、分割 $\hat R$ と有効標本サイズ（シミュレーションの正規項目: 6 項目、$N=200$。5 カテゴリのシミュレーション項目: 5 項目、$N=60$。どちらも別の事前分布でも）。論文に印刷された共分散行列による Cavalini の例（$N=828$）。大標本での一致と被覆率のシミュレーション | base R（`rWishart()`、論文の式をそのまま書いたもの、式 10〜13 から書いた $\omega$ のサンプラー）。coda 0.19-4.1 `HPDinterval()`、`effectiveSize()`。lavaan 0.7.2 `cfa()`。論文に印刷された数値（Bayesrel の出力）。**Bayesrel そのものとは照合していない**（インストールされていない） | — |
 
 各ケースについての記述:
 
@@ -592,7 +593,7 @@ $\sum_xn_x\hat\sigma^2_{E\mid x}/N=\sigma_X^2(1-\rho_{XX'})$ が厳密に成り�
 二項（強真の得点）モデル、ブートストラップによる CSEM、尺度得点の CSEM、得点をまとめた表、図。
 **照合（V58）**: §10 を参照。
 
-## 12. 信頼性の下界（`split_half()`、`guttman_lambda()`、`revelle_beta()`、`reliability_standard_errors()`。V63、V64、V65）
+## 12. 信頼性の下界（`split_half()`、`guttman_lambda()`、`revelle_beta()`、`reliability_standard_errors()`、`bayesian_reliability()`。V63、V64、V65、V66）
 
 `reliability.py` にある。§9 では当時の issue に合わせて折半法と Guttman の $\lambda$ を範囲外にしていたが、オーナーの
 依頼（2026-12-31）で追加した。どちらも項目の共分散行列 $C$ から計算し、欠測の扱いは `coefficient_alpha()`（§9）と
@@ -736,3 +737,90 @@ Flanagan–Rulon の係数（論文にない）。$\lambda_4$、$\lambda_5$、$\
 最小をとるので、デルタ法の正則条件を満たさない。論文は扱っておらず、ここでも扱わない）。変換した尺度での区間、
 ブートストラップの区間。**照合（V65）**: §10 を参照。標準誤差は Open Science Framework にある著者のコードと相対
 $10^{-11}$ で一致する。
+
+**`bayesian_reliability()`**（`BayesianReliabilityResult`、`BayesianReliabilityPrior`。オーナーの依頼で
+2026-12-31 に追加）: $\alpha$、$\lambda_2$、$\lambda_6$、$\omega$ の事後分布。Pfadt, van den Bergh, Sijtsma, Moshagen &
+Wagenmakers (2022, *Multivariate Behavioral Research, 57*(4), 620–641) による。項目得点は多変量正規分布に従うと
+する。*共分散行列から決まる係数*（$\alpha$、$\lambda_2$、$\lambda_6$。Padilla & Zhang, 2011）: 正規・逆ウィシャート
+事前分布 $(\boldsymbol\mu,\Sigma)\sim NW^{-1}(\boldsymbol\mu_0,\kappa_0,\Psi,\nu_0)$ のもとで、共分散行列の事後分布は
+（式 9）
+
+$$\Sigma\mid X\sim W^{-1}(\Psi_n,\nu_n),\qquad
+\Psi_n=\Psi+S+\frac{\kappa_0n}{\kappa_0+n}(\bar{\mathbf x}-\boldsymbol\mu_0)(\bar{\mathbf x}-\boldsymbol\mu_0)^\top,
+\qquad\nu_n=\nu_0+n,$$
+
+である。$S=\sum_i(\mathbf x_i-\bar{\mathbf x})(\mathbf x_i-\bar{\mathbf x})^\top$。$\Sigma$ を 1 つ引くごとに、
+`guttman_lambda()` と同じ式で各係数が 1 つ得られる。標本は互いに独立である。*サンプリング*: $\Psi_n=LL^\top$ とし、
+$A$ を Bartlett 分解の下三角行列（$A_{ii}^2\sim\chi^2_{\nu_n-i+1}$、対角より下は $A_{ij}\sim N(0,1)$）とすると
+$\Sigma=(LA^{-\top})(LA^{-\top})^\top$ で、すべての標本を一度に計算する。$\Sigma^{-1}=(A^\top L^{-1})^\top
+(A^\top L^{-1})$ なので、$\lambda_6$ にもう一度逆行列を求める必要はない。*$\omega$*: 項目平均で中心化した得点についての
+1 因子モデル $x_{ij}=\lambda_jf_i+\varepsilon_{ij}$、$f_i\sim N(0,\phi)$、$\varepsilon_{ij}\sim N(0,\psi_j)$ に、
+Lee (2007) の共役事前分布 $\phi\sim W^{-1}(R_0,p_0)$、$\psi_j^{-1}\sim\Gamma(\alpha_0,\beta_0)$（形状、レート）、
+$\lambda_j\mid\psi_j\sim N(\lambda_0,\psi_jh_0)$ を置き、標本ごとに
+$\omega=(\sum_j\lambda_j)^2/\bigl((\sum_j\lambda_j)^2+\sum_j\psi_j\bigr)$ を求める（式 6）。サンプラーの 1 回の更新は、
+式 10〜13 の順に
+
+$$\begin{aligned}
+f_i&\sim N\Bigl(v\sum_j\lambda_jx_{ij}/\psi_j,\;v\Bigr),\quad v=\Bigl(\phi^{-1}+\sum_j\lambda_j^2/\psi_j\Bigr)^{-1},
+\qquad \mathbf f\leftarrow\mathbf f/\operatorname{sd}(\mathbf f),\\
+\phi&\sim W^{-1}(\mathbf f^\top\mathbf f+R_0,\;n+p_0),\\
+\psi_j^{-1}&\sim\Gamma\bigl(n/2+\alpha_0,\;\beta_j\bigr),\quad
+\beta_j=\beta_0+\tfrac12\bigl(\mathbf x_j^\top\mathbf x_j-m_j^2/a+\lambda_0^2/h_0\bigr),\quad
+a=(h_0^{-1}+\mathbf f^\top\mathbf f)^{-1},\quad m_j=a(\lambda_0/h_0+\mathbf f^\top\mathbf x_j),\\
+\lambda_j&\sim N\bigl(m_j\sqrt\phi,\;\psi_ja\bigr).
+\end{aligned}$$
+
+である。1 次元の $W^{-1}(s,d)$ は、形状 $d/2$、尺度 $s/2$ の逆ガンマ分布である。連鎖は事前分布からの標本を初期値とし、
+1 つの配列として並列に進める。**決定**: (1) *4 つの係数を 1 つの関数で*。`reliability.py` に置く:
+`bayesian_reliability(data, *, coefficients=("alpha", "lambda2", "omega"), n_draws=1000, n_chains=4,
+n_burn_in=200, thin=1, credible_level=0.95, interval="hpd", missing="listwise", prior=None, rng=None)`。
+`table` は係数ごとに 1 行で、列は `mean`、`median`、`sd`、`lower`、`upper`。`diagnostics` は `rhat`、`ess`、`mcse`。
+`draws` は係数ごとに 1 列で、行は（`chain`, `draw`）で索引する。`prior`、`posterior_scale`（$\Psi_n$）、
+`posterior_df`（$\nu_n$）で、使ったものがわかる。`probability(coefficient, lower=, upper=)` は区間の事後確率
+（論文の「$\lambda_2>.80$ である確率は?」）。既存の関数は変えない。(2) *事前分布の既定値は論文のもの*:
+$\boldsymbol\mu_0=\mathbf 0$、$\kappa_0=10^{-10}$、$\nu_0=k$、$R_0=k$、$p_0=k+2$、$\alpha_0=2$、$\beta_0=1$、$\lambda_0=0$、
+$h_0=1$。尺度行列は論文の $\Psi=(\kappa_0^{-1}\Psi_0)^{-1}$、$\Psi_0=I_k$ で、$10^{-10}I_k$ になる。つまり事後の
+尺度行列は実質的に $S$ である。これらは `BayesianReliabilityPrior` のフィールドで、`covariance_scale` は $\Psi$
+そのもの（数 $c$ は $cI_k$）なので、「$\Psi_0=I_k$」のもう 1 つの読み方である事前の尺度 $I_k$ は
+`covariance_scale=1.0` で指定できる。2 つの読み方の差は相対的に $1/(n\,\bar s^2)$ 程度で、論文に印刷された数値
+（$n=828$）からは区別できない。事前分布は項目得点の尺度の上にある。$\Psi$、$R_0$、$\beta_0$、$h_0$ は項目の尺度を
+変えると意味が変わるので、既定値のもとでは項目に定数を掛けると $\omega$ がわずかに変わる。$\alpha$、$\lambda_2$、
+$\lambda_6$ が変わるのは $10^{-10}I_k$ を通じてだけである。(3) *点推定と区間*: 事後平均（付録 B によれば Bayesrel の
+「最新版」と同じ）。中央値と標準偏差も並べる。区間は、既定では論文と同じ最高事後密度（HPD）区間で、等裾区間も選べる
+（`interval="equal_tailed"`、タイプ 7 の分位点）。$N$ 個の標本の HPD 区間は、水準 $c$ に対して
+$g=\lfloor cN+\tfrac12\rfloor$ とした $[x_{(i)},x_{(i+g)}]$ のうち最も短いもの（同じ長さのものが複数あれば最初）で、
+峰が 1 つであることを前提にする。(4) *標本の数*: 論文のシミュレーションは 1,000 回の反復でバーンイン 50。連鎖の数と
+間引きは書かれていない。例の出力からは標本が 2,700 個だったことがわかる。ここでの既定値は、バーンイン 200 のあとに
+残す標本が 1,000 個の連鎖を 4 本で、間引きなし。`n_draws` は反復の回数ではなく、連鎖ごとに残す標本の数である。
+連鎖が 4 本あれば $\hat R$ に意味があり、標本が 4,000 個あれば事後平均のモンテカルロ標準誤差は事後標準偏差の 2%
+ほどになる。HPD 区間の端は平均より不安定である（小数第 3 位は実行ごとに動く）。共分散行列の標本は独立なので、
+バーンインと間引きは $\omega$ だけに適用する。共分散行列の標本も同じ連鎖の形に並べる。(5) *乱数*: `rng` は
+`numpy.random.Generator` かシード。そこから子の生成器を 2 つ作り、1 つを共分散行列に、もう 1 つを因子モデルに使う。
+したがって $\alpha$ の標本は $\omega$ を求めるかどうかによらず、同じシードは同じ標本を与える。(6) *$\omega$ の
+サンプラーは、識別のための手順も含めて論文のものである*。更新のたびに因子得点をその標準偏差で割り、負荷量の平均に
+$\sqrt\phi$ を掛ける操作は、完全条件付き分布からの標本ではない。したがってこの連鎖は、$\phi$ を自由にしたモデルの
+厳密なギブスサンプラーではないが、公表されたアルゴリズムであり、論文が報告しているのはこの出力である。$\phi$ は
+標準化した得点を条件として引くので 1 の近くにとどまる（平均は $(n-1+R_0)/(n+p_0-2)$）。4 つの手順の順序は論文では
+決まっていない（「ほかの条件付き分布のどれか」）ので、式の順にする。$\psi_j$ と $\lambda_j$ は全項目を一度に引くが、
+$\mathbf f$ を条件とすると項目間で独立なので、項目ごとに引くのと同じである。$(\sum_j\lambda_j)^2$ を使うので
+$\omega$ は因子の符号によらず、符号の違う峰にいる連鎖も同じ標本を与える。(7) *この $\omega$ は `coefficient_omega()`
+とは別の量である*。あちらは相関行列に 1 因子を重みなし最小二乗で当てはめた、標準化した項目の合計の信頼性である。
+こちらは採点したままの項目の合計についてのもので、負の負荷量の項目を逆転しない。項目の分散が近ければ、両者は近い。
+(8) *完全な行だけ*: 共役な事後分布もサンプラーも完全データのものなので、`missing` は `"listwise"` だけを受け付け、
+`"pairwise"` は例外にする（`reliability_standard_errors()` と同じ）。欠測をサンプラーの中で補完することはしない。
+(9) *実行できない場合*: $\Psi_n$ は正定値でなければならない。既定の事前分布では、完全な行が項目より多く、項目が
+線形従属でないことが要る。そうでなければ `SpecificationError`（適正な `covariance_scale` を与えれば、この条件は
+要らない）。$\omega$ には 3 項目が要る。(10) *診断*: Gelman et al. (2013, §11.4–11.5) の分割 $\hat R$ と有効標本
+サイズ。各連鎖を半分に切り、$\widehat{\operatorname{var}}^+=\tfrac{n-1}{n}W+\tfrac1nB$、
+$\hat R=\sqrt{\widehat{\operatorname{var}}^+/W}$、バリオグラム $V_t$ から
+$\hat\rho_t=1-V_t/(2\,\widehat{\operatorname{var}}^+)$ を求め、$\hat\rho_{T+1}+\hat\rho_{T+2}<0$ となる最初の奇数 $T$
+まで足して $n_{\mathrm{eff}}=mn/(1+2\sum_{t\le T}\hat\rho_t)$ とする。`mcse` は事後標準偏差を
+$\sqrt{n_{\mathrm{eff}}}$ で割ったもの。$\hat R>1.1$（同じ出典の基準）なら `ConvergenceWarning` を出す。(11) *モデルは
+正規分布である*。カテゴリの少ない項目得点は正規分布ではない。論文は連続量として扱い（例は 4 カテゴリ）、これを
+限界として挙げている。区間は正規モデルのパラメータについての言明であり、`reliability_standard_errors()` の Wald の
+区間のように分布によらないものではない。**含めないもの**: 最大下界（glb。標本ごとに半正定値計画を解く必要があり、
+NumPy と SciPy にはその機能がない。論文も使用を勧めていない。20 項目では、区間が母集団の値を含んだ回が 1 つも
+なかった）。$\lambda_4$（標本ごとに分け方についての最大をとる。20 項目では数万の分け方 × 数千の標本になる。論文は
+偏りと計算量を理由に扱っていない）。ほかの $\lambda$ と Revelle の $\beta$。項目を除いたときの係数。1 因子モデルの
+事後予測チェックと、負荷量・残差分散の標本。係数の事前分布。頻度論のブートストラップ区間。カテゴリカルなモデルに
+よる $\omega$。**照合（V66）**: §10 を参照。

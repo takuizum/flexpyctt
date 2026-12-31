@@ -489,6 +489,7 @@ own.
 | V63 | Lower bounds to reliability: Guttman's $\lambda_1$–$\lambda_6$, the largest, smallest and average split-half coefficient and the extreme splits (simulated ordered items: 8 items with 5 categories, 9 items with 4 categories, 12 binary items, and the first with 8% missing responses); the same on standardized items; Spearman–Brown and Flanagan–Rulon coefficients of two given splits | psych 2.6.5 `splitHalf(covar = TRUE, check.keys = FALSE, brute = TRUE)`, `guttman()` (correlation matrix); base R `cor()` of the half scores | — |
 | V64 | Revelle's $\beta$ and the worst split: simulated ordered items (8 items with one factor; 10 items in clusters of 4 and 6; 11 items in three clusters; the 10 items with two reverse-keyed; the 10 items with 8% missing responses; 30 items, beyond enumeration); Example 2.6 of Bauer (2026); 90 correlation matrices of 8, 11 and 14 items from the two simulation designs of Bauer (2026, §3.3) | blox 0.0.2 `bd.approx(search = "exhaustive")` and `bd.approx()` (HC-SVD) with `hc.beta()`; an enumeration written in the test | — |
 | V65 | Distribution-free standard errors (van der Ark, 2025) of $\lambda_1$, $\lambda_2$, $\alpha$ and the Spearman–Brown coefficient, and per item of the item–rest correlation and alpha-if-deleted: simulated ordered items (6 items with 4 categories, $N=300$; 5 items with 5 categories and an uneven split, $N=150$), 8 binary items ($N=400$), and the three 0 / 1 items of Table 2 of the paper ($N=425$); a simulation of the standard errors and of coverage | the author's R functions (`seFunctions.R`, osf.io/y3bae); the two-step procedure in R with `numDeriv::jacobian()` (numDeriv 2016.8-1.1); lavaan 0.7.2 robust standard errors of defined parameters of a saturated model (`estimator = "MLM"`); the matrix of appendix F in base R | — |
+| V66 | Bayesian estimation of $\alpha$, $\lambda_2$, $\lambda_6$ and $\omega$ (Pfadt et al., 2022): the posterior scale matrix and degrees of freedom, the posterior distribution of the coefficients of the covariance matrix, the full conditional distributions and the output of the sampler for $\omega$, HPD and equal-tailed intervals, split-$\hat R$ and the effective sample size (simulated normal items: 6 items, $N=200$; simulated items with 5 categories: 5 items, $N=60$; both also with other priors); the Cavalini example of the paper from its printed covariance matrix ($N=828$); simulations of large-sample agreement and of coverage | base R (`rWishart()`, the formulas of the paper written out, a sampler for $\omega$ written from eqs. 10–13); coda 0.19-4.1 `HPDinterval()`, `effectiveSize()`; lavaan 0.7.2 `cfa()`; the numbers printed in the paper (output of Bayesrel). **Not compared with Bayesrel itself** (not installed) | — |
 
 Notes on each case:
 
@@ -745,7 +746,7 @@ for ordered items, and cutting would hide the width). **Left out**: the compound
 (strong true score) model, bootstrap CSEM, CSEM for scale scores, binned tables and plots.
 **Validation (V58)**: see §10.
 
-## 12. Lower bounds to reliability (`split_half()`, `guttman_lambda()`, `revelle_beta()`, `reliability_standard_errors()`; V63, V64, V65)
+## 12. Lower bounds to reliability (`split_half()`, `guttman_lambda()`, `revelle_beta()`, `reliability_standard_errors()`, `bayesian_reliability()`; V63, V64, V65, V66)
 
 In `reliability.py`. §9 left split-half and Guttman's $\lambda$ out, as the issue of that time
 did; they are added at the owner's request (2026-12-31). Both work from the item covariance
@@ -929,3 +930,115 @@ regularity conditions of the delta method fail: the paper leaves them out, and s
 intervals on a transformed scale and bootstrap intervals. **Validation (V65)**: see §10; the
 standard errors agree with the author's code on the Open Science Framework to $10^{-11}$
 relative.
+
+**`bayesian_reliability()`** (`BayesianReliabilityResult`, `BayesianReliabilityPrior`; added at
+the owner's request, 2026-12-31): posterior distributions of $\alpha$, $\lambda_2$, $\lambda_6$
+and $\omega$ after Pfadt, van den Bergh, Sijtsma, Moshagen & Wagenmakers (2022, *Multivariate
+Behavioral Research, 57*(4), 620–641). The item scores are taken to be multivariate normal.
+*Coefficients of the covariance matrix* ($\alpha$, $\lambda_2$, $\lambda_6$; Padilla & Zhang,
+2011): with the normal-inverse-Wishart prior
+$(\boldsymbol\mu,\Sigma)\sim NW^{-1}(\boldsymbol\mu_0,\kappa_0,\Psi,\nu_0)$ the covariance matrix
+has the posterior (eq. 9)
+
+$$\Sigma\mid X\sim W^{-1}(\Psi_n,\nu_n),\qquad
+\Psi_n=\Psi+S+\frac{\kappa_0n}{\kappa_0+n}(\bar{\mathbf x}-\boldsymbol\mu_0)(\bar{\mathbf x}-\boldsymbol\mu_0)^\top,
+\qquad\nu_n=\nu_0+n,$$
+
+with $S=\sum_i(\mathbf x_i-\bar{\mathbf x})(\mathbf x_i-\bar{\mathbf x})^\top$. Each draw of
+$\Sigma$ gives one draw of every coefficient, by the formulas of `guttman_lambda()`. The draws
+are independent. *Sampling*: with $\Psi_n=LL^\top$ and $A$ the lower-triangular Bartlett factor
+($A_{ii}^2\sim\chi^2_{\nu_n-i+1}$, $A_{ij}\sim N(0,1)$ below the diagonal),
+$\Sigma=(LA^{-\top})(LA^{-\top})^\top$, for all draws at once; $\Sigma^{-1}=(A^\top L^{-1})^\top
+(A^\top L^{-1})$ gives $\lambda_6$ without another inversion. *$\omega$*: the one-factor model
+$x_{ij}=\lambda_jf_i+\varepsilon_{ij}$ for the scores centred at the item means,
+$f_i\sim N(0,\phi)$, $\varepsilon_{ij}\sim N(0,\psi_j)$, with the conjugate priors of Lee (2007)
+$\phi\sim W^{-1}(R_0,p_0)$, $\psi_j^{-1}\sim\Gamma(\alpha_0,\beta_0)$ (shape, rate) and
+$\lambda_j\mid\psi_j\sim N(\lambda_0,\psi_jh_0)$, and
+$\omega=(\sum_j\lambda_j)^2/\bigl((\sum_j\lambda_j)^2+\sum_j\psi_j\bigr)$ for each draw (eq. 6).
+One sweep of the sampler, in the order of eqs. 10–13:
+
+$$\begin{aligned}
+f_i&\sim N\Bigl(v\sum_j\lambda_jx_{ij}/\psi_j,\;v\Bigr),\quad v=\Bigl(\phi^{-1}+\sum_j\lambda_j^2/\psi_j\Bigr)^{-1},
+\qquad \mathbf f\leftarrow\mathbf f/\operatorname{sd}(\mathbf f),\\
+\phi&\sim W^{-1}(\mathbf f^\top\mathbf f+R_0,\;n+p_0),\\
+\psi_j^{-1}&\sim\Gamma\bigl(n/2+\alpha_0,\;\beta_j\bigr),\quad
+\beta_j=\beta_0+\tfrac12\bigl(\mathbf x_j^\top\mathbf x_j-m_j^2/a+\lambda_0^2/h_0\bigr),\quad
+a=(h_0^{-1}+\mathbf f^\top\mathbf f)^{-1},\quad m_j=a(\lambda_0/h_0+\mathbf f^\top\mathbf x_j),\\
+\lambda_j&\sim N\bigl(m_j\sqrt\phi,\;\psi_ja\bigr).
+\end{aligned}$$
+
+A one-dimensional $W^{-1}(s,d)$ is an inverse gamma distribution with shape $d/2$ and scale
+$s/2$. The chains start at draws from the priors and run in parallel as one array.
+**Decisions**: (1) *One function for the four coefficients*, in `reliability.py`:
+`bayesian_reliability(data, *, coefficients=("alpha", "lambda2", "omega"), n_draws=1000,
+n_chains=4, n_burn_in=200, thin=1, credible_level=0.95, interval="hpd", missing="listwise",
+prior=None, rng=None)`. `table` has one row per coefficient with `mean`, `median`, `sd`, `lower`,
+`upper`; `diagnostics` has `rhat`, `ess`, `mcse`; `draws` has one column per coefficient and the
+rows indexed by (`chain`, `draw`); `prior`, `posterior_scale` ($\Psi_n$) and `posterior_df`
+($\nu_n$) show what was used; `probability(coefficient, lower=, upper=)` is the posterior
+probability of an interval (the paper's "how likely is it that $\lambda_2>.80$?"). No existing
+function changes. (2) *Defaults of the priors are the paper's*: $\boldsymbol\mu_0=\mathbf 0$,
+$\kappa_0=10^{-10}$, $\nu_0=k$, $R_0=k$, $p_0=k+2$, $\alpha_0=2$, $\beta_0=1$, $\lambda_0=0$,
+$h_0=1$, and for the scale matrix the paper's $\Psi=(\kappa_0^{-1}\Psi_0)^{-1}$ with
+$\Psi_0=I_k$, which is $10^{-10}I_k$: the posterior scale is in effect $S$. They are the fields
+of `BayesianReliabilityPrior`, and `covariance_scale` is $\Psi$ itself (a number $c$ means
+$cI_k$), so that a prior scale of $I_k$, the other possible reading of "$\Psi_0=I_k$", is
+`covariance_scale=1.0`. The two readings differ by about $1/(n\,\bar s^2)$ in relative terms
+and cannot be told apart from the numbers the paper prints ($n=828$). The priors are on the
+scale of the item scores: $\Psi$, $R_0$, $\beta_0$ and $h_0$ are not invariant to rescaling the
+items, so with the defaults $\omega$ changes slightly when the items are multiplied by a
+constant, while $\alpha$, $\lambda_2$ and $\lambda_6$ change only through $10^{-10}I_k$. (3)
+*Point estimate and interval*: the posterior mean (Bayesrel "in the latest version", appendix
+B), with the median and the standard deviation next to it; the interval is the highest posterior
+density interval by default, as in the paper, or the equal-tailed one
+(`interval="equal_tailed"`, quantiles of type 7). The HPD interval of $N$ draws is the shortest
+$[x_{(i)},x_{(i+g)}]$ with $g=\lfloor cN+\tfrac12\rfloor$ for level $c$ (the first when several
+are equally short); it assumes one mode. (4) *Number of draws*: the paper's simulation used
+1,000 iterations with a burn-in of 50 and does not state the number of chains or thinning; its
+example output implies 2,700 draws. The defaults here are 4 chains of 1,000 kept draws after a
+burn-in of 200, no thinning: `n_draws` counts kept draws per chain, not iterations. Four chains
+make $\hat R$ meaningful, and 4,000 draws put the Monte Carlo standard error of a posterior
+mean near 2% of the posterior standard deviation; an HPD limit is less stable than a mean (the
+third decimal moves between runs). The draws of the covariance matrix are independent, so
+burn-in and thinning apply to $\omega$ only; those draws are laid out in the same chains.
+(5) *Random numbers*: `rng` is a `numpy.random.Generator` or a seed; two child generators are
+spawned from it, one for the covariance matrix and one for the factor model, so the draws of
+$\alpha$ do not depend on whether $\omega$ was asked for, and the same seed gives the same draws.
+(6) *The sampler for $\omega$ is the paper's, including its identification step.* Dividing the
+factor scores by their standard deviation in every sweep and multiplying the mean of the
+loadings by $\sqrt\phi$ is not a draw from a full conditional distribution, so the chain is not
+an exact Gibbs sampler of the model with free $\phi$; it is the published algorithm and the one
+whose output the paper reports. $\phi$ is drawn given the standardized scores and stays near 1
+(mean $(n-1+R_0)/(n+p_0-2)$). The order of the four steps is not fixed by the paper ("any of
+the other conditional distributions"); the order of the equations is used. $\psi_j$ and
+$\lambda_j$ are drawn for all items at once, which is the same as item by item because they are
+conditionally independent given $\mathbf f$. $(\sum_j\lambda_j)^2$ makes $\omega$ indifferent to
+the sign of the factor, so chains in the two sign modes give the same draws. (7) *This $\omega$
+is not `coefficient_omega()`*: that one fits one factor to the correlation matrix by unweighted
+least squares and is the reliability of the sum of the standardized items; this one is for the
+sum of the items as scored and uses no reversal of negatively loading items. The two are close
+when the items have similar variances. (8) *Complete rows only*: the conjugate posterior and
+the sampler are for complete data, so `missing` accepts only `"listwise"` and `"pairwise"`
+raises, as in `reliability_standard_errors()`; imputing the missing scores inside the sampler
+is left out. (9) *When it cannot run*: $\Psi_n$ must be positive definite, which with the
+default prior needs more complete rows than items and no linearly dependent items; otherwise
+`SpecificationError` (a proper `covariance_scale` lifts the requirement). $\omega$ needs three
+items. (10) *Diagnostics*: split-$\hat R$ and the effective sample size of Gelman et al. (2013,
+§11.4–11.5): each chain is cut in halves, $\widehat{\operatorname{var}}^+=\tfrac{n-1}{n}W+
+\tfrac1nB$, $\hat R=\sqrt{\widehat{\operatorname{var}}^+/W}$, $\hat\rho_t=1-V_t/(2\,
+\widehat{\operatorname{var}}^+)$ from the variogram $V_t$, summed up to the first odd $T$ with
+$\hat\rho_{T+1}+\hat\rho_{T+2}<0$, $n_{\mathrm{eff}}=mn/(1+2\sum_{t\le T}\hat\rho_t)$;
+`mcse` is the posterior standard deviation over $\sqrt{n_{\mathrm{eff}}}$. A `ConvergenceWarning`
+is raised when $\hat R>1.1$ (the rule of the same source). (11) *The model is normal.* Item
+scores with few categories are not; the paper treats them as continuous (its example has four
+categories) and names this as a limitation. The interval is a statement about the parameters of
+the normal model, not a distribution-free one like the Wald interval of
+`reliability_standard_errors()`. **Left out**: the greatest lower bound (it needs a
+semidefinite programme for every draw, which NumPy and SciPy do not provide, and the paper
+recommends against it: its intervals covered the population value in none of the runs with 20
+items); $\lambda_4$ (a maximum over the splits for every draw: tens of thousands of splits times
+thousands of draws with 20 items; the paper dismissed it for its bias and cost); the other
+$\lambda$s and Revelle's $\beta$; the coefficients with an item deleted; the posterior
+predictive check of the one-factor model and the draws of the loadings and residual variances;
+the prior distribution of the coefficients; frequentist bootstrap intervals; $\omega$ from
+categorical models. **Validation (V66)**: see §10.
