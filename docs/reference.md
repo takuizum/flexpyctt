@@ -11,7 +11,7 @@ Functions that draw random numbers take `rng` (an integer seed or a `numpy.rando
 [flexpyirt](https://takuizum.github.io/flexpyirt/) re-exports the names listed here under the same names, except `polychoric`:
 `flexpyirt.polychoric` is a JAX implementation of the same estimator.
 
-- [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult), [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult), [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult), [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`distractor_analysis`](#distractor_analysis), [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`DIFResult`](#difresult), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult), [`flexpyctt.errors`](#flexpyctterrors)
+- [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult), [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult), [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult), [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`bayesian_reliability`](#bayesian_reliability), [`BayesianReliabilityResult`](#bayesianreliabilityresult), [`BayesianReliabilityPrior`](#bayesianreliabilityprior), [`distractor_analysis`](#distractor_analysis), [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`DIFResult`](#difresult), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult), [`flexpyctt.errors`](#flexpyctterrors)
 
 ---
 
@@ -579,9 +579,10 @@ Raises `SpecificationError` for fewer than two items, an item, a half score or a
 without variance, fewer than two complete rows, a `first_half` that is not a proper subset of
 the items, `missing` other than `"listwise"`, or a `confidence_level` outside (0, 1).
 
-Checked against the two-step procedure of the paper with a numerical Jacobian (numDeriv) and
-against lavaan's robust standard errors of the coefficients as defined parameters of a saturated
-model; not against the author's own code.
+Checked against the author's R functions (`seFunctions.R` on the Open Science Framework,
+osf.io/y3bae; agreement to $10^{-11}$ relative), the two-step procedure of the paper with a
+numerical Jacobian (numDeriv) and lavaan's robust standard errors of the coefficients as defined
+parameters of a saturated model.
 
 ### `ReliabilitySEResult`
 
@@ -593,6 +594,140 @@ model; not against the author's own code.
 | `halves` | tuple of list[str] | The items of the two halves behind `spearman_brown` |
 | `confidence_level` | float | Level of the intervals |
 | `n_items`, `n_obs` | int | Items and respondents used (complete rows) |
+
+### `bayesian_reliability`
+
+```text
+bayesian_reliability(data, *, coefficients=("alpha", "lambda2", "omega"), n_draws=1000,
+                     n_chains=4, n_burn_in=200, thin=1, credible_level=0.95, interval="hpd",
+                     missing="listwise", prior=None, rng=None) -> BayesianReliabilityResult
+```
+
+Bayesian estimation of single-test reliability coefficients (Pfadt et al., 2022): posterior
+draws, posterior means and credible intervals of coefficient alpha, Guttman's $\lambda_2$ and
+$\lambda_6$, and omega of a one-factor model. The item scores are taken to be multivariate
+normal.
+
+**Alpha, $\lambda_2$ and $\lambda_6$** are functions of the item covariance matrix $\Sigma$.
+With the normal-inverse-Wishart prior $(\boldsymbol\mu, \Sigma) \sim NW^{-1}(\boldsymbol\mu_0,
+\kappa_0, \Psi, \nu_0)$, $n$ respondents, item means $\bar{\mathbf x}$ and $S = \sum_i
+(\mathbf x_i - \bar{\mathbf x})(\mathbf x_i - \bar{\mathbf x})^\top$,
+
+$$\Sigma \mid X \sim W^{-1}(\Psi_n, \nu_n), \qquad
+\Psi_n = \Psi + S + \frac{\kappa_0 n}{\kappa_0 + n}
+(\bar{\mathbf x} - \boldsymbol\mu_0)(\bar{\mathbf x} - \boldsymbol\mu_0)^\top, \qquad
+\nu_n = \nu_0 + n,$$
+
+and every draw of $\Sigma$ gives one draw of each coefficient by the formulas of
+[`guttman_lambda`](#guttman_lambda) (alpha is $\lambda_3$). These draws are independent.
+
+**Omega** comes from the one-factor model $x_{ij} = \lambda_j f_i + \varepsilon_{ij}$ for the
+scores centred at the item means, $f_i \sim N(0, \phi)$, $\varepsilon_{ij} \sim N(0, \psi_j)$,
+with the priors $\phi \sim W^{-1}(R_0, p_0)$, $\psi_j^{-1} \sim \Gamma(\alpha_0, \beta_0)$ (shape
+and rate) and $\lambda_j \mid \psi_j \sim N(\lambda_0, \psi_j h_0)$ (Lee, 2007). One sweep of the
+sampler draws
+
+$$\begin{aligned}
+f_i &\sim N\Bigl(v \sum_j \lambda_j x_{ij} / \psi_j,\; v\Bigr), \quad
+v = \Bigl(\phi^{-1} + \sum_j \lambda_j^2 / \psi_j\Bigr)^{-1}, \qquad
+\mathbf f \leftarrow \mathbf f / \operatorname{sd}(\mathbf f), \\
+\phi &\sim W^{-1}(\mathbf f^\top \mathbf f + R_0,\; n + p_0), \\
+\psi_j^{-1} &\sim \Gamma\bigl(n / 2 + \alpha_0,\; \beta_j\bigr), \quad
+\beta_j = \beta_0 + \tfrac12 \bigl(\mathbf x_j^\top \mathbf x_j - m_j^2 / a + \lambda_0^2 / h_0\bigr), \\
+\lambda_j &\sim N\bigl(m_j \sqrt\phi,\; \psi_j a\bigr), \quad
+a = (h_0^{-1} + \mathbf f^\top \mathbf f)^{-1}, \quad
+m_j = a (\lambda_0 / h_0 + \mathbf f^\top \mathbf x_j),
+\end{aligned}$$
+
+and each kept sweep gives $\omega = (\sum_j \lambda_j)^2 / \bigl((\sum_j \lambda_j)^2 + \sum_j
+\psi_j\bigr)$. Dividing the factor scores by their standard deviation fixes the metric of the
+factor. It is the paper's device and not a draw from a conditional distribution, so the chain is
+the published algorithm and not an exact Gibbs sampler. The chains start at draws from the
+priors.
+
+- `coefficients`: any of `"alpha"`, `"lambda2"`, `"lambda6"`, `"omega"`.
+- `n_draws`, `n_chains`: draws kept per chain and number of chains (4,000 draws by default).
+  The draws of the covariance matrix are independent and are only arranged in chains;
+  `n_burn_in` and `thin` apply to the sampler for omega.
+- `credible_level`, `interval`: the interval is the highest posterior density interval
+  (`"hpd"`, the shortest interval that holds that share of the draws; it assumes one mode) or the
+  equal-tailed interval (`"equal_tailed"`, between the $(1 \mp c) / 2$ quantiles).
+- `missing`: only `"listwise"`. The posterior distribution and the sampler are for complete
+  data, so incomplete rows are dropped and `"pairwise"` raises.
+- `prior`: a [`BayesianReliabilityPrior`](#bayesianreliabilityprior); the defaults are the
+  paper's. They are weak, but in small samples the posterior means lie below the sample
+  estimates.
+- `rng`: a `numpy.random.Generator` or a seed. The same seed gives the same draws, and the
+  draws of alpha do not depend on whether omega is asked for.
+- **How it differs from the other intervals.** A credible interval is a statement about the
+  coefficient given these data, the normal model and the priors, and the draws answer questions
+  such as "how probable is it that alpha exceeds 0.8?" (`probability()`). The Wald interval of
+  [`reliability_standard_errors`](#reliability_standard_errors) assumes no distribution;
+  Feldt's interval in [`coefficient_alpha`](#coefficient_alpha) assumes the ANOVA model with
+  normal scores. Item scores with few categories are not normal: the paper treats them as
+  continuous and names this as a limitation.
+- **This omega is not [`coefficient_omega`](#coefficient_omega)**, which fits the correlation
+  matrix by unweighted least squares and is for the standardized items; this one is for the sum
+  of the items as scored. The priors are on the scale of the item scores, so omega changes
+  slightly when the items are multiplied by a constant.
+- An HPD limit is less stable than a posterior mean: with 4,000 draws its third decimal moves
+  from run to run. `diagnostics` gives the Monte Carlo standard error of the mean.
+- The greatest lower bound and $\lambda_4$ are not provided (the first needs a semidefinite
+  programme for every draw; the paper found both strongly biased).
+
+Raises `SpecificationError` for fewer than two items (three for omega), an item without
+variance, too few complete rows, an unknown or repeated coefficient, a count or level outside its
+range, `missing` other than `"listwise"`, an invalid prior, or a posterior scale matrix that is
+not positive definite (with the default prior: no more complete rows than items, or linearly
+dependent items). Warns `ConvergenceWarning` when split-$\hat R$ of a coefficient is above 1.1.
+
+Checked against the authors' R package Bayesrel (`strel()`, 99,000 draws per case: posterior
+mean, standard deviation and quantiles of alpha, $\lambda_2$ and omega within 5 Monte Carlo
+standard errors, with its default priors and with others), base R (the posterior of the
+covariance matrix; 400,000 draws of `rWishart()` for alpha, $\lambda_2$ and $\lambda_6$; a
+sampler for omega written in R from the equations of the paper), coda (`HPDinterval()`) and the
+numbers the paper prints for its example. Differences from Bayesrel: its $\lambda_6$ is that of
+the correlation matrix of each draw, this one that of the covariance matrix (as in
+`guttman_lambda()`); its defaults are 3 chains of 1,000 iterations with a burn-in of 50; it
+imputes missing scores in the sampler; and it offers the greatest lower bound and $\lambda_4$,
+which are not here.
+
+### `BayesianReliabilityResult`
+
+| Attribute | Type | Description |
+|---|---|---|
+| `table` | DataFrame | One row per coefficient: posterior `mean`, `median`, `sd`, and the limits `lower` and `upper` of the credible interval |
+| `diagnostics` | DataFrame | One row per coefficient: split-$\hat R$ (`rhat`), effective sample size (`ess`) and Monte Carlo standard error of the mean (`mcse`), after Gelman et al. (2013) |
+| `draws` | DataFrame | The posterior draws: one column per coefficient, rows indexed by `chain` and `draw` |
+| `prior` | BayesianReliabilityPrior | The priors used, with the defaults filled in |
+| `posterior_scale`, `posterior_df` | DataFrame, float | $\Psi_n$ and $\nu_n$ of the inverse Wishart posterior of the covariance matrix |
+| `credible_level`, `interval` | float, str | Level and kind of the credible intervals |
+| `n_chains`, `n_draws`, `n_burn_in`, `thin` | int | Chains, draws kept per chain, burn-in and thinning |
+| `n_items`, `n_obs` | int | Items and respondents used (complete rows) |
+
+`probability(coefficient, *, lower=-inf, upper=inf)` returns the posterior probability that the
+coefficient lies between `lower` and `upper` (the share of the draws strictly between them).
+
+### `BayesianReliabilityPrior`
+
+```text
+BayesianReliabilityPrior(covariance_scale=1e-10, covariance_df=None, mean=0.0,
+                         mean_precision=1e-10, factor_scale=None, factor_df=None,
+                         residual_shape=2.0, residual_rate=1.0, loading_mean=0.0,
+                         loading_scale=1.0)
+```
+
+The prior distributions of [`bayesian_reliability`](#bayesian_reliability). The defaults are
+those of Pfadt et al. (2022). The priors are on the scale of the item scores.
+
+| Field | Symbol | Description |
+|---|---|---|
+| `covariance_scale` | $\Psi$ | Scale matrix of the inverse Wishart prior of the covariance matrix; a number $c$ means $c I_k$. The default $10^{-10}$ is the paper's $(\kappa_0^{-1} I_k)^{-1}$; `1.0` gives a prior scale of $I_k$ |
+| `covariance_df` | $\nu_0$ | Its degrees of freedom, above $k - 1$ (default: the number of items $k$) |
+| `mean`, `mean_precision` | $\boldsymbol\mu_0$, $\kappa_0$ | Prior means of the items (a number or one per item) and their weight in units of respondents |
+| `factor_scale`, `factor_df` | $R_0$, $p_0$ | Inverse Wishart prior of the factor variance (defaults: $k$ and $k + 2$) |
+| `residual_shape`, `residual_rate` | $\alpha_0$, $\beta_0$ | Gamma prior of the residual precisions $\psi_j^{-1}$ |
+| `loading_mean`, `loading_scale` | $\lambda_0$, $h_0$ | Normal prior of the loadings, $N(\lambda_0, \psi_j h_0)$. A mean other than 0 removes the symmetry between the two signs of the factor: the posterior of omega can then have two modes, and a chain stays in the one it starts near |
 
 ### `distractor_analysis`
 

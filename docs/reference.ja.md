@@ -9,7 +9,7 @@ flexpyctt の公開 API（`from flexpyctt import ...` で使えるものすべ�
 `numpy.random.Generator`）を受け取る。[flexpyirt](https://takuizum.github.io/flexpyirt/ja/) はここにある名前を同じ名前で再公開する。ただし
 `polychoric` は別で、`flexpyirt.polychoric` は同じ推定量の JAX による実装である。
 
-- [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult), [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult), [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult), [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`distractor_analysis`](#distractor_analysis), [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`DIFResult`](#difresult), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult), [`flexpyctt.errors`](#flexpyctterrors)
+- [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult), [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult), [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult), [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`bayesian_reliability`](#bayesian_reliability), [`BayesianReliabilityResult`](#bayesianreliabilityresult), [`BayesianReliabilityPrior`](#bayesianreliabilityprior), [`distractor_analysis`](#distractor_analysis), [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`DIFResult`](#difresult), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult), [`flexpyctt.errors`](#flexpyctterrors)
 
 ---
 
@@ -528,8 +528,9 @@ $$e_n^{(r)} = \frac{1}{N-1} \Bigl(\frac{a_n b_n}{S_A S_B} - \frac{r\, a_n^2}{2 S
 項目が 2 つ未満、分散のない項目・半分の得点・合計得点、完全な行が 2 つ未満、`first_half` が項目の真部分集合で
 ない、`missing` が `"listwise"` 以外、`confidence_level` が (0, 1) の外のときは `SpecificationError`。
 
-論文の 2 段階の手続きを数値微分のヤコビ行列で行ったもの（numDeriv）と、飽和モデルで係数を定義パラメータとした
-ときの lavaan の頑健な標準誤差とで照合している。著者自身のコードとは照合していない。
+著者の R 関数（Open Science Framework の `seFunctions.R`、osf.io/y3bae。相対 $10^{-11}$ で一致）、論文の 2 段階の
+手続きを数値微分のヤコビ行列で行ったもの（numDeriv）、飽和モデルで係数を定義パラメータとしたときの lavaan の
+頑健な標準誤差と照合している。
 
 ### `ReliabilitySEResult`
 
@@ -541,6 +542,125 @@ $$e_n^{(r)} = \frac{1}{N-1} \Bigl(\frac{a_n b_n}{S_A S_B} - \frac{r\, a_n^2}{2 S
 | `halves` | tuple of list[str] | `spearman_brown` のもとになった 2 つの半分の項目 |
 | `confidence_level` | float | 区間の水準 |
 | `n_items`, `n_obs` | int | 項目数と、使った回答者数（完全な行） |
+
+### `bayesian_reliability`
+
+```text
+bayesian_reliability(data, *, coefficients=("alpha", "lambda2", "omega"), n_draws=1000,
+                     n_chains=4, n_burn_in=200, thin=1, credible_level=0.95, interval="hpd",
+                     missing="listwise", prior=None, rng=None) -> BayesianReliabilityResult
+```
+
+1 回のテスト実施から求める信頼性係数のベイズ推定（Pfadt et al., 2022）。α、Guttman の $\lambda_2$ と $\lambda_6$、
+1 因子モデルの ω について、事後標本、事後平均、信用区間を返す。項目得点は多変量正規分布に従うとする。
+
+**α、$\lambda_2$、$\lambda_6$** は項目の共分散行列 $\Sigma$ の関数である。正規・逆ウィシャート事前分布
+$(\boldsymbol\mu, \Sigma) \sim NW^{-1}(\boldsymbol\mu_0, \kappa_0, \Psi, \nu_0)$、回答者 $n$ 人、項目平均
+$\bar{\mathbf x}$、$S = \sum_i (\mathbf x_i - \bar{\mathbf x})(\mathbf x_i - \bar{\mathbf x})^\top$ のとき
+
+$$\Sigma \mid X \sim W^{-1}(\Psi_n, \nu_n), \qquad
+\Psi_n = \Psi + S + \frac{\kappa_0 n}{\kappa_0 + n}
+(\bar{\mathbf x} - \boldsymbol\mu_0)(\bar{\mathbf x} - \boldsymbol\mu_0)^\top, \qquad
+\nu_n = \nu_0 + n,$$
+
+であり、$\Sigma$ を 1 つ引くごとに、[`guttman_lambda`](#guttman_lambda) の式で各係数が 1 つ得られる（α は
+$\lambda_3$）。この標本は互いに独立である。
+
+**ω** は、項目平均で中心化した得点についての 1 因子モデル $x_{ij} = \lambda_j f_i + \varepsilon_{ij}$、
+$f_i \sim N(0, \phi)$、$\varepsilon_{ij} \sim N(0, \psi_j)$ から求める。事前分布は $\phi \sim W^{-1}(R_0, p_0)$、
+$\psi_j^{-1} \sim \Gamma(\alpha_0, \beta_0)$（形状とレート）、$\lambda_j \mid \psi_j \sim N(\lambda_0, \psi_j h_0)$
+（Lee, 2007）。サンプラーの 1 回の更新では
+
+$$\begin{aligned}
+f_i &\sim N\Bigl(v \sum_j \lambda_j x_{ij} / \psi_j,\; v\Bigr), \quad
+v = \Bigl(\phi^{-1} + \sum_j \lambda_j^2 / \psi_j\Bigr)^{-1}, \qquad
+\mathbf f \leftarrow \mathbf f / \operatorname{sd}(\mathbf f), \\
+\phi &\sim W^{-1}(\mathbf f^\top \mathbf f + R_0,\; n + p_0), \\
+\psi_j^{-1} &\sim \Gamma\bigl(n / 2 + \alpha_0,\; \beta_j\bigr), \quad
+\beta_j = \beta_0 + \tfrac12 \bigl(\mathbf x_j^\top \mathbf x_j - m_j^2 / a + \lambda_0^2 / h_0\bigr), \\
+\lambda_j &\sim N\bigl(m_j \sqrt\phi,\; \psi_j a\bigr), \quad
+a = (h_0^{-1} + \mathbf f^\top \mathbf f)^{-1}, \quad
+m_j = a (\lambda_0 / h_0 + \mathbf f^\top \mathbf x_j),
+\end{aligned}$$
+
+を引き、残した更新ごとに $\omega = (\sum_j \lambda_j)^2 / \bigl((\sum_j \lambda_j)^2 + \sum_j \psi_j\bigr)$ を
+求める。因子得点をその標準偏差で割るのは、因子の尺度を決めるためである。これは論文の工夫で、条件付き分布からの
+標本ではない。したがってこの連鎖は公表されたアルゴリズムであり、厳密なギブスサンプラーではない。連鎖の初期値は
+事前分布から引く。
+
+- `coefficients`: `"alpha"`、`"lambda2"`、`"lambda6"`、`"omega"` から選ぶ。
+- `n_draws`、`n_chains`: 連鎖ごとに残す標本の数と、連鎖の数（既定では標本 4,000 個）。共分散行列の標本は独立で、
+  連鎖の形に並べるだけである。`n_burn_in` と `thin` は ω のサンプラーに適用する。
+- `credible_level`、`interval`: 区間は最高事後密度区間（`"hpd"`。標本のその割合を含む最も短い区間。峰が 1 つで
+  あることを前提にする）か、等裾区間（`"equal_tailed"`。$(1 \mp c) / 2$ 分位点のあいだ）。
+- `missing`: `"listwise"` だけ。事後分布もサンプラーも完全データのものなので、不完全な行は除き、`"pairwise"` は
+  例外にする。
+- `prior`: [`BayesianReliabilityPrior`](#bayesianreliabilityprior)。既定値は論文のもの。弱い事前分布だが、標本が
+  小さいと事後平均は標本での推定値より低くなる。
+- `rng`: `numpy.random.Generator` かシード。同じシードは同じ標本を与える。α の標本は、ω を求めるかどうかに
+  よらない。
+- **ほかの区間との違い**。信用区間は、このデータ、正規モデル、事前分布を前提にした、係数についての言明である。
+  標本を使えば「α が 0.8 を超える確率は?」といった問いに答えられる（`probability()`）。
+  [`reliability_standard_errors`](#reliability_standard_errors) の Wald の区間は分布を仮定しない。
+  [`coefficient_alpha`](#coefficient_alpha) の Feldt の区間は、正規な得点と分散分析モデルを仮定する。カテゴリの
+  少ない項目得点は正規分布ではない。論文は連続量として扱い、これを限界として挙げている。
+- **この ω は [`coefficient_omega`](#coefficient_omega) とは別の量である**。あちらは相関行列に重みなし最小二乗で
+  当てはめた、標準化した項目についての値。こちらは採点したままの項目の合計についての値である。事前分布は項目得点の
+  尺度の上にあるので、項目に定数を掛けると ω はわずかに変わる。
+- HPD 区間の端は事後平均より不安定で、標本 4,000 個では小数第 3 位が実行ごとに動く。`diagnostics` に平均の
+  モンテカルロ標準誤差がある。
+- 最大下界（glb）と $\lambda_4$ は提供しない（前者は標本ごとに半正定値計画を解く必要がある。論文では、どちらも
+  偏りが大きかった）。
+
+項目が 2 つ未満（ω は 3 つ未満）、分散のない項目、完全な行が少なすぎる、知らない係数や重複した係数、範囲外の
+回数や水準、`missing` が `"listwise"` 以外、不正な事前分布、事後の尺度行列が正定値でない（既定の事前分布では、
+完全な行が項目より多くない、または項目が線形従属）ときは `SpecificationError`。ある係数の分割 $\hat R$ が 1.1 を
+超えると `ConvergenceWarning` を出す。
+
+著者の R パッケージ Bayesrel（`strel()`、ケースごとに標本 99,000 個。α、$\lambda_2$、ω の事後平均・標準偏差・分位点が
+モンテカルロ標準誤差の 5 倍以内。既定の事前分布と別の事前分布で）、base R（共分散行列の事後分布。`rWishart()` の
+標本 400,000 個による α、$\lambda_2$、$\lambda_6$。論文の式から R で書いた ω のサンプラー）、coda（`HPDinterval()`）、
+論文が例について印刷している数値と照合している。Bayesrel との違い: Bayesrel の $\lambda_6$ は各標本の相関行列の
+もので、こちらは共分散行列のもの（`guttman_lambda()` と同じ）。Bayesrel の既定値は反復 1,000 回の連鎖 3 本で
+バーンイン 50。Bayesrel は欠測をサンプラーの中で補完する。Bayesrel にある最大下界（glb）と $\lambda_4$ は、
+ここにはない。
+
+### `BayesianReliabilityResult`
+
+| 属性 | 型 | 説明 |
+|---|---|---|
+| `table` | DataFrame | 係数ごとに 1 行: 事後分布の `mean`、`median`、`sd` と、信用区間の端 `lower`、`upper` |
+| `diagnostics` | DataFrame | 係数ごとに 1 行: 分割 $\hat R$（`rhat`）、有効標本サイズ（`ess`）、平均のモンテカルロ標準誤差（`mcse`）。Gelman et al. (2013) による |
+| `draws` | DataFrame | 事後標本: 係数ごとに 1 列。行は `chain` と `draw` で索引する |
+| `prior` | BayesianReliabilityPrior | 使った事前分布（既定値を埋めたもの） |
+| `posterior_scale`, `posterior_df` | DataFrame, float | 共分散行列の逆ウィシャート事後分布の $\Psi_n$ と $\nu_n$ |
+| `credible_level`, `interval` | float, str | 信用区間の水準と種類 |
+| `n_chains`, `n_draws`, `n_burn_in`, `thin` | int | 連鎖の数、連鎖ごとに残した標本の数、バーンイン、間引き |
+| `n_items`, `n_obs` | int | 項目数と、使った回答者数（完全な行） |
+
+`probability(coefficient, *, lower=-inf, upper=inf)` は、係数が `lower` と `upper` のあいだにある事後確率
+（そのあいだに入る標本の割合。両端は含まない）を返す。
+
+### `BayesianReliabilityPrior`
+
+```text
+BayesianReliabilityPrior(covariance_scale=1e-10, covariance_df=None, mean=0.0,
+                         mean_precision=1e-10, factor_scale=None, factor_df=None,
+                         residual_shape=2.0, residual_rate=1.0, loading_mean=0.0,
+                         loading_scale=1.0)
+```
+
+[`bayesian_reliability`](#bayesian_reliability) の事前分布。既定値は Pfadt et al. (2022) のもの。事前分布は項目得点の
+尺度の上にある。
+
+| フィールド | 記号 | 説明 |
+|---|---|---|
+| `covariance_scale` | $\Psi$ | 共分散行列の逆ウィシャート事前分布の尺度行列。数 $c$ は $c I_k$ を表す。既定値 $10^{-10}$ は論文の $(\kappa_0^{-1} I_k)^{-1}$。`1.0` なら事前の尺度は $I_k$ |
+| `covariance_df` | $\nu_0$ | その自由度。$k - 1$ より大きい（既定値は項目数 $k$） |
+| `mean`, `mean_precision` | $\boldsymbol\mu_0$, $\kappa_0$ | 項目の事前平均（数、または項目ごとの値）と、その重み（回答者の人数を単位とする） |
+| `factor_scale`, `factor_df` | $R_0$, $p_0$ | 因子分散の逆ウィシャート事前分布（既定値は $k$ と $k + 2$） |
+| `residual_shape`, `residual_rate` | $\alpha_0$, $\beta_0$ | 残差の精度 $\psi_j^{-1}$ のガンマ事前分布 |
+| `loading_mean`, `loading_scale` | $\lambda_0$, $h_0$ | 負荷量の正規事前分布 $N(\lambda_0, \psi_j h_0)$。平均を 0 以外にすると因子の符号についての対称性がなくなる。そのとき ω の事後分布は峰を 2 つ持つことがあり、連鎖は初期値に近い峰にとどまる |
 
 ### `distractor_analysis`
 

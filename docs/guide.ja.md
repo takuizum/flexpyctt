@@ -165,6 +165,7 @@ print(options[options["item"] == items[0]].round(3))
 
 ```python
 from flexpyctt import (
+    bayesian_reliability,
     conditional_sem,
     guttman_lambda,
     reliability_standard_errors,
@@ -182,6 +183,9 @@ print(round(worst.beta, 3), worst.split, worst.exhaustive)
 errors = reliability_standard_errors(df)
 print(errors.table.round(3))
 print(errors.item_rest.round(3).tail(2))
+posterior = bayesian_reliability(df, rng=1)
+print(posterior.table.round(3))
+print(round(posterior.probability("alpha", lower=0.75), 3))
 
 csem = conditional_sem(df, method="keats", confidence_level=0.95)
 print(csem.table.round(3))
@@ -216,6 +220,20 @@ print(round(csem.sem, 3), round(csem.reliability, 3))
   1 に近いときは、被覆率が名目の水準に届かない。区間は 1 で切らない。完全な行だけを使う。`lambda4`、`lambda5`、
   `lambda6`、β には標準誤差が付かない。どれもデータについての最大や最小（最良の分け方、共分散の最も大きい項目、
   最悪の分け方）をとるので、この方法が使えない。
+- `bayesian_reliability()` は、α、`lambda2`、ω（指定すれば `lambda6` も）をベイズ推定する（Pfadt et al., 2022）。
+  各係数の事後分布から標本を引き、`table` にその平均、中央値、標準偏差、信用区間をまとめる。ここでは α の事後平均は
+  0.760、95% 区間は 0.742 から 0.777 である。`reliability_standard_errors()` の Wald の区間は 0.744 から 0.777、
+  Feldt の区間は 0.742 から 0.778 で、回答者が 1,500 人いれば 3 つはほぼ一致する。ただし意味は同じではない。
+  信頼区間は、標本を繰り返しとったときの手続きの性質を述べる。信用区間は、このデータ、モデル、事前分布のもとで、
+  係数が 95% の確率でどこにあるかを述べる。そのため、標本から直接の問いに答えられる。
+  `probability("alpha", lower=0.75)` は 0.867 で、α が 0.75 を超える事後確率である。その代わりにモデルが要る。
+  項目得点は多変量正規分布に従うとする（ここで使っている 0 / 1 項目はそうではない。Wald の区間は分布を
+  仮定しない）。事前分布は弱いが、回答者が少ないと推定値を少し下げる。既定の区間は最高事後密度区間で、標本の 95% を
+  含む最も短い区間である。`interval="equal_tailed"` は両側から 2.5% ずつ除く。数値は乱数による標本から求めるので、
+  再現するには `rng` を固定する。区間の端の小数第 3 位はシードによって動く。`diagnostics` も見ること。`rhat` が
+  1 に近ければ連鎖どうしが一致しており、`mcse` は平均のモンテカルロ誤差である。ここでの ω は、採点したままの
+  項目についての 1 因子モデルの ω であり、標準化した項目についての `coefficient_omega()` の ω とは別の量である。
+  完全な行だけを使う。
 - `conditional_sem()` は合計得点ごとの測定標準誤差を返す。`"lord"`（既定）は 0 / 1 項目の二項誤差。`"keats"` は
   その平均が信頼性係数（`reliability` を与えなければ α）と合うように尺度を直す。`"anova"`、`"feldt_qualls"`、
   `"mollenkopf"`、`"thorndike"` は項目間、またはテストの部分（`parts`）の間の分散から求め、順序のある項目にも使える。

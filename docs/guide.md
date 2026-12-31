@@ -186,6 +186,7 @@ standard error of measurement hides that the error differs from score to score.
 
 ```python
 from flexpyctt import (
+    bayesian_reliability,
     conditional_sem,
     guttman_lambda,
     reliability_standard_errors,
@@ -203,6 +204,9 @@ print(round(worst.beta, 3), worst.split, worst.exhaustive)
 errors = reliability_standard_errors(df)
 print(errors.table.round(3))
 print(errors.item_rest.round(3).tail(2))
+posterior = bayesian_reliability(df, rng=1)
+print(posterior.table.round(3))
+print(round(posterior.probability("alpha", lower=0.75), 3))
 
 csem = conditional_sem(df, method="keats", confidence_level=0.95)
 print(csem.table.round(3))
@@ -247,6 +251,25 @@ print(round(csem.sem, 3), round(csem.reliability, 3))
   `lambda4`, `lambda5`, `lambda6` and beta get no standard error: each takes a maximum or
   minimum over the data (the best split, the item with the largest covariances, the worst
   split), and the method does not apply to such coefficients.
+- `bayesian_reliability()` estimates alpha, `lambda2` and omega (and `lambda6` on request) the
+  Bayesian way (Pfadt et al., 2022): it draws from the posterior distribution of each
+  coefficient, and `table` summarizes the draws by their mean, median, standard deviation and a
+  credible interval. Here the posterior mean of alpha is 0.760 with a 95% interval of 0.742 to
+  0.777, next to the Wald interval of 0.744 to 0.777 from `reliability_standard_errors()` and
+  Feldt's 0.742 to 0.778: with 1,500 respondents the three agree. They do not mean the same
+  thing. A confidence interval describes a procedure over repeated samples; the credible
+  interval says where the coefficient lies with 95% probability given these data, the model
+  and the priors. So the draws answer direct questions: `probability("alpha", lower=0.75)` is
+  0.867, the posterior probability that alpha exceeds 0.75. The price is a model: the item
+  scores are taken to be multivariate normal (0 / 1 items such as these are not; the Wald
+  interval assumes no distribution), and weak priors, which pull the estimates down a little
+  when respondents are few. The default interval is the highest posterior density interval,
+  the shortest one with 95% of the draws; `interval="equal_tailed"` cuts 2.5% from each side.
+  The numbers come from random draws: fix `rng` to reproduce them, expect the third decimal of
+  an interval limit to move between seeds, and look at `diagnostics`, where `rhat` near 1 says
+  that the chains agree and `mcse` is the Monte Carlo error of the mean. Omega here is that of
+  a one-factor model for the items as scored, not the omega of `coefficient_omega()`, which is
+  for the standardized items. Only complete rows are used.
 - `conditional_sem()` gives the standard error of measurement at each total score. `"lord"`
   (the default) is the binomial error for 0 / 1 items; `"keats"` rescales it so that its average
   agrees with a reliability coefficient (alpha unless `reliability` is given); `"anova"`,
