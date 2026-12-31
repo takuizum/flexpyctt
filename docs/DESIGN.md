@@ -919,7 +919,7 @@ Notes on each case:
   in the task as the reference) and lordif are not installed and were not used; the
   adjacent-category model is not implemented.
 
-## 11. Conditional standard error of measurement (`conditional_sem()`, `CSEMResult`; V58)
+## 11. Conditional standard error of measurement (`conditional_sem()`, `CSEMResult`; V58, V68)
 
 In `measurement_error.py`. Added at the owner's request (2026-12-30). `conditional_sem()`
 estimates the standard error of measurement at each total score $x$ of $J$ items,
@@ -951,9 +951,155 @@ range of ordered items is not known from the data). (6) **Missing data**: a tota
 item, so incomplete rows are dropped; there is no `missing` argument. (7) **`sem`** is the root
 of the respondent-weighted mean of $\hat\sigma^2_{E\mid x}$. (8) **Band**: `confidence_level`
 adds $x\pm z\,\mathrm{CSEM}(x)$, not cut off at the ends of the scale (the ends are not known
-for ordered items, and cutting would hide the width). **Left out**: the compound binomial
-(strong true score) model, bootstrap CSEM, CSEM for scale scores, binned tables and plots.
-**Validation (V58)**: see §10.
+for ordered items, and cutting would hide the width). **Validation (V58)**: see §10.
+
+**Additions (V68).** Added at the owner's request (2026-12-31): two more values of `method`
+and the CSEM of scale scores. Everything is an addition (new values of `method`, new optional
+arguments with defaults, new fields of `CSEMResult` with default `None`, new columns of the
+table only when `scale` is given), so the results of the six methods above do not change.
+
+| `method` | $\hat\sigma^2_{E\mid x}$ |
+|---|---|
+| `"compound_binomial"` | Lord's value times $1-2k/J$, with Lord's $k$ (Lord, 1965; Feldt, Steffen & Gupta, 1985; 0 / 1 items) |
+| `"bootstrap"` | mean over the respondents at $x$ of the variance of the total over resampled items, times $J/(J-1)$ (Colton, Gao & Kolen, 1997; Brennan, 1998) |
+
+**Compound binomial (strong true score) model.** Lord (1965) lets the items differ in
+difficulty: given the true proportion correct $\zeta$, the number-correct score has the
+two-term approximation of the compound binomial distribution
+
+$$
+h(x\mid\zeta)=b(x;J,\zeta)+k\,\zeta(1-\zeta)\,\bigl[b(x;J-2,\zeta)-2\,b(x-1;J-2,\zeta)+b(x-2;J-2,\zeta)\bigr],
+$$
+
+with $b(x;n,\zeta)$ the binomial probability (0 outside $0\le x\le n$). Its mean is $J\zeta$
+and its variance $(J-2k)\,\zeta(1-\zeta)$: the binomial error variance times $1-2k/J$. Lord's
+$k$ is the value for which the mean error variance of the model is that of KR-20,
+$\sigma_X^2(1-\mathrm{KR20})$:
+
+$$
+k=\frac{J^2(J-1)\,s_p^2}{2\,\bigl[\bar X(J-\bar X)-\sigma_X^2-J\,s_p^2\bigr]},
+$$
+
+with $s_p^2$ the variance of the item proportions correct (divisor $J$) and $\sigma_X^2$ the
+variance of the total (divisor $N$); with these divisors $\sum_jp_j(1-p_j)=\bar X(J-\bar X)/J-J\,s_p^2$
+and the property is exact. The estimate at $x$ replaces the binomial error variance by Lord's
+(1955) unbiased estimate of it (Feldt, Steffen & Gupta, 1985):
+
+$$
+\hat\sigma^2_{E\mid x}=\frac{x(J-x)}{J-1}\Bigl(1-\frac{2k}{J}\Bigr)
+=\frac{x(J-x)}{J-1}\Bigl[1-\frac{J(J-1)\,s_p^2}{\bar X(J-\bar X)-\sigma_X^2-J\,s_p^2}\Bigr].
+$$
+
+Decisions: (a) this, not an estimate that needs the fitted true-score distribution, is the
+estimator: it is what csemTools' `csemStrong()` documents ("Lord (1965) as summarized by Tong
+and Kolen (2018)") and what Feldt, Steffen & Gupta (1985) compare. The four-parameter beta
+true-score distribution (Lord, 1965; Hanson, 1991) is not needed for it and is not
+implemented. (b) $k=0$ when the items are equally difficult, and the method is then `"lord"`.
+The factor is $(D-J^2s_p^2)/(D-Js_p^2)$ with $D=\bar X(J-\bar X)-\sigma_X^2$, which is in
+$(0,1]$ whenever KR-20 is below 1; $D-Js_p^2\le0$ raises. (c) The scores listed are 0 to $J$,
+as for `"lord"`. (d) New field `lord_k`. (e) The mean of these estimates is close to, not
+equal to, $\sigma_X^2(1-\mathrm{KR20})$ (the model's own mean error variance is
+$(J-2k)\,D/[J(J-1)+2k]$, which is equal to it); `"keats"` is the method whose mean is exact.
+(f) **csemTools 0.2.1 computes another factor**: its `csemStrong()` returns Lord's value times
+$1-J(J-1)\tilde s_p^2/[\bar X(J-\bar X)-\tilde\sigma_X^2-\sum_jp_j(1-p_j)]$, with the
+divisors $J-1$ and $N-1$ in $\tilde s_p^2$ and $\tilde\sigma_X^2$ and with $\sum_jp_jq_j$
+where Lord's $k$ has $J\,s_p^2$ (established from its output and its `summary`, not from its
+source). That value does not make the model reproduce KR-20, so flexpyctt does not follow it,
+and `csemStrong()` is not the reference for this method (§10). Its binomial-equivalent scores
+for ordered items (`score.type = "poly"`) are not implemented either: the model is for 0 / 1
+items.
+
+**Bootstrap.** For 0 / 1 and ordered items. In each of `n_boot` replications $J$ items are
+drawn with replacement, the same draw for every respondent (Colton, Gao & Kolen, 1997, who
+draw one set of prompts per replication), and the total $X^*_{pb}$ on the drawn items is
+computed. With `strata` (sets of items, e.g. content areas or item formats; every item in
+exactly one stratum, at least two items each, lengths may differ), $J_h$ items are drawn
+within each stratum $h$ independently. The estimate for respondent $p$ is
+
+$$
+\hat\sigma^2_{E\mid p}=\sum_h\frac{J_h}{J_h-1}\cdot\frac{1}{B-1}\sum_{b=1}^{B}\bigl(X^*_{phb}-\bar X^*_{ph\cdot}\bigr)^2,
+$$
+
+the variance over replications of the stratum subtotal, summed over strata (one stratum of
+all items without `strata`), and $\hat\sigma^2_{E\mid x}$ is its mean over the respondents
+with total $x$. Decisions: (a) **the factor $J_h/(J_h-1)$**. The variance of a bootstrap
+subtotal has expectation $\sum_{j\in h}(x_{pj}-\bar x_{ph})^2$, which is $(J_h-1)/J_h$ times
+the unbiased estimate $J_h\,s^2_{ph}$ of the error variance of a total over $J_h$ sampled
+items (Brennan, 1998: the conditional absolute error variance of generalizability theory).
+With the factor the bootstrap converges, as $B\to\infty$, to $\sum_hJ_hs^2_{ph}$; for 0 / 1
+items without strata this is Lord's $x(J-x)/(J-1)$, and with strata the stratified binomial
+error variance $\sum_hx_h(J_h-x_h)/(J_h-1)$ (Feldt, 1984). csemTools' `csemBoots()` and Colton
+et al. do not apply the factor; without strata their CSEM is $\sqrt{(J-1)/J}$ times this one.
+(b) The same draw for every respondent: the expectation of each respondent's variance is the
+same as with independent draws and the cost is one matrix product. (c) Arguments `n_boot`
+(default 1000, at least 2), `rng` (a `numpy.random.Generator` or an integer seed; the same
+seed gives the same result) and `strata`; new field `n_boot`. (d) The scores listed are the
+observed totals; a score with one respondent has an estimate (as `"feldt_qualls"`), where
+`csemBoots()` reports NA. (e) Because the limit is a closed form, the bootstrap is useful
+mainly for strata and as a check; the Monte Carlo error of $\hat\sigma^2_{E\mid p}$ is of
+relative order $\sqrt{2/B}$. (f) The quantile groups, the polynomial smoothing and the
+carry-forward filling of `csemBoots()` are not implemented (`"mollenkopf"` smooths).
+
+**Scale scores.** With `scale`, a raw-to-scale conversion $s(x)$, the table gets the columns
+`scale` ($s(x)$) and `scale_csem`, and the result the fields `scale_method`, `scale_sem` and
+`scale_reliability`. `scale` is a mapping or a `pandas.Series` from raw score to scale score,
+or a sequence read as the scale scores of the raw scores $0,1,\dots$; its raw scores must be
+consecutive integers and cover every score of the table (so the totals must be integers). The
+conversion may be non-linear, rounded and non-monotone. An argument of `conditional_sem()`
+rather than a new function, because the scale-score CSEM is derived from the raw-score
+estimate of the chosen `method` and belongs in the same table. Two values of `scale_method`:
+
+- `"binomial"` (Brennan & Lee, 1999; Lee, Brennan & Kolen, 2000; only with `method="lord"`,
+  where it is the default). The scale-score analogue of Lord's estimate: the conditional
+  distribution of the raw score is binomial at the respondent's observed proportion correct,
+  it is mapped through the conversion, and the variance carries the same factor $J/(J-1)$ as
+  Lord's:
+
+  $$
+  \hat\sigma^2_{E(S)\mid x}=\frac{J}{J-1}\Bigl[\sum_{i=0}^{J}s(i)^2\,b(i;J,x/J)-\Bigl(\sum_{i=0}^{J}s(i)\,b(i;J,x/J)\Bigr)^2\Bigr].
+  $$
+
+  For $s(x)=a+bx$ it is $b^2$ times Lord's value.
+- `"slope"` (Feldt & Qualls, 1998, the approximation method; any `method`, and the default for
+  the others). The raw-score CSEM is multiplied by the slope of the conversion over
+  $x\pm C$, cut off at the ends $[x_{\min},x_{\max}]$ of the conversion:
+
+  $$
+  \mathrm{CSEM}_S(x)=\Bigl|\frac{s(u)-s(l)}{u-l}\Bigr|\,\mathrm{CSEM}(x),\qquad u=\min(x+C,x_{\max}),\quad l=\max(x-C,x_{\min}).
+  $$
+
+  $C$ is `half_width`, a positive integer; the default is csemTools' rule, 1.5 times the mean
+  of the CSEMs of the table (NaN left out), rounded (half to even), at least 1. A wider
+  interval smooths a rounded conversion more.
+
+Decisions: (a) **conditioning** is on the observed score, as in the rest of the table: the
+binomial procedure evaluates the distribution at the true proportion $x/J$ of each respondent
+(Brennan & Lee, 1999). The CSEM as a function of true score with a fitted four-parameter beta
+true-score distribution (Kolen, Hanson & Brennan, 1992) is not implemented. (b)
+**`scale_sem`** is the root of the respondent-weighted mean of the conditional scale-score
+error variances (over the scores with an estimate), and **`scale_reliability`** is
+$1-\mathrm{scale\_sem}^2/\sigma^2_S$, with $\sigma^2_S$ the variance (divisor $N$) of the
+respondents' scale scores (Brennan & Lee, 1999; Lee, Brennan & Kolen, 2000); NaN when the scale
+scores do not vary. (c) `"binomial"` is not offered for `"keats"` and `"compound_binomial"`
+(their scale-score analogues need the two-term distribution at an estimated true score, for
+which no reference was found) nor for the stratified (compound binomial) procedure of Brennan
+& Lee (1999). (d) The band of `confidence_level` stays on the raw-score metric. (e) Missing
+data: as before, incomplete rows are dropped.
+
+**Sources.** The formulas of Lord's $k$ and of the compound binomial estimate were derived
+here from the model (the derivation of $k$ from the KR-20 condition is reproduced numerically
+in the reference script) and agree with the form in which they are usually quoted; the
+articles of Lord (1965), Feldt, Steffen & Gupta (1985), Feldt & Qualls (1998) and Brennan & Lee
+(1999) themselves were not available when this was written. The binomial scale-score
+procedure follows the description in Lee, Brennan & Kolen (2002, ACT Research Report 2002-5,
+eq. 19: "a scale-score analogue of Lord's SEM"), and the bootstrap the procedure of Colton,
+Gao & Kolen (1997, ACT Research Report 97-3).
+
+**Left out**: the four-parameter beta true-score distribution and everything that needs it
+(the CSEM as a function of true score, Kolen, Hanson & Brennan, 1992; classification
+consistency); the stratified scale-score procedure of Brennan & Lee (1999); the polynomial
+(derivative) version of the Feldt–Qualls method; bootstrap CSEM of scale scores; binned
+tables and plots. **Validation (V68)**: see §10.
 
 ## 12. Lower bounds to reliability (`split_half()`, `guttman_lambda()`, `revelle_beta()`, `reliability_standard_errors()`, `bayesian_reliability()`; V63, V64, V65, V66)
 
