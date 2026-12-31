@@ -1586,7 +1586,7 @@ below; this $Z$ is feasible by construction, so
 $\mathrm{gap}=(\langle R,Z\rangle-\mathbf a^\top\mathbf w)/\sigma_X^2$, evaluated directly, is
 a proven bound: the true glb lies in $[\mathrm{glb}-\mathrm{gap},\ \mathrm{glb}]$ for the
 reported $\mathrm{glb}=1-\sum_ju_j/\sigma_X^2$. On the central path the gap is
-$2J\mu/\sigma_X^2$. The iteration stops when the gap is at most `tolerance` (default
+$2J\mu/\sigma_X^2$. The iteration stops when the gap is at most `tol` (default
 $10^{-10}$). The result carries `glb`, `unique_variances` ($\mathbf u$, a Series), `gap`,
 `min_eigenvalue` (the smallest eigenvalue of $C-\operatorname{diag}(\mathbf u)$; the iterate is
 interior, so it is positive up to rounding), `converged`, `n_iter`, `n_items`, `n_obs`. A
@@ -1595,7 +1595,7 @@ needed) is reached or a step fails first; the result then still holds a feasible
 and its gap. Strong duality holds because the dual has an interior point ($Z=2\operatorname{diag}
 (\mathbf a)$), so the gap can be driven to 0.
 **Decisions**: (1) *A new function*, `greatest_lower_bound(data, *, missing="listwise",
-tolerance=1e-10, max_iter=500)`. (2) *Scaling by the standard deviations* changes nothing in
+tol=1e-10, max_iter=500)`. (2) *Scaling by the standard deviations* changes nothing in
 the problem and makes the iteration indifferent to the units of the items. (3) *Boundary
 solutions are solutions*: $u_j\to0$ (an item whose variance is all true variance, a Heywood
 case of minimum-trace factor analysis) and $u_j\to c_{jj}$ (an item uncorrelated with the

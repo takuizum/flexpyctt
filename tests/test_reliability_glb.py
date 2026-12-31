@@ -268,7 +268,7 @@ def test_glb_certificate_and_inequalities(name: str) -> None:
     others = [*guttman.lambdas, *ten_berge_mu(frame, max_order=6).mu]
     assert max(others) <= result.glb + 1e-12 <= 1.0 + 1e-12
     # a looser tolerance moves the value by no more than the gaps
-    loose = greatest_lower_bound(frame, tolerance=1e-5)
+    loose = greatest_lower_bound(frame, tol=1e-5)
     assert loose.converged and loose.n_iter < result.n_iter
     assert -result.gap <= loose.glb - result.glb <= loose.gap <= 1e-5
 
@@ -442,9 +442,9 @@ def test_glb_rejects_an_indefinite_pairwise_matrix() -> None:
 
 def test_glb_arguments_and_convergence_warning() -> None:
     frame = _frame(CASES["poly8"])
-    for tolerance in (0.0, -1e-8, float("nan")):
-        with pytest.raises(SpecificationError, match="tolerance"):
-            greatest_lower_bound(frame, tolerance=tolerance)
+    for tol in (0.0, -1e-8, float("nan")):
+        with pytest.raises(SpecificationError, match="tol must be positive"):
+            greatest_lower_bound(frame, tol=tol)
     with pytest.raises(SpecificationError, match="max_iter"):
         greatest_lower_bound(frame, max_iter=0)
     with pytest.raises(SpecificationError):
@@ -459,7 +459,7 @@ def test_glb_arguments_and_convergence_warning() -> None:
     assert np.all(short.unique_variances <= np.diag(cov))
     assert full.glb < short.glb <= full.glb + short.gap
     # with a tolerance of 1e-13 the gap is still reached
-    tight = greatest_lower_bound(frame, tolerance=1e-13)
+    tight = greatest_lower_bound(frame, tol=1e-13)
     assert tight.converged and tight.gap <= 1e-13 and abs(tight.glb - full.glb) <= 1e-10
 
 

@@ -1243,13 +1243,13 @@ $\langle R,Z\rangle-\mathbf a^\top\mathbf w=\langle M,Z\rangle+\sum_jw_j(z_{jj}-
 実行可能なので、直接計算した
 $\mathrm{gap}=(\langle R,Z\rangle-\mathbf a^\top\mathbf w)/\sigma_X^2$ は証明された上界になる。つまり、返す
 $\mathrm{glb}=1-\sum_ju_j/\sigma_X^2$ に対して真の glb は $[\mathrm{glb}-\mathrm{gap},\ \mathrm{glb}]$ にある。
-中心パスの上では gap は $2J\mu/\sigma_X^2$ である。gap が `tolerance`（既定 $10^{-10}$）以下になったら止める。
+中心パスの上では gap は $2J\mu/\sigma_X^2$ である。gap が `tol`（既定 $10^{-10}$）以下になったら止める。
 結果は `glb`、`unique_variances`（$\mathbf u$。Series）、`gap`、`min_eigenvalue`
 （$C-\operatorname{diag}(\mathbf u)$ の最小固有値。反復点は内部にあるので、丸め誤差を除いて正）、`converged`、
 `n_iter`、`n_items`、`n_obs` をもつ。`max_iter`（既定はニュートンの反復 500 回。実際には 40〜130 回）に達するか、
 その前に歩幅がとれなくなったときは `ConvergenceWarning` を出す。そのときも結果は実行可能な $\mathbf u$ とその gap を
 もつ。双対問題に内点（$Z=2\operatorname{diag}(\mathbf a)$）があるので強双対性が成り立ち、gap は 0 に近づけられる。
-**決定**: (1) *新しい関数にする。* `greatest_lower_bound(data, *, missing="listwise", tolerance=1e-10,
+**決定**: (1) *新しい関数にする。* `greatest_lower_bound(data, *, missing="listwise", tol=1e-10,
 max_iter=500)`。(2) *標準偏差で尺度を変えても*問題は変わらず、反復が項目の単位に左右されなくなる。(3) *境界の解も
 解である。* $u_j\to0$（分散がすべて真の分散である項目。最小トレース因子分析の Heywood ケース）と
 $u_j\to c_{jj}$（ほかの項目と無相関の項目）には、内点の極限として許容誤差の範囲で到達する。警告は出さない。標本では

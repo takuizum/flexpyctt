@@ -499,7 +499,7 @@ psych: `tenberge()`（$\mu_0$ から $\mu_3$ まで）。
 ### `greatest_lower_bound`
 
 ```text
-greatest_lower_bound(data, *, missing="listwise", tolerance=1e-10,
+greatest_lower_bound(data, *, missing="listwise", tol=1e-10,
                      max_iter=500) -> GreatestLowerBoundResult
 ```
 
@@ -517,7 +517,7 @@ $$\mathrm{glb}=1-\frac{1}{\sigma_X^2}\max_{\mathbf u}\Bigl\{\sum_ju_j:\ C-\opera
 | 引数 | 既定値 | 説明 |
 |---|---|---|
 | `missing` | `"listwise"` | `"listwise"`。対ごとの共分散行列が半正定値なら `"pairwise"` も使える（そうでなければ `SpecificationError`） |
-| `tolerance` | `1e-10` | 反復を止める `gap` の上限 |
+| `tol` | `1e-10` | 反復を止める `gap` の上限 |
 | `max_iter` | `500` | ニュートンの反復の上限 |
 
 - **解き方。** この問題は半正定値計画である。障壁法で解く。分散が 1 になるように尺度を変えた項目について、
@@ -531,7 +531,7 @@ $$\mathrm{glb}=1-\frac{1}{\sigma_X^2}\max_{\mathbf u}\Bigl\{\sum_ju_j:\ C-\opera
 - **境界の解。** 独自分散が 0 に近い（分散がすべて真の分散である項目）、または項目の分散に等しい（ほかの項目と
   無相関の項目）解も、ほかの解と同じ解であり、警告は出さない。
 - **特異な共分散行列。** 項目が線形従属のとき、従属に入る項目の独自分散は 0 になり、残りは問題の残りの部分から
-  求める。`NotPositiveDefiniteWarning` が出る。`gap` が `tolerance` に達しなかったときは `ConvergenceWarning` が
+  求める。`NotPositiveDefiniteWarning` が出る。`gap` が `tol` に達しなかったときは `ConvergenceWarning` が
   出る。そのときも結果は実行可能な解とその gap をもつ。
 - **照合の方法。** 同じ計画を R パッケージ Rcsdp で解く psych の `glb.algebraic()`、base R で書いた別の
   アルゴリズムによる双対問題の解、閉じた式、ほかの下界と比べた。psych の `glb.fa()` は因子分析による近似で、
@@ -545,7 +545,7 @@ $$\mathrm{glb}=1-\frac{1}{\sigma_X^2}\max_{\mathbf u}\Bigl\{\sum_ju_j:\ C-\opera
 | `unique_variances` | Series | $\mathbf u$。項目ごとに 1 つ。$C$ と両立する最大の誤差分散 |
 | `gap` | float | 双対ギャップを $\sigma_X^2$ で割ったもの。`glb` が厳密な値をどれだけ上回りうるかの、証明された上限 |
 | `min_eigenvalue` | float | $C-\operatorname{diag}(\mathbf u)$ の最小固有値（丸め誤差を除いて 0 以上） |
-| `converged` | bool | `gap` が `tolerance` に達したかどうか |
+| `converged` | bool | `gap` が `tol` に達したかどうか |
 | `n_iter` | int | ニュートンの反復の回数 |
 | `n_items`, `n_obs` | int | 使った項目数と回答者数 |
 

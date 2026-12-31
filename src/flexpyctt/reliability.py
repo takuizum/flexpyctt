@@ -1837,7 +1837,7 @@ class GreatestLowerBoundResult(ResultMixin):
         Smallest eigenvalue of :math:`C-\operatorname{diag}(\mathbf u)`, which is positive
         semidefinite (0 or above, up to rounding).
     converged : bool
-        Whether ``gap`` reached ``tolerance``.
+        Whether ``gap`` reached ``tol``.
     n_iter : int
         Newton steps taken.
     n_items : int
@@ -1877,7 +1877,7 @@ def _dual_value(
 
 
 def _max_diagonal_reduction(
-    matrix: np.ndarray, weights: np.ndarray, tolerance: float, max_iter: int
+    matrix: np.ndarray, weights: np.ndarray, tol: float, max_iter: int
 ) -> tuple[np.ndarray, float, bool, int]:
     r"""Solve the scaled programme of the greatest lower bound (DESIGN.md §12).
 
@@ -1886,7 +1886,7 @@ def _max_diagonal_reduction(
     definite :math:`R` (``matrix``) and positive :math:`\mathbf a` (``weights``) by a primal
     barrier method with Newton steps. Returns a strictly feasible :math:`\mathbf w`,
     the gap between the value of a feasible dual point and :math:`\mathbf a^\top\mathbf w`
-    (so the maximum is at most that far above), whether the gap reached ``tolerance`` and the
+    (so the maximum is at most that far above), whether the gap reached ``tol`` and the
     number of Newton steps.
     """
     size = matrix.shape[0]
@@ -1916,7 +1916,7 @@ def _max_diagonal_reduction(
         if decrement < 1.0:
             dual = _dual_value(matrix, weights, inverse_root, step, mu)
             gap = min(gap, dual - float(weights @ w))
-            if gap <= tolerance:
+            if gap <= tol:
                 return w, max(gap, 0.0), True, n_iter
         if decrement < _GLB_CENTRED:
             mu *= _GLB_SHRINK
@@ -1952,13 +1952,13 @@ def _max_diagonal_reduction(
 
 
 def _glb_from_covariance(
-    cov: np.ndarray, *, tolerance: float = 1e-10, max_iter: int = 500
+    cov: np.ndarray, *, tol: float = 1e-10, max_iter: int = 500
 ) -> tuple[np.ndarray, float, bool, int, bool]:
     r"""Find the unique variances of the greatest lower bound for a covariance matrix.
 
     The largest :math:`\sum_ju_j` with :math:`C-\operatorname{diag}(\mathbf u)\succeq0`,
     :math:`\mathbf u\ge0`. Returns :math:`\mathbf u`, the duality gap in the units of
-    :math:`C`, whether it reached ``tolerance`` times :math:`\mathbf 1^\top C\mathbf 1`, the
+    :math:`C`, whether it reached ``tol`` times :math:`\mathbf 1^\top C\mathbf 1`, the
     number of Newton steps and whether :math:`C` was singular. Raises
     :class:`SpecificationError` when :math:`C` has a negative eigenvalue.
     """
@@ -2001,7 +2001,7 @@ def _glb_from_covariance(
     if not kept.size:
         return unique, 0.0, True, 0, singular
     w, gap, converged, n_iter = _max_diagonal_reduction(
-        matrix, variances[kept], tolerance * total, max_iter
+        matrix, variances[kept], tol * total, max_iter
     )
     unique[kept] = variances[kept] * w
     return unique, gap, converged, n_iter, singular
@@ -2011,7 +2011,7 @@ def greatest_lower_bound(
     data: pd.DataFrame | np.ndarray,
     *,
     missing: MissingRule = "listwise",
-    tolerance: float = 1e-10,
+    tol: float = 1e-10,
     max_iter: int = 500,
 ) -> GreatestLowerBoundResult:
     r"""Greatest lower bound (glb) to the reliability of the total score.
@@ -2039,7 +2039,7 @@ def greatest_lower_bound(
     (:math:`\min\langle C,Z\rangle`, :math:`Z\succeq0`, :math:`z_{jj}\ge1`), so
     ``gap`` :math:`=(\langle C,Z\rangle-\sum_ju_j)/\sigma_X^2` is a proven bound: the exact glb
     is between ``glb - gap`` and ``glb``. The iteration stops when the gap is at most
-    ``tolerance``.
+    ``tol``.
 
     **Sampling bias.** The glb of a sample overestimates the glb of the population, because
     the maximization capitalizes on chance; the bias grows with the number of items and
@@ -2054,7 +2054,7 @@ def greatest_lower_bound(
     missing : {"listwise", "pairwise"}, default "listwise"
         ``"listwise"`` drops incomplete rows first. ``"pairwise"`` uses the pairwise-complete
         covariance matrix, which must be positive semidefinite.
-    tolerance : float, default 1e-10
+    tol : float, default 1e-10
         Largest ``gap`` at which the iteration stops.
     max_iter : int, default 500
         Largest number of Newton steps.
@@ -2068,12 +2068,12 @@ def greatest_lower_bound(
     SpecificationError
         Fewer than two items, an item without variance, a total score without variance, too few
         respondents, a pairwise-complete covariance matrix with a negative eigenvalue, or
-        ``tolerance`` or ``max_iter`` not positive.
+        ``tol`` or ``max_iter`` not positive.
 
     Warns
     -----
     ConvergenceWarning
-        If the gap did not reach ``tolerance``; the result still holds a feasible solution and
+        If the gap did not reach ``tol``; the result still holds a feasible solution and
         its gap.
     NotPositiveDefiniteWarning
         If the covariance matrix is singular (linearly dependent items, or no more respondents
@@ -2104,14 +2104,12 @@ def greatest_lower_bound(
     on a test composed of non-homogeneous items: II. A search procedure to locate the greatest
     lower bound. *Psychometrika, 42*(4), 579–591.
     """
-    if not tolerance > 0.0:
-        raise SpecificationError(f"tolerance must be positive, got {tolerance}.")
+    if not tol > 0.0:
+        raise SpecificationError(f"tol must be positive, got {tol}.")
     if max_iter < 1:
         raise SpecificationError(f"max_iter must be at least 1, got {max_iter}.")
     names, cov, n_obs = _covariance(data, missing, "greatest_lower_bound")
-    unique, gap, converged, n_iter, singular = _glb_from_covariance(
-        cov, tolerance=tolerance, max_iter=max_iter
-    )
+    unique, gap, converged, n_iter, singular = _glb_from_covariance(cov, tol=tol, max_iter=max_iter)
     total = float(cov.sum())
     if singular:
         warnings.warn(
@@ -2123,7 +2121,7 @@ def greatest_lower_bound(
     if not converged:
         warnings.warn(
             f"The greatest lower bound did not converge: the gap is {gap / total:.3g} after "
-            f"{n_iter} Newton steps (tolerance {tolerance:.3g}).",
+            f"{n_iter} Newton steps (tol {tol:.3g}).",
             ConvergenceWarning,
             stacklevel=2,
         )

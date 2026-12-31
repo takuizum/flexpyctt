@@ -543,7 +543,7 @@ psych: `tenberge()` ($\mu_0$ to $\mu_3$).
 ### `greatest_lower_bound`
 
 ```text
-greatest_lower_bound(data, *, missing="listwise", tolerance=1e-10,
+greatest_lower_bound(data, *, missing="listwise", tol=1e-10,
                      max_iter=500) -> GreatestLowerBoundResult
 ```
 
@@ -562,7 +562,7 @@ constrained minimum-trace factor analysis. No lower bound computed from $C$ alon
 | Argument | Default | Description |
 |---|---|---|
 | `missing` | `"listwise"` | `"listwise"`, or `"pairwise"` when the pairwise-complete covariance matrix is positive semidefinite (otherwise `SpecificationError`) |
-| `tolerance` | `1e-10` | Largest `gap` at which the iteration stops |
+| `tol` | `1e-10` | Largest `gap` at which the iteration stops |
 | `max_iter` | `500` | Largest number of Newton steps |
 
 - **How it is solved.** The problem is a semidefinite programme. It is solved by a barrier
@@ -582,7 +582,7 @@ constrained minimum-trace factor analysis. No lower bound computed from $C$ alon
 - **Singular covariance matrix.** With linearly dependent items the unique variances of the
   items in a dependency are 0, the others are found from the rest of the problem, and a
   `NotPositiveDefiniteWarning` is raised. A `ConvergenceWarning` is raised when `gap` did not
-  reach `tolerance`; the result then still holds a feasible solution and its gap.
+  reach `tol`; the result then still holds a feasible solution and its gap.
 - **How it was checked.** Against psych's `glb.algebraic()`, which solves the same programme
   with the R package Rcsdp, against a solution of the dual programme by another algorithm
   written in base R, and against closed forms and the other bounds. psych's `glb.fa()` is an
@@ -596,7 +596,7 @@ constrained minimum-trace factor analysis. No lower bound computed from $C$ alon
 | `unique_variances` | Series | $\mathbf u$, one value per item: the largest error variances compatible with $C$ |
 | `gap` | float | Duality gap over $\sigma_X^2$: a proven limit on how far `glb` is above the exact value |
 | `min_eigenvalue` | float | Smallest eigenvalue of $C-\operatorname{diag}(\mathbf u)$ (0 or above, up to rounding) |
-| `converged` | bool | Whether `gap` reached `tolerance` |
+| `converged` | bool | Whether `gap` reached `tol` |
 | `n_iter` | int | Newton steps taken |
 | `n_items`, `n_obs` | int | Items and respondents used |
 
