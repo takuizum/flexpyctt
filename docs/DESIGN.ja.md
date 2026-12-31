@@ -269,8 +269,8 @@ $R^2$ は $N$ = 行数、$\Delta R^2$ = 大きいモデル − 小さいモデ�
 （$df$ が固定の方法にもつけ、方法の違う表の列をそろえる）。(3) `DIFResult` に `flag_history`、`method` と
 プロパティ `flagged_items` を加えた。(4) ロジスティック回帰の係数の列名は `group_coefficient`、
 `group_coefficient_se`、`interaction_coefficient`、`interaction_coefficient_se`。(5) オーナー判断 4（標準化法、
-STD P-DIF）: flexpyirt#102 の範囲の一覧どおり含めない。**この PR に含めないもの**: 順序ロジスティック回帰による DIF（flexpyirt#102 の
-2 本目の PR）。
+STD P-DIF）: flexpyirt#102 の範囲の一覧どおり含めない。順序ロジスティック回帰による DIF（flexpyirt#102 の 2 本目の PR）は、あとで
+`ordinal_logistic_dif()` として加えた（V67。下記）。
 
 **標準化法（`standardization()`。V59）。** flexpyirt#102 のあと、オーナーの依頼（2026-12-30）で追加した。上の
 (5) はこれで置き換える。0 / 1 項目・2 群について、両群がいるマッチング得点にわたり
@@ -324,6 +324,54 @@ $\operatorname{Var}(\mathrm{SMD})=\sum_kw_k^2(1/n_{Fk}+1/n_{Rk})^2\operatorname{
 (3) `effect_size` は $\mathrm{SMD}/s_x$（$s_x$ は全回答者での項目の標準偏差、分母 $N-1$）。分類 A / B / C は
 0.17 と 0.25 で区切り（Zwick, Thayer & Mazzeo, 1997）、有意性は織り込まない。ETS の規則は Mantel 検定が有意である
 ことも求めるが、それは `mantel()` の `flagged` で見る。(4) 重みは焦点群だけ（SMD の定義）。
+
+**順序ロジスティック回帰（`ordinal_logistic_dif()`。V67）。** 順序のある項目のためのロジスティック回帰法
+（Zumbo, 1999; French & Miller, 1996; Crane et al., 2006）。flexpyirt#102 で 2 本目の PR に回した部分。検定する
+項目（観測された得点 $c_0<\dots<c_{m-1}$）は比例オッズモデル（McCullagh, 1980）
+$\operatorname{logit}P(x\ge c_k)=\alpha_k+\beta_1S$ $(M_0)$、$+\beta_2G$ $(M_1)$、$+\beta_3SG$ $(M_2)$、
+$k=1,\dots,m-1$ に従うとし、検定は `logistic_dif()` と同じ: $M_0$ と $M_2$（`kind="both"`、$df=2$）、$M_0$ と
+$M_1$（`"uniform"`）、$M_1$ と $M_2$（`"non_uniform"`、$df=1$）を、尤度比、または大きいほうのモデルで加えた係数の
+Wald 統計量で比べる。**決定**: (1) **`logistic_dif()` を広げず、新しい関数にする**。`logistic_dif()` は 0 / 1 で
+ない項目を `SpecificationError` で断っており、flexpyirt がそれを再公開している。ほかの得点を受け付けると、文書に
+書いたエラーが結果に変わる。また引数に `pseudo_r2` が要るが、これは 2 値の関数のこれまでの出力には意味がない。
+関数を分ければ既存の結果は何も変わらず、このモジュールにすでにある対（`mantel_haenszel()` と `mantel()`、
+`standardization()` と `standardized_mean_difference()`）とも揃う。(2) **引数と表の列は `logistic_dif()` と同じ**
+（`kind`、`test`、`_run()` による純化、`p_adjust`、`delta_r2`、2 つの分類、`group_coefficient`、
+`interaction_coefficient` とその標準誤差）で、`pseudo_r2` だけを加える。`method` は `"ordinal_logistic"`。
+カテゴリが 2 つならモデルは `logistic_dif()` の $M_0$〜$M_2$ で、2 つの関数は同じ表を返す（テストする）。
+(3) **マッチング得点**: 共通の規則（`_matching_score()`）。アンカー項目の得点の和に、検定する項目がアンカーで
+なければその得点を加えたもの、または外部の `matching`。モデルには数値として入るので連続でもよい。
+(4) **カテゴリ**: 検定する項目について、両群を合わせたデータで観測された異なる得点を小さい順に並べたもの。得点は
+$0,\dots,m-1$ でなくてよい。だれも取らなかった得点はカテゴリにしない（そのしきい値には最尤推定値がない）ので、
+両隣のカテゴリが隣り合うだけになる。片方の群にしかないカテゴリは残す。検定する項目のモデルに入るのは得点の順序
+だけである（得点の値はマッチング得点には入る）。観測された得点が 1 つしかない項目は NaN の行と
+`FlexpycttWarning` になる。(5) **パラメータの取り方と符号**: 左辺を $P(x\ge c_k)$ とするので、$\beta_2<0$ は
+$S=0$ で焦点群が各カテゴリに達するオッズが低い（その項目が焦点群に難しい）ことを表し、`logistic_dif()` の係数と
+同じ向きになる。しきい値 $\alpha_k$ は $k$ について減少し、$\alpha_1$ は 2 値モデルの切片にあたる。ほかの
+プログラムとの対応: `MASS::polr` と `ordinal::clm` は $\operatorname{logit}P(x\le c_{k-1})=\zeta_k-\eta$ と書くので、
+係数はこちらと等しく、$\zeta_k=-\alpha_k$。`VGAM::vglm(cumulative(parallel = TRUE))` は
+$\operatorname{logit}P(x\le c_{k-1})=\alpha^{V}_k+\eta^{V}$ と書くので、切片も係数も符号が逆になる。
+`cumulative(reverse = TRUE)` と `propodds()`（difR の `difPolyLogistic()` が使う）はこちらと同じ取り方である。
+(6) **推定**（`_dif.ordinal_logistic_fit()`）: 対数尤度
+$\ell=\sum_i\ln[F(\eta_{i,y_i})-F(\eta_{i,y_i+1})]$（$\eta_{ik}=\alpha_k+\mathbf x_i^\top\boldsymbol\beta$、
+$\eta_{i0}=+\infty$、$\eta_{im}=-\infty$、$F$ はロジスティック分布関数）を、解析的な勾配とヘッセ行列による
+Newton–Raphson で最大化する。初期値は $\boldsymbol\beta=0$ と観測された累積比率のロジット。$\ell$ を下げる
+ステップやしきい値の順序を崩すステップは半分にする。相対的なステップの最大値が $10^{-10}$ を下回ったら止める
+（最大 100 回）。カテゴリの確率は $F(u)[1-F(l)](1-e^{l-u})$ として計算し、裾での桁落ちを避ける。$\ell$ は凹
+（Pratt, 1981）なので、最大点があれば一意である。分離があると最大点がなく、反復は収束せずに終わり、
+`logistic_dif()` と同じく `ConvergenceWarning` を出す。(7) **標準誤差は観測情報行列**
+$-\partial^2\ell/\partial\theta\partial\theta^\top$ から（`polr`、`clm` と同じ）。累積ロジットモデルは $m>2$ では
+正準リンクのモデルでないので、期待情報行列とは一致しない。VGAM、したがって difR の Wald 統計量は期待情報行列を
+使うので、Wald 統計量は数 % 違う（§10、V67）。$m=2$ では両者は一致する。(8) **効果量**:
+`pseudo_r2="nagelkerke"`（既定）は `logistic_dif()` の $R^2_N$ で、$D_{\text{null}}$ はしきい値だけのモデルの逸脱度
+（$-2\sum_cn_c\ln(n_c/N)$）。これで 0 / 1 項目では 2 つの関数が一致する。`"mckelvey_zavoina"` は
+$R^2_{MZ}=\widehat{\operatorname{Var}}(\hat\eta)/[\widehat{\operatorname{Var}}(\hat\eta)+\pi^2/3]$
+（McKelvey & Zavoina, 1975。分母 $N-1$、`VGAM::R2latvar()` と同じ）で、Zumbo (1999) が順序のある項目に薦める
+もの。分類は `logistic_dif()` と同じく Zumbo–Thomas と Jodoin–Gierl の区切りを $\Delta R^2$ だけに当てる。
+Jodoin & Gierl の区切りは 0 / 1 項目について導かれたもので、そのことを docstring に書く。**含めないもの**:
+隣接カテゴリロジットモデル（尤度が別で、手元の参照は `VGAM::acat` だけになる。両方のモデルを持つ difNLR の
+`difORD()` はインストールされていない）。部分比例オッズモデルと比例オッズの仮定の検定。3 群以上。lordif の、
+IRT の得点を使う反復的な純化（推定済みのモデルが要る）。
 
 ## 9. 古典的項目分析（V46）
 
@@ -396,6 +444,7 @@ V58 以降は flexpyctt だけのケース。
 | V64 | Revelle の $\beta$ と最悪の分け方: シミュレーションの順序項目（1 因子の 8 項目、4 項目と 6 項目のクラスタからなる 10 項目、3 つのクラスタの 11 項目、その 10 項目の 2 項目を逆転したもの、その 10 項目に 8% の欠測を入れたもの、列挙できない 30 項目）。Bauer (2026) の Example 2.6。Bauer (2026, §3.3) の 2 つのシミュレーション設計による 8、11、14 項目の相関行列 90 個 | blox 0.0.2 `bd.approx(search = "exhaustive")` と `bd.approx()`（HC-SVD）に `hc.beta()`。テストの中に書いた列挙 | — |
 | V65 | 分布によらない標準誤差（van der Ark, 2025）: $\lambda_1$、$\lambda_2$、$\alpha$、Spearman–Brown の係数と、項目ごとの項目–残り相関、項目を除いたときの α。シミュレーションの順序項目（4 カテゴリ 6 項目で $N=300$、5 カテゴリ 5 項目で項目数の違う分け方、$N=150$）、2 値 8 項目（$N=400$）、論文の Table 2 の 0 / 1 の 3 項目（$N=425$）。標準誤差と被覆率のシミュレーション | 著者の R 関数（`seFunctions.R`、osf.io/y3bae）。R での 2 段階の手続きと `numDeriv::jacobian()`（numDeriv 2016.8-1.1）、飽和モデルで定義したパラメータの lavaan 0.7.2 の頑健な標準誤差（`estimator = "MLM"`）、base R による付録 F の行列 | — |
 | V66 | $\alpha$、$\lambda_2$、$\lambda_6$、$\omega$ のベイズ推定（Pfadt et al., 2022）: 事後の尺度行列と自由度、共分散行列から決まる係数の事後分布、$\omega$ のサンプラーの完全条件付き分布と出力、HPD 区間と等裾区間、分割 $\hat R$ と有効標本サイズ（シミュレーションの正規項目: 6 項目、$N=200$。5 カテゴリのシミュレーション項目: 5 項目、$N=60$ と、その最初の 30 行。別の事前分布でも）。論文に印刷された共分散行列による Cavalini の例（$N=828$）。大標本での一致と被覆率のシミュレーション | base R（`rWishart()`、論文の式をそのまま書いたもの、式 10〜13 から書いた $\omega$ のサンプラー）。coda 0.19-4.1 `HPDinterval()`、`effectiveSize()`。lavaan 0.7.2 `cfa()`。Bayesrel 0.8.0 `strel()`（ケースごとに標本 99,000 個。LaplacesDemon 16.1.8 とともに）。論文に印刷された数値 | — |
+| V67 | 順序ロジスティック回帰による DIF: 各項目の比例オッズモデル $M_0$、$M_1$、$M_2$（しきい値、係数、標準誤差、共分散、対数尤度）、both / uniform / non-uniform の尤度比統計量と Wald 統計量、Nagelkerke と McKelvey–Zavoina の $\Delta R^2$、純化（1〜3 ステップ、Holm / BH、別の $\alpha$）、利用者のアンカー、外部のマッチング変数（シミュレーションの段階反応、8 項目: 3 カテゴリで $N=700+350$。1、2、4、7 点の 4 カテゴリで $N=600+600$。DIF のない 5 カテゴリで $N=450+250$。DIF 項目 4 つの 5 カテゴリで $N=800+500$） | ordinal 2025.12.29 の `clm()`。MASS 7.3.65 の `polr()`。VGAM 1.1.14 の `vglm(cumulative(parallel = TRUE, reverse = TRUE))`、`R2latvar()`。DescTools の `PseudoR2()`。difR 6.1.0 の `difPolyLogistic()` | — |
 
 各ケースについての記述:
 
@@ -631,6 +680,44 @@ V58 以降は flexpyctt だけのケース。
   いない）。カテゴリカルなデータ
   （モデルは正規分布）。20 項目ほどを超える場合。標本がごく小さい場合や項目間に相関がない場合の被覆率（論文は
   そこで $\lambda_2$ の被覆率が名目に届かないと報告している）。
+- **順序ロジスティック回帰による DIF（V67）**: `validation/r/ctt_dif_ordinal_logistic_reference.R`
+  （ordinal 2025.12.29、MASS 7.3.65、VGAM 1.1.14、DescTools、difR 6.1.0）が
+  `tests/reference/v67_dif_ordinal_logistic.json` を書き、`tests/test_dif_ordinal_logistic.py` が比べる。これらの
+  パッケージは公開関数とヘルプだけを使った。データ: 段階反応の 8 項目のシミュレーション 4 組（上の表）。均一・
+  不均一 DIF の項目、大きさの違う群、1、2、4、7 点の組を含む。(1) *モデルの当てはめ*: 合計得点での各項目の
+  $M_0$、$M_1$、$M_2$（96 個。アンカーと外部のマッチング変数でさらに 12 個）を `ordinal::clm()`（解析的な
+  ヘッセ行列による Newton–Raphson。勾配の許容差を $10^{-10}$ にした）と比べる: しきい値と係数は $10^{-9}$
+  （実測 $1.4\times10^{-13}$）、標準誤差と係数の共分散は相対 $10^{-9}$ と $10^{-7}$（標準誤差の実測
+  $1.6\times10^{-13}$）、対数尤度は $10^{-8}$（実測 $1.2\times10^{-11}$）。スクリプトは `MASS::polr()`（BFGS と
+  数値的なヘッセ行列、`reltol = 1e-14`）と `VGAM::vglm()`（Fisher スコアリング、`epsilon = 1e-10`）が `clm()` と
+  合わなければ止まる。実測: polr の係数 $1.1\times10^{-6}$、標準誤差 $1.9\times10^{-5}$、対数尤度
+  $4\times10^{-10}$。vglm の係数 $3.1\times10^{-7}$、対数尤度 $2\times10^{-11}$。(2) *統計量*: 3 種類の DIF の
+  尤度比統計量と Wald 統計量（`clm()` の係数と共分散から）は相対 $10^{-7}$、p 値とフラグも一致。尤度比統計量、
+  p 値、フラグ、純化の経路（`difPur`）、反復回数、収束は `difR::difPolyLogistic()` と相対 $10^{-6}$（実測
+  $3.3\times10^{-8}$。difR は `vglm()` の許容差を既定のままにしている）。純化は 1、2、3 ステップの場合、何も
+  フラグされない場合、$\alpha=0.05$ の Holm、$\alpha=0.01$ の BH を含み、利用者のアンカーと外部のマッチング変数
+  も比べる。したがって difR のマッチングの規則（アンカーに検定する項目を加える）と純化の規則は `_run()` のもの
+  である。(3) *効果量*: 各モデルの Nagelkerke の $R^2$ は polr の当てはめに対する
+  `DescTools::PseudoR2(which = "Nagelkerke")` と一致し（スクリプトの中で確認、$6\times10^{-13}$）、テストでは
+  $\Delta R^2$ を $10^{-10}$ で比べる。McKelvey & Zavoina のものは `VGAM::R2latvar()` と $10^{-6}$（実測
+  $5\times10^{-8}$、vglm の収束による。分母を $N-1$ でなく $N$ にすると差は $2\times10^{-4}$ になる）。
+  (4) テストの中の*恒等式*: 0 / 1 項目では、3 種類の DIF と 2 つの検定のすべてで表、フラグ、純化の経路が
+  `logistic_dif()` と一致する（$10^{-8}$）。群を入れ替えると群と交互作用の係数の符号が変わり、検定は変わらない。
+  尤度比統計量は非負で加法的（$M_0\to M_2=M_0\to M_1+M_1\to M_2$、$10^{-9}$）、$\Delta R^2$ も加法的。
+  マッチング変数を固定すれば、項目の得点の単調な付け替えや、だれも取らなかった得点があっても結果は変わらない。
+  テストの中で書いた対数尤度の数値的な 1 階・2 階微分は、推定値で 0 になり、共分散を再現する。境界の場合:
+  定数の項目（NaN と警告）、片方の群にないカテゴリ、完全な分離と共線的な共変量（収束せず
+  `ConvergenceWarning`）。**difR と意図して変えた点**: (a) *Wald 統計量*。difR は `vglm()` の共分散、つまり
+  期待情報行列の逆行列を使う。flexpyctt は `polr`、`clm` と同じく観測情報行列を使う。これらのデータで統計量は
+  1〜4% 違う（0 / 1 項目では一致する）。違いが情報行列だけであることは 2 通りにテストする: difR の統計量は R で
+  `vcov(vglm)` から作り直したものに等しく（$10^{-3}$。difR の当てはめは早く止まる）、flexpyctt の推定値で
+  テストの中で計算した期待情報行列は後者を $10^{-5}$ で再現する。(b) *効果量*。difR のヘルプは `deltaR2` を
+  McKelvey & Zavoina のもの、出力の表示は Nagelkerke のものと呼ぶが、値はどちらでもない（ある当てはめで 0.753。
+  `R2latvar()` は 0.419、`PseudoR2()` は 0.423）。記録のために JSON に入れてあるが比べない。ソースは読んで
+  いないので、何を計算しているかは分からない。(c) *欠測*: difR は項目ごとに不完全な行を除く。flexpyctt は §8 の
+  どの関数とも同じくエラーにする。(d) difR の残り得点によるマッチング（`match = "restscore"`）と連続の群変数は
+  入れていない。**検証していないもの**: この関数に参照のない部分はない。difNLR の `difORD()`（依頼で参照に
+  挙げられていたもの）と lordif はインストールされておらず、使っていない。隣接カテゴリモデルは実装していない。
 
 ## 11. 条件付き測定標準誤差（`conditional_sem()`、`CSEMResult`。V58）
 

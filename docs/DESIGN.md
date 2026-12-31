@@ -332,7 +332,8 @@ different methods line up). (3) `DIFResult` also has `flag_history`, `method` an
 `flagged_items`. (4) The logistic coefficient columns are named `group_coefficient`,
 `group_coefficient_se`, `interaction_coefficient`, `interaction_coefficient_se`. (5) Owner
 decision 4 (standardization, STD P-DIF): not included, as in the scope list of flexpyirt#102.
-**Not in this PR**: ordinal logistic DIF (the second PR of flexpyirt#102).
+Ordinal logistic DIF, the second PR of flexpyirt#102, was added later as
+`ordinal_logistic_dif()` (V67, below).
 
 **Standardization (`standardization()`; V59).** Added after flexpyirt#102 at the owner's request
 (2026-12-30), which replaces decision (5) above. For 0 / 1 items and two groups,
@@ -402,6 +403,67 @@ $\mathrm{SMD}/s_x$ with $s_x$ the item's standard deviation over all respondents
 $N-1$), and the classes A / B / C cut it at 0.17 and 0.25 (Zwick, Thayer & Mazzeo, 1997) without
 folding in significance; the ETS rule also asks for a significant Mantel test, which is
 `mantel()`'s `flagged`. (4) Only the focal weights are offered (the definition of SMD).
+
+**Ordinal logistic regression (`ordinal_logistic_dif()`; V67).** The logistic-regression method
+for ordered items (Zumbo, 1999; French & Miller, 1996; Crane et al., 2006), the part of
+flexpyirt#102 left for a second PR. The studied item, with observed scores $c_0<\dots<c_{m-1}$,
+follows the proportional-odds model (McCullagh, 1980)
+$\operatorname{logit}P(x\ge c_k)=\alpha_k+\beta_1S$ $(M_0)$, $+\beta_2G$ $(M_1)$, $+\beta_3SG$
+$(M_2)$, $k=1,\dots,m-1$, and the tests are those of `logistic_dif()`: $M_0$ against $M_2$
+(`kind="both"`, $df=2$), $M_0$ against $M_1$ (`"uniform"`), $M_1$ against $M_2$
+(`"non_uniform"`, $df=1$), by the likelihood ratio or by the Wald statistic of the added
+coefficients in the larger model. **Decisions**: (1) **a new function, not an extension of
+`logistic_dif()`**. `logistic_dif()` rejects studied items that are not 0 / 1 with a
+`SpecificationError`, and flexpyirt re-exports it; accepting other scores would turn a
+documented error into a result, and its arguments would have to carry `pseudo_r2`, which has
+no meaning for the binary function's published output. A second function leaves every existing
+result untouched and follows the pairs the module already has (`mantel_haenszel()` / `mantel()`,
+`standardization()` / `standardized_mean_difference()`). (2) **Same arguments and same table
+columns as `logistic_dif()`** (`kind`, `test`, purification by `_run()`, `p_adjust`,
+`delta_r2`, the two classes, `group_coefficient`, `interaction_coefficient` and their standard
+errors), plus `pseudo_r2`; `method` is `"ordinal_logistic"`. With two categories the model is
+$M_0$–$M_2$ of `logistic_dif()` and the two functions return the same table (tested). (3)
+**Matching score**: the common rule (`_matching_score()`): the sum of the anchor items' scores
+plus the studied item's when it is not an anchor, or the external `matching`; it enters the
+model as a number, so it may be continuous. (4) **Categories**: the distinct observed scores of
+the studied item in the pooled data, in increasing order. The scores need not be
+$0,\dots,m-1$; a score nobody obtained is not a category (its threshold has no maximum
+likelihood estimate), so the adjacent categories simply become neighbours; a category seen in
+one group only is kept. Only the order of the scores enters the model of the studied item (their
+values still enter the matching score). An item with a single observed score gets a row of NaN
+and a `FlexpycttWarning`. (5) **Parameterisation and signs**: $P(x\ge c_k)$ on the left, so
+that $\beta_2<0$ means lower odds of reaching each category for the focal group at $S=0$ (the
+item is harder for it), as the coefficient of `logistic_dif()`; the thresholds $\alpha_k$
+decrease in $k$ and $\alpha_1$ is the intercept of the binary model. Other programs:
+`MASS::polr` and `ordinal::clm` write $\operatorname{logit}P(x\le c_{k-1})=\zeta_k-\eta$, so
+their coefficients equal ours and $\zeta_k=-\alpha_k$; `VGAM::vglm(cumulative(parallel = TRUE))`
+writes $\operatorname{logit}P(x\le c_{k-1})=\alpha^{V}_k+\eta^{V}$, so both its intercepts and
+its coefficients have the opposite sign, while `cumulative(reverse = TRUE)` / `propodds()`, which
+difR's `difPolyLogistic()` uses, is our parameterisation. (6) **Estimation**
+(`_dif.ordinal_logistic_fit()`): Newton–Raphson on the log-likelihood
+$\ell=\sum_i\ln[F(\eta_{i,y_i})-F(\eta_{i,y_i+1})]$ ($\eta_{ik}=\alpha_k+\mathbf x_i^\top\boldsymbol\beta$,
+$\eta_{i0}=+\infty$, $\eta_{im}=-\infty$, $F$ logistic) with the analytic gradient and Hessian,
+from $\boldsymbol\beta=0$ and the logits of the observed cumulative proportions; a step that
+lowers $\ell$ or puts the thresholds out of order is halved; it stops when the largest relative
+step is below $10^{-10}$ (100 iterations at most). The category probability is computed as
+$F(u)[1-F(l)](1-e^{l-u})$, which does not cancel in the tails. $\ell$ is concave (Pratt, 1981),
+so the maximum is unique when it exists; under separation it does not, the iteration ends
+without convergence and the function issues a `ConvergenceWarning`, as `logistic_dif()`. (7)
+**Standard errors from the observed information** $-\partial^2\ell/\partial\theta\partial\theta^\top$,
+as `polr` and `clm`. The cumulative logit model is not a canonical-link model once $m>2$, so the
+expected information differs: VGAM, and with it difR's Wald statistic, uses the expected
+information, and the Wald statistics differ by a few percent (§10, V67). For $m=2$ the two
+coincide. (8) **Effect size**: `pseudo_r2="nagelkerke"` (default) is the $R^2_N$ of
+`logistic_dif()` with $D_{\text{null}}$ the deviance of the thresholds-only model
+($-2\sum_cn_c\ln(n_c/N)$), which keeps the two functions identical on 0 / 1 items;
+`"mckelvey_zavoina"` is $R^2_{MZ}=\widehat{\operatorname{Var}}(\hat\eta)/[\widehat{\operatorname{Var}}(\hat\eta)+\pi^2/3]$
+(McKelvey & Zavoina, 1975; divisor $N-1$, as `VGAM::R2latvar()`), the one Zumbo (1999) proposes
+for ordinal items. The classes use the Zumbo–Thomas and Jodoin–Gierl cut points on $\Delta R^2$
+alone, as `logistic_dif()`; Jodoin & Gierl derived theirs for 0 / 1 items, which the docstring
+says. **Left out**: the adjacent-category logit model (another likelihood, and its only
+reference on hand would be `VGAM::acat`; difNLR's `difORD()`, which offers both models, is not
+installed); the partial proportional-odds model and tests of the proportional-odds assumption;
+more than two groups; lordif's iterative purification on IRT scores, which needs a fitted model.
 
 ## 9. Classical item analysis (V46)
 
@@ -490,6 +552,7 @@ own.
 | V64 | Revelle's $\beta$ and the worst split: simulated ordered items (8 items with one factor; 10 items in clusters of 4 and 6; 11 items in three clusters; the 10 items with two reverse-keyed; the 10 items with 8% missing responses; 30 items, beyond enumeration); Example 2.6 of Bauer (2026); 90 correlation matrices of 8, 11 and 14 items from the two simulation designs of Bauer (2026, §3.3) | blox 0.0.2 `bd.approx(search = "exhaustive")` and `bd.approx()` (HC-SVD) with `hc.beta()`; an enumeration written in the test | — |
 | V65 | Distribution-free standard errors (van der Ark, 2025) of $\lambda_1$, $\lambda_2$, $\alpha$ and the Spearman–Brown coefficient, and per item of the item–rest correlation and alpha-if-deleted: simulated ordered items (6 items with 4 categories, $N=300$; 5 items with 5 categories and an uneven split, $N=150$), 8 binary items ($N=400$), and the three 0 / 1 items of Table 2 of the paper ($N=425$); a simulation of the standard errors and of coverage | the author's R functions (`seFunctions.R`, osf.io/y3bae); the two-step procedure in R with `numDeriv::jacobian()` (numDeriv 2016.8-1.1); lavaan 0.7.2 robust standard errors of defined parameters of a saturated model (`estimator = "MLM"`); the matrix of appendix F in base R | — |
 | V66 | Bayesian estimation of $\alpha$, $\lambda_2$, $\lambda_6$ and $\omega$ (Pfadt et al., 2022): the posterior scale matrix and degrees of freedom, the posterior distribution of the coefficients of the covariance matrix, the full conditional distributions and the output of the sampler for $\omega$, HPD and equal-tailed intervals, split-$\hat R$ and the effective sample size (simulated normal items: 6 items, $N=200$; simulated items with 5 categories: 5 items, $N=60$, and its first 30 rows; also with other priors); the Cavalini example of the paper from its printed covariance matrix ($N=828$); simulations of large-sample agreement and of coverage | base R (`rWishart()`, the formulas of the paper written out, a sampler for $\omega$ written from eqs. 10–13); coda 0.19-4.1 `HPDinterval()`, `effectiveSize()`; lavaan 0.7.2 `cfa()`; Bayesrel 0.8.0 `strel()` (99,000 draws per case; with LaplacesDemon 16.1.8); the numbers printed in the paper | — |
+| V67 | Ordinal logistic-regression DIF: the proportional-odds models $M_0$, $M_1$, $M_2$ of every item (thresholds, coefficients, standard errors, covariance, log-likelihood), likelihood-ratio and Wald statistics for both / uniform / non-uniform DIF, Nagelkerke and McKelvey–Zavoina $\Delta R^2$, purification (one to three steps, Holm / BH, another $\alpha$), user anchors, an external matching variable (simulated graded responses, 8 items: 3 categories with $N=700+350$; 4 categories scored 1, 2, 4, 7 with $N=600+600$; 5 categories without DIF, $N=450+250$; 5 categories with four DIF items, $N=800+500$) | ordinal 2025.12.29 `clm()`; MASS 7.3.65 `polr()`; VGAM 1.1.14 `vglm(cumulative(parallel = TRUE, reverse = TRUE))`, `R2latvar()`; DescTools `PseudoR2()`; difR 6.1.0 `difPolyLogistic()` | — |
 
 Notes on each case:
 
@@ -803,6 +866,58 @@ Notes on each case:
   categorical data (the model is normal); more items than about 20; coverage
   with very small samples or uncorrelated items (the paper reports undercoverage of $\lambda_2$
   there).
+- **Ordinal logistic-regression DIF (V67)**: `validation/r/ctt_dif_ordinal_logistic_reference.R`
+  (ordinal 2025.12.29, MASS 7.3.65, VGAM 1.1.14, DescTools, difR 6.1.0) writes
+  `tests/reference/v67_dif_ordinal_logistic.json`; `tests/test_dif_ordinal_logistic.py` compares.
+  Only exported functions and help pages of these packages were used. Data: four simulated sets
+  of eight graded items (table above), with uniform and non-uniform DIF items, unequal group
+  sizes and one set scored 1, 2, 4, 7. (1) *Model fits*: $M_0$, $M_1$ and $M_2$ of every item
+  on the total score (96 fits, and 12 more with anchors and an external matching variable)
+  against `ordinal::clm()` (Newton–Raphson with an analytic Hessian, gradient tolerance set to
+  $10^{-10}$): thresholds and coefficients to $10^{-9}$ (observed $1.4\times10^{-13}$),
+  standard errors and the covariance of the coefficients to $10^{-9}$ and $10^{-7}$ relative
+  (observed $1.6\times10^{-13}$ on the standard errors), log-likelihoods to $10^{-8}$ (observed
+  $1.2\times10^{-11}$). The script stops unless `MASS::polr()` (BFGS with a numerical Hessian,
+  `reltol = 1e-14`) and `VGAM::vglm()` (Fisher scoring, `epsilon = 1e-10`) agree with `clm()`;
+  measured: polr coefficients $1.1\times10^{-6}$, standard errors $1.9\times10^{-5}$,
+  log-likelihood $4\times10^{-10}$; vglm coefficients $3.1\times10^{-7}$, log-likelihood
+  $2\times10^{-11}$. (2) *Statistics*: likelihood-ratio statistics and Wald statistics (from
+  `clm()`'s coefficients and covariance) for the three kinds of DIF to $10^{-7}$ relative,
+  p-values and flags; likelihood-ratio statistics, p-values, flags, purification paths
+  (`difPur`), iteration counts and convergence against `difR::difPolyLogistic()` to $10^{-6}$
+  relative (observed $3.3\times10^{-8}$; difR leaves `vglm()` at its default tolerance), with
+  purification runs of one, two and three steps, a run where nothing is flagged, Holm at
+  $\alpha=0.05$ and BH at $\alpha=0.01$, user anchors and an external matching variable. So
+  difR's matching rule (the anchors plus the studied item) and its purification rule are the
+  ones of `_run()`. (3) *Effect sizes*: Nagelkerke's $R^2$ of every fit against
+  `DescTools::PseudoR2(which = "Nagelkerke")` on the polr fits (checked in the script,
+  $6\times10^{-13}$) and $\Delta R^2$ in the tests to $10^{-10}$; McKelvey & Zavoina's against
+  `VGAM::R2latvar()` to $10^{-6}$ (observed $5\times10^{-8}$, vglm's convergence; with the
+  divisor $N$ instead of $N-1$ the difference would be $2\times10^{-4}$). (4) *Identities* in the
+  tests: 0 / 1 items give the table, flags and purification path of `logistic_dif()` for the
+  three kinds and both tests ($10^{-8}$); exchanging the groups flips the sign of the group and
+  interaction coefficients and leaves the tests unchanged; likelihood-ratio statistics are
+  non-negative and additive ($M_0\to M_2=M_0\to M_1+M_1\to M_2$, $10^{-9}$), and so is
+  $\Delta R^2$; a monotone recoding of the item's scores, or a score nobody obtained, changes
+  nothing on a fixed matching variable; numerical first and second derivatives of the
+  log-likelihood written in the test vanish at the estimate and reproduce the covariance. Edge
+  cases: a constant item (NaN and a warning), a category absent from one group, complete
+  separation and collinear covariates (no convergence, `ConvergenceWarning`). **Deliberate
+  differences from difR**: (a) *Wald statistics*. difR takes `vglm()`'s covariance, the inverse
+  of the expected information; flexpyctt uses the observed information, as `polr` and `clm`.
+  The statistics differ by 1–4% on these data (they coincide for 0 / 1 items). That the
+  information matrix is the whole difference is tested twice: difR's statistics equal those
+  rebuilt in R from `vcov(vglm)` ($10^{-3}$; difR's fits stop earlier), and the expected
+  information computed in the test at flexpyctt's estimates reproduces the latter to
+  $10^{-5}$. (b) *Effect size*. difR's help calls its `deltaR2` McKelvey & Zavoina's and its
+  printout Nagelkerke's; its value is neither (for one fit: 0.753, where `R2latvar()` gives
+  0.419 and `PseudoR2()` 0.423). It is stored in the JSON for the record and not compared; the
+  source was not read, so what it computes is not known. (c) *Missing responses*: difR drops
+  incomplete rows item by item; flexpyctt raises an error, as every function of §8. (d) difR's
+  rest-score matching (`match = "restscore"`) and continuous group variable are not offered.
+  **Not verified**: nothing in the function is without a reference. difNLR's `difORD()` (named
+  in the task as the reference) and lordif are not installed and were not used; the
+  adjacent-category model is not implemented.
 
 ## 11. Conditional standard error of measurement (`conditional_sem()`, `CSEMResult`; V58)
 
