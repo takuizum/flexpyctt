@@ -167,10 +167,12 @@ print(options[options["item"] == items[0]].round(3))
 from flexpyctt import (
     bayesian_reliability,
     conditional_sem,
+    greatest_lower_bound,
     guttman_lambda,
     reliability_standard_errors,
     revelle_beta,
     split_half,
+    tenberge_mu,
 )
 
 half = split_half(df)
@@ -178,6 +180,11 @@ print(round(half.correlation, 3), round(half.spearman_brown, 3), round(half.gutt
 bounds = guttman_lambda(df)
 print(bounds.lambdas.round(3))
 print(round(bounds.min_split_half, 3), round(bounds.mean_split_half, 3), bounds.max_split)
+series = tenberge_mu(df)
+print(series.mu.round(3))
+greatest = greatest_lower_bound(df)
+print(round(greatest.glb, 3), greatest.converged, greatest.gap < 1e-10)
+print(greatest.unique_variances.round(3).head(3))
 worst = revelle_beta(df)
 print(round(worst.beta, 3), worst.split, worst.exhaustive)
 errors = reliability_standard_errors(df)
@@ -208,7 +215,18 @@ print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
   半分ずつへのすべての分け方での折半係数の最大（ここでは α の 0.761 に対して 0.786）で、その分け方が `max_split` に
   入る。最大の分け方は標本の偶然に乗るので、項目が多く回答者が少ないと信頼性を過大に推定することがある。
   `mean_split_half`、`min_split_half` と並べて読む。20 項目を超えると分け方を無作為に選び（`rng`）、`exhaustive` が
-  `False` になる。
+  `False` になる。`lambda5_prime` は psych が `lambda5` の隣に返す係数で、下界ではなく、信頼性を超えることがある。
+- `tenberge_mu()` は ten Berge と Zegers の下界の系列を返す。`mu0` は α、`mu1` は `lambda2` で、その先は共分散の
+  より高いべき乗を使い、前の段を下回らない。ここでは 0.761、0.763、0.764、0.764 で、`mu2` より先は小数第 3 位が
+  動かない。たいていこうなる。
+- `greatest_lower_bound()` は最大下界（glb）を返す。誤差が互いに無相関であることだけを仮定したときに、共分散行列と
+  両立する最小の信頼性である。真の得点の共分散行列が半正定値のままでいられる最大の誤差分散
+  （`unique_variances`）を探す。共分散行列だけから計算する下界はこれを超えないので、下界は
+  α ≤ `lambda2` ≤ `mu2` ≤ … ≤ glb の順に並び、`lambda4`、`lambda5`、`lambda6` も glb を超えない。ここでは 0.761、
+  0.763、0.764 で、glb は 0.791 である（`lambda4` は 0.786）。`gap` は値の数値誤差の証明された上限で、`converged` は
+  それが許容誤差を下回ったかどうかを示す。glb は注意して読む。標本の glb は母集団の glb を過大に推定し、項目が
+  多く回答者が少ないほどその程度が大きい。このデータの最初の 100 人だけだと 0.846 になる。回答者数が項目数以下なら
+  1 になる。
 - `revelle_beta()` は Revelle の β、すなわち最悪の折半係数を返す。項目を 2 つの集合（項目数は問わない）に分ける
   すべての分け方のなかで、集合間の相関の絶対値の平均が最小のものを、相関行列の全要素の絶対値の平均で割った値で
   ある。α と並べて読む。すべての項目の相関が等しければ β は標準化 α に等しい。β が α をはっきり下回るなら、合計
@@ -367,5 +385,7 @@ flexpyctt が意図して送出する例外は `FlexpycttError`、警告は `Fle
 - `ConvergenceWarning`: 収束基準を満たさずに推定が止まった（`max_iter` に達した場合など）。
 - `HeywoodWarning`: 境界解に達した（相関が 1、独自性が境界にある、など）。
 - `NotPositiveDefiniteWarning`: 相関行列（ペアごとに推定したポリコリック行列など）が正定値でなかったので、平滑化した。
+  または、共分散行列が特異だった（`guttman_lambda()` は `lambda6` を定義せず、`greatest_lower_bound()` は線形従属な
+  項目の独自分散を 0 にする）。
 
 flexpyirt は同じクラスを `flexpyirt.errors` から再公開している。

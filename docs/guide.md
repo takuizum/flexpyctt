@@ -188,10 +188,12 @@ standard error of measurement hides that the error differs from score to score.
 from flexpyctt import (
     bayesian_reliability,
     conditional_sem,
+    greatest_lower_bound,
     guttman_lambda,
     reliability_standard_errors,
     revelle_beta,
     split_half,
+    tenberge_mu,
 )
 
 half = split_half(df)
@@ -199,6 +201,11 @@ print(round(half.correlation, 3), round(half.spearman_brown, 3), round(half.gutt
 bounds = guttman_lambda(df)
 print(bounds.lambdas.round(3))
 print(round(bounds.min_split_half, 3), round(bounds.mean_split_half, 3), bounds.max_split)
+series = tenberge_mu(df)
+print(series.mu.round(3))
+greatest = greatest_lower_bound(df)
+print(round(greatest.glb, 3), greatest.converged, greatest.gap < 1e-10)
+print(greatest.unique_variances.round(3).head(3))
 worst = revelle_beta(df)
 print(round(worst.beta, 3), worst.split, worst.exhaustive)
 errors = reliability_standard_errors(df)
@@ -231,7 +238,23 @@ print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
   halves (here 0.786 against an alpha of 0.761), with the split in `max_split`. The largest
   split capitalizes on chance: with many items and few respondents it can overestimate the
   reliability, so read it next to `mean_split_half` and `min_split_half`. Beyond 20 items the
-  splits are sampled (`rng`) and `exhaustive` is `False`.
+  splits are sampled (`rng`) and `exhaustive` is `False`. `lambda5_prime` is a coefficient that
+  psych reports next to `lambda5`; it is not a lower bound and can exceed the reliability.
+- `tenberge_mu()` gives ten Berge and Zegers' series of lower bounds: `mu0` is alpha, `mu1` is
+  `lambda2`, and every further step uses higher powers of the covariances and is never below
+  the step before. Here the series is 0.761, 0.763, 0.764, 0.764: after `mu2` the third decimal
+  no longer moves, which is the usual picture.
+- `greatest_lower_bound()` gives the greatest lower bound (glb): the smallest reliability that
+  the covariance matrix allows when the errors are only taken to be uncorrelated. It looks for
+  the largest error variances (`unique_variances`) that leave a positive semidefinite
+  covariance matrix for the true scores. No bound computed from the covariance matrix alone
+  can be higher, so the bounds are ordered alpha ≤ `lambda2` ≤ `mu2` ≤ … ≤ glb, and `lambda4`,
+  `lambda5` and `lambda6` are not above the glb either: here 0.761, 0.763, 0.764 and a glb of
+  0.791 (`lambda4` is 0.786). `gap` is a proven limit on the numerical error of the value, and
+  `converged` says whether it came below the tolerance. Read the glb with care: in a sample it
+  overestimates the glb of the population, the more so with many items and few respondents.
+  With only the first 100 respondents of these data it is 0.846. With no more respondents than
+  items it is 1.
 - `revelle_beta()` gives Revelle's beta, the worst split-half coefficient: the smallest mean
   absolute correlation between two sets of items, over the mean absolute entry of the
   correlation matrix, across the splits of the items into two sets of any sizes. Read it next
@@ -426,6 +449,7 @@ Every exception flexpyctt raises on purpose derives from `FlexpycttError`, and e
   its bound).
 - `NotPositiveDefiniteWarning`: a correlation matrix (e.g. a pairwise polychoric matrix) was not
   positive definite and was smoothed, or a covariance matrix was singular (`guttman_lambda()`
-  then leaves `lambda6` undefined).
+  then leaves `lambda6` undefined, and `greatest_lower_bound()` sets the unique variances of
+  the linearly dependent items to 0).
 
 flexpyirt re-exports the same classes from `flexpyirt.errors`.

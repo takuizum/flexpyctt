@@ -11,7 +11,7 @@ Functions that draw random numbers take `rng` (an integer seed or a `numpy.rando
 [flexpyirt](https://takuizum.github.io/flexpyirt/) re-exports the names listed here under the same names, except `polychoric`:
 `flexpyirt.polychoric` is a JAX implementation of the same estimator.
 
-- [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult), [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult), [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult), [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`bayesian_reliability`](#bayesian_reliability), [`BayesianReliabilityResult`](#bayesianreliabilityresult), [`BayesianReliabilityPrior`](#bayesianreliabilityprior), [`distractor_analysis`](#distractor_analysis), [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`ordinal_logistic_dif`](#ordinal_logistic_dif), [`DIFResult`](#difresult), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult), [`flexpyctt.errors`](#flexpyctterrors)
+- [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult), [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult), [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult), [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`bayesian_reliability`](#bayesian_reliability), [`BayesianReliabilityResult`](#bayesianreliabilityresult), [`BayesianReliabilityPrior`](#bayesianreliabilityprior), [`tenberge_mu`](#tenberge_mu), [`TenBergeMuResult`](#tenbergemuresult), [`greatest_lower_bound`](#greatest_lower_bound), [`GreatestLowerBoundResult`](#greatestlowerboundresult), [`distractor_analysis`](#distractor_analysis), [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`ordinal_logistic_dif`](#ordinal_logistic_dif), [`DIFResult`](#difresult), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult), [`flexpyctt.errors`](#flexpyctterrors)
 
 ---
 
@@ -459,6 +459,12 @@ reliability, the more so with many items and few respondents. `lambda6` is NaN, 
 `NotPositiveDefiniteWarning`, when the covariance matrix is not positive definite. psych:
 `splitHalf(covar = TRUE)`, `guttman()`.
 
+The result also has `lambda5_prime`, psych's modification of $\lambda_5$ (`lambda.5p` of
+`guttman()`): $\lambda_5'=\lambda_1+\tfrac{k}{k-1}\,2\sqrt{\max_j\sum_{i\ne j}c_{ij}^2}/\sigma_X^2$.
+It is **not a lower bound to reliability**: for $k$ parallel items with reliability 1 it is
+$(k-1)/k+2/(k\sqrt{k-1})$, which is 1.5 for two items and 1.039 for four, and it can exceed
+the [greatest lower bound](#greatest_lower_bound). It is reported because psych reports it.
+
 ### `GuttmanResult`
 
 | Attribute | Type | Description |
@@ -469,6 +475,7 @@ reliability, the more so with many items and few respondents. `lambda6` is NaN, 
 | `max_split`, `min_split` | tuple of list[str] | The splits with the largest and smallest coefficient |
 | `n_splits`, `exhaustive` | int, bool | Splits examined, and whether they are all the distinct splits |
 | `n_items`, `n_obs` | int | Items and respondents used |
+| `lambda5_prime` | float | psych's $\lambda_5'$; not a lower bound, and not in `lambdas` |
 
 ### `revelle_beta`
 
@@ -728,6 +735,97 @@ those of Pfadt et al. (2022). The priors are on the scale of the item scores.
 | `factor_scale`, `factor_df` | $R_0$, $p_0$ | Inverse Wishart prior of the factor variance (defaults: $k$ and $k + 2$) |
 | `residual_shape`, `residual_rate` | $\alpha_0$, $\beta_0$ | Gamma prior of the residual precisions $\psi_j^{-1}$ |
 | `loading_mean`, `loading_scale` | $\lambda_0$, $h_0$ | Normal prior of the loadings, $N(\lambda_0, \psi_j h_0)$. A mean other than 0 removes the symmetry between the two signs of the factor: the posterior of omega can then have two modes, and a chain stays in the one it starts near |
+
+### `tenberge_mu`
+
+```text
+tenberge_mu(data, *, max_order=3, missing="pairwise") -> TenBergeMuResult
+```
+
+ten Berge and Zegers' (1978) series of lower bounds to the reliability of the total score. With
+$k$ items, the item covariance matrix $C$, $\sigma_X^2=\mathbf 1^\top C\mathbf 1$ and
+$p_h=\sum_{i\ne j}c_{ij}^{2^h}$,
+
+$$\mu_r=\frac{1}{\sigma_X^2}\Bigl(p_0+\bigl(p_1+\bigl(p_2+\dots+\bigl(p_{r-1}+
+\bigl(\tfrac{k}{k-1}p_r\bigr)^{1/2}\bigr)^{1/2}\dots\bigr)^{1/2}\bigr)^{1/2}\Bigr).$$
+
+$\mu_0$ is coefficient alpha, $\mu_1$ is Guttman's $\lambda_2$, and
+$\mu_0\le\mu_1\le\mu_2\le\dots$; none exceeds the
+[greatest lower bound](#greatest_lower_bound). The series gains little after $\mu_2$.
+
+| Argument | Default | Description |
+|---|---|---|
+| `max_order` | `3` | The largest $r$; the result holds $\mu_0,\dots,\mu_r$ |
+| `missing` | `"pairwise"` | `"pairwise"` or `"listwise"` |
+
+psych: `tenberge()` ($\mu_0$ to $\mu_3$).
+
+### `TenBergeMuResult`
+
+| Attribute | Type | Description |
+|---|---|---|
+| `mu` | Series | $\mu_0,\dots,\mu_r$, indexed `mu0` … `mu<r>` |
+| `n_items`, `n_obs` | int | Items and respondents used |
+
+### `greatest_lower_bound`
+
+```text
+greatest_lower_bound(data, *, missing="listwise", tolerance=1e-10,
+                     max_iter=500) -> GreatestLowerBoundResult
+```
+
+The greatest lower bound (glb) to the reliability of the total score. The reliability is
+$1-\sum_j\theta_j/\sigma_X^2$ for the unknown error variances $\theta_j$, and classical test
+theory restricts them only by $\theta_j\ge0$ and by a positive semidefinite covariance matrix
+of the true scores, $C-\operatorname{diag}(\boldsymbol\theta)$. The smallest reliability
+compatible with the item covariance matrix $C$ is therefore
+
+$$\mathrm{glb}=1-\frac{1}{\sigma_X^2}\max_{\mathbf u}\Bigl\{\sum_ju_j:\ C-\operatorname{diag}(\mathbf u)\succeq0,\ \mathbf u\ge\mathbf 0\Bigr\}$$
+
+(Jackson & Agunwamba, 1977; Bentler & Woodward, 1980; ten Berge, Snijders & Zegers, 1981):
+constrained minimum-trace factor analysis. No lower bound computed from $C$ alone
+($\lambda_1$–$\lambda_6$, alpha, $\mu_r$) is larger.
+
+| Argument | Default | Description |
+|---|---|---|
+| `missing` | `"listwise"` | `"listwise"`, or `"pairwise"` when the pairwise-complete covariance matrix is positive semidefinite (otherwise `SpecificationError`) |
+| `tolerance` | `1e-10` | Largest `gap` at which the iteration stops |
+| `max_iter` | `500` | Largest number of Newton steps |
+
+- **How it is solved.** The problem is a semidefinite programme. It is solved by a barrier
+  method: Newton steps on
+  $\sum_ju_j+\mu\log\det(C-\operatorname{diag}\mathbf u)+\mu\sum_j\log u_j$ for decreasing
+  $\mu$, on the items scaled to unit variance. Every iterate satisfies the constraints, and
+  each comes with a feasible point of the dual programme, whose value is an upper limit for
+  $\sum_ju_j$. `gap` is the distance between the two divided by $\sigma_X^2$, so the exact glb
+  lies between `glb - gap` and `glb`.
+- **Sampling bias.** The glb of a sample overestimates the glb of the population, because the
+  maximization capitalizes on chance. The bias grows with the number of items and shrinks
+  slowly with the number of respondents (Shapiro & ten Berge, 2000; ten Berge & Sočan, 2004);
+  with no more respondents than items the glb is 1. No bias correction is applied.
+- **Boundary solutions.** A unique variance near 0 (an item whose variance is all true
+  variance) or equal to the item's variance (an item uncorrelated with the others) is a
+  solution like any other and raises no warning.
+- **Singular covariance matrix.** With linearly dependent items the unique variances of the
+  items in a dependency are 0, the others are found from the rest of the problem, and a
+  `NotPositiveDefiniteWarning` is raised. A `ConvergenceWarning` is raised when `gap` did not
+  reach `tolerance`; the result then still holds a feasible solution and its gap.
+- **How it was checked.** Against psych's `glb.algebraic()`, which solves the same programme
+  with the R package Rcsdp, against a solution of the dual programme by another algorithm
+  written in base R, and against closed forms and the other bounds. psych's `glb.fa()` is an
+  approximation by factor analysis and gives other values.
+
+### `GreatestLowerBoundResult`
+
+| Attribute | Type | Description |
+|---|---|---|
+| `glb` | float | The greatest lower bound, $1-\sum_ju_j/\sigma_X^2$; the exact value is in `[glb - gap, glb]` |
+| `unique_variances` | Series | $\mathbf u$, one value per item: the largest error variances compatible with $C$ |
+| `gap` | float | Duality gap over $\sigma_X^2$: a proven limit on how far `glb` is above the exact value |
+| `min_eigenvalue` | float | Smallest eigenvalue of $C-\operatorname{diag}(\mathbf u)$ (0 or above, up to rounding) |
+| `converged` | bool | Whether `gap` reached `tolerance` |
+| `n_iter` | int | Newton steps taken |
+| `n_items`, `n_obs` | int | Items and respondents used |
 
 ### `distractor_analysis`
 
@@ -1132,4 +1230,5 @@ A boundary solution was reached (e.g. a correlation at 1 or a uniqueness at its 
 
 A correlation matrix (e.g. a pairwise polychoric matrix) was not positive definite and was smoothed
 to a positive definite matrix; or, from `guttman_lambda`, the item covariance matrix was singular
-and `lambda6` was not computed.
+and `lambda6` was not computed; or, from `greatest_lower_bound`, the item covariance matrix was
+singular and the unique variances of the linearly dependent items are 0.
