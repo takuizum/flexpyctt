@@ -20,7 +20,9 @@ call each one is in the [user guide](guide.md); arguments and results are in the
 | [`parallel_analysis()`](reference.md#parallel_analysis) | Parallel analysis: polychoric or Pearson correlations, PCA or SMC eigenvalues, permutation or normal reference data, quantile or mean rule | EFAtools |
 | [`velicer_map()`](reference.md#velicer_map) | Velicer's minimum average partial test, original and revised | psych, EFA.dimensions |
 | [`empirical_kaiser()`](reference.md#empirical_kaiser) | The empirical Kaiser criterion | EFAtools |
-| [`efa()`](reference.md#efa) | Unrotated exploratory factor analysis (ULS or ML) with fit indices | psych, EFAtools |
+| [`efa()`](reference.md#efa) | Exploratory factor analysis (ULS or ML) with fit indices; unrotated, or rotated by varimax, quartimax, oblimin, geomin or promax | psych, EFAtools, GPArotation |
+| [`factor_rotation()`](reference.md#factor_rotation) | Rotation of any loading matrix: varimax, quartimax, oblimin, geomin (gradient projection) and promax, with Kaiser normalization and random starts; pattern, structure and factor correlations | GPArotation, `stats::varimax`, psych, base R |
+| [`schmid_leiman()`](reference.md#schmid_leiman) | The Schmid–Leiman transformation of an oblique solution: loadings on a general factor and on group factors | psych |
 | [`hull()`](reference.md#hull) | The Hull method (CAF, CFI or RMSEA) | EFAtools |
 | [`comparison_data()`](reference.md#comparison_data) | Comparison data (Ruscio & Roche, 2012) | EFAtools |
 | [`detect()`](reference.md#detect), [`exploratory_detect()`](reference.md#exploratory_detect) | Conditional covariances and the DETECT, ASSI and RATIO indices of a given partition; the partition that maximizes DETECT, cross-validated | sirt |
@@ -47,6 +49,7 @@ call each one is in the [user guide](guide.md); arguments and results are in the
 | [`revelle_beta()`](reference.md#revelle_beta) | Revelle's beta, the worst split-half over splits of any sizes: exact up to 24 items, the HC-SVD search beyond | blox |
 | [`reliability_standard_errors()`](reference.md#reliability_standard_errors) | Distribution-free standard errors and Wald intervals of λ1, λ2, alpha and the Spearman–Brown coefficient, and of each item's item–rest correlation and alpha if deleted (van der Ark, 2025) | the R code of van der Ark (2025), lavaan |
 | [`bayesian_reliability()`](reference.md#bayesian_reliability) | Bayesian estimation of alpha, λ2, λ6 and omega (Pfadt et al., 2022): posterior means, credible intervals and draws, with R-hat and the effective sample size | Bayesrel, coda, base R, the numbers printed in Pfadt et al. (2022) |
+| [`hierarchical_omega()`](reference.md#hierarchical_omega) | Hierarchical omega (the share of the total-score variance due to a general factor) and omega total of a model with several factors, from a Schmid–Leiman solution; the same by group factor; the explained common variance | psych, GPArotation, lavaan |
 
 ## Conditional standard error of measurement
 

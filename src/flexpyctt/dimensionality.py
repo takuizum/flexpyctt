@@ -1311,7 +1311,7 @@ def schmid_leiman(
     FlexpycttWarning
         With two factors: the general factor is not identified.
     HeywoodWarning
-        If a second-order loading is at its bound.
+        If the uniqueness of a factor in the second-order model is at its bound.
     ConvergenceWarning
         If the second-order factor analysis did not converge.
 

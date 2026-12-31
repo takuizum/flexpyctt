@@ -2464,7 +2464,7 @@ def hierarchical_omega(
     NotPositiveDefiniteWarning
         If the correlation matrix was smoothed before the factor analysis.
     HeywoodWarning
-        If a uniqueness of the first-order solution or a second-order loading is at its bound.
+        If a uniqueness of the first-order or of the second-order solution is at its bound.
     ConvergenceWarning
         If the factor analysis, the rotation or the second-order factor analysis did not
         converge.
@@ -2474,8 +2474,8 @@ def hierarchical_omega(
     The coefficients depend on the number of factors, the estimator and the rotation, and a
     rotation may have several local minima (``n_starts``). :math:`\omega_h` is not a lower
     bound to reliability; :math:`\omega_t` is an estimate of the reliability of the total when
-    the factor model holds. Coefficient alpha lies between them when the items have group
-    factors (Zinbarg et al., 2005).
+    the factor model holds. With group factors, coefficient alpha is usually between the two
+    (Zinbarg et al., 2005).
 
     References
     ----------

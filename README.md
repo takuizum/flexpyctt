@@ -12,7 +12,7 @@ estimates IRT models. Installing flexpyirt installs flexpyctt as well; install f
 you do not fit models.
 
 - **Checked against R**: results are compared numerically with lavaan, psych, ltm, polycor,
-  EFAtools, EFA.dimensions, sirt, difR, csemTools, betafunctions, mirt, deltaPlotR, blox, coda, Bayesrel, Rcsdp, ordinal, MASS and VGAM (see
+  EFAtools, GPArotation, EFA.dimensions, sirt, difR, csemTools, betafunctions, mirt, deltaPlotR, blox, coda, Bayesrel, Rcsdp, ordinal, MASS and VGAM (see
   [accuracy and validation](https://takuizum.github.io/flexpyirt/accuracy/)).
 - **Light**: no compilation step and no 64-bit configuration.
 
@@ -66,7 +66,7 @@ results are reproducible.
 | Area | Functions |
 |---|---|
 | Correlations | `polychoric()` (polychoric / tetrachoric) |
-| Number of dimensions | `parallel_analysis()`, `velicer_map()`, `empirical_kaiser()`, `efa()`, `hull()`, `comparison_data()`, `detect()`, `exploratory_detect()`, `dimtest()` |
+| Number of dimensions | `parallel_analysis()`, `velicer_map()`, `empirical_kaiser()`, `efa()`, `factor_rotation()`, `schmid_leiman()`, `hull()`, `comparison_data()`, `detect()`, `exploratory_detect()`, `dimtest()` |
 | Classical item analysis | `score_responses()`, `item_analysis()`, `coefficient_alpha()`, `coefficient_omega()`, `distractor_analysis()` |
 | Reliability | `split_half()`, `guttman_lambda()`, `ten_berge_mu()`, `greatest_lower_bound()`, `revelle_beta()`, `reliability_standard_errors()`, `bayesian_reliability()` |
 | Conditional standard error of measurement | `conditional_sem()` (binomial, ANOVA, part-test, smoothing, compound binomial and bootstrap estimates; scale scores) |

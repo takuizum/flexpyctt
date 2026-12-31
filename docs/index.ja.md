@@ -8,7 +8,7 @@
 flexpyctt は、IRT モデルを推定する [flexpyirt](https://pypi.org/project/flexpyirt/) と対になるパッケージである。
 flexpyirt をインストールすると flexpyctt も入る。モデルを推定しない場合は flexpyctt だけをインストールすればよい。
 
-- **R と数値照合済み**: 結果を lavaan、psych、ltm、polycor、EFAtools、EFA.dimensions、sirt、difR、csemTools、betafunctions、mirt、deltaPlotR、blox、coda、Bayesrel、Rcsdp、ordinal、MASS、VGAM と数値で比べています
+- **R と数値照合済み**: 結果を lavaan、psych、ltm、polycor、EFAtools、GPArotation、EFA.dimensions、sirt、difR、csemTools、betafunctions、mirt、deltaPlotR、blox、coda、Bayesrel、Rcsdp、ordinal、MASS、VGAM と数値で比べています
   （[精度と検証](https://takuizum.github.io/flexpyirt/ja/accuracy/)）。
 - **軽い**: コンパイルも 64 ビットの設定も要らない。
 
@@ -58,7 +58,7 @@ print(pa.n_factors, velicer_map(pc).n_factors, empirical_kaiser(pc).n_factors)
 | 分野 | 関数 |
 |---|---|
 | 相関 | `polychoric()`（ポリコリック・テトラコリック相関） |
-| 次元数 | `parallel_analysis()`、`velicer_map()`、`empirical_kaiser()`、`efa()`、`hull()`、`comparison_data()`、`detect()`、`exploratory_detect()`、`dimtest()` |
+| 次元数 | `parallel_analysis()`、`velicer_map()`、`empirical_kaiser()`、`efa()`、`factor_rotation()`、`schmid_leiman()`、`hull()`、`comparison_data()`、`detect()`、`exploratory_detect()`、`dimtest()` |
 | 古典的項目分析 | `score_responses()`、`item_analysis()`、`coefficient_alpha()`、`coefficient_omega()`、`distractor_analysis()` |
 | 信頼性 | `split_half()`、`guttman_lambda()`、`ten_berge_mu()`、`greatest_lower_bound()`、`revelle_beta()`、`reliability_standard_errors()`、`bayesian_reliability()` |
 | 条件付き測定標準誤差 | `conditional_sem()`（二項、分散分析、部分テスト、平滑化、複合二項、ブートストラップによる推定。尺度得点） |
