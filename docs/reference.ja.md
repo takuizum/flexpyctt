@@ -722,7 +722,8 @@ $J$ 項目の合計得点 $x$ ごとの条件付き測定標準誤差（CSEM）:
 csemTools: `csemBinom()`, `csemFSG()`, `csemFeldtQualls()`, `csemMF()`, `csemThorndike()`、
 `csemBoots()`（$J/(J-1)$ を掛けないので、その CSEM は `"bootstrap"` の $\sqrt{(J-1)/J}$ 倍）、
 `scaleCSEM(method = "approx")`。`"compound_binomial"` は `csemStrong()` とは違う（`csemStrong()` は Lord の
-$k$ とは別の補正を計算する）。これと `"binomial"` は base R と照合している。
+$k$ とは別の補正を計算する）。$k$ は、合計得点の分散の分母を $N$ にしたときの betafunctions の `Lords.k()` の値である
+（`Lords.k()` の分母は $N-1$）。`"binomial"` は base R と照合している。
 
 ### `CSEMResult`
 

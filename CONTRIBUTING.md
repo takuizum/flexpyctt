@@ -42,7 +42,7 @@ flexpyctt is one of three related packages, each in its own repository with its 
 - Every change goes in through a PR. `main` and `develop` are protected by rulesets and cannot be
   merged into until CI (`test (3.12/3.13)`) and `pr-rules` pass.
 - The repository owner reviews PRs before merging them (no automatic merging).
-- Changes to numerical code must pass the agreement tests against R (lavaan, psych, ltm, polycor, EFAtools, EFA.dimensions, sirt, difR, csemTools, mirt, deltaPlotR, blox, coda, Bayesrel, ordinal, MASS, VGAM). The
+- Changes to numerical code must pass the agreement tests against R (lavaan, psych, ltm, polycor, EFAtools, EFA.dimensions, sirt, difR, csemTools, betafunctions, mirt, deltaPlotR, blox, coda, Bayesrel, ordinal, MASS, VGAM). The
   reference values are committed in `tests/reference/`; CI does not run R.
 
 ## Releases

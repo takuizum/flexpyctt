@@ -455,7 +455,9 @@ def conditional_sem(
     not remove the bias. ``scale_method="slope"`` is its ``scaleCSEM(method = "approx")``.
     csemTools' ``csemStrong`` does not use Lord's :math:`k` (it has
     :math:`\sum_jp_j(1-p_j)` where :math:`k` has :math:`J\,s_p^2`, and other divisors), so
-    ``"compound_binomial"`` differs from it.
+    ``"compound_binomial"`` differs from it. Lord's :math:`k` is that of betafunctions'
+    ``Lords.k`` when the variance of the total has the divisor :math:`N`; ``Lords.k`` itself
+    uses :math:`N-1`.
 
     References
     ----------

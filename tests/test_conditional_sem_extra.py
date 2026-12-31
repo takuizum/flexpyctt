@@ -1,6 +1,7 @@
 """Compound binomial and bootstrap CSEM and the CSEM of scale scores (V68).
 
-Against base R (enumeration and closed forms written from the formulas) and csemTools.
+Against base R (enumeration and closed forms written from the formulas), csemTools and
+betafunctions.
 """
 
 from __future__ import annotations
@@ -90,6 +91,26 @@ def test_two_term_distribution_has_the_variance_the_estimate_uses() -> None:
         assert probability.sum() == pytest.approx(1.0, abs=1e-12)
         assert block["mean"] == pytest.approx(j * zeta, abs=1e-12)
         assert block["variance"] == pytest.approx((j - 2 * k) * zeta * (1 - zeta), abs=1e-11)
+
+
+def test_lords_k_matches_betafunctions() -> None:
+    reference = _csemtools(CB, "betafunctions")
+    result = conditional_sem(BINARY, method="compound_binomial")
+    assert result.lord_k == pytest.approx(reference["k"], abs=1e-12)
+    # Lords.k() itself takes the variance of the total with divisor N - 1: the same formula,
+    # written with the reliability, gives its value.
+    j, total = result.n_items, BINARY.sum(axis=1)
+    variance = total.var(ddof=1)
+    d = total.mean() * (j - total.mean()) - variance
+    error = variance * (1 - CB["kr20"])
+    assert j * (d - (j - 1) * error) / (2 * (d + error)) == pytest.approx(
+        reference["k_sample_variance"], abs=1e-12
+    )
+    assert abs(reference["k_sample_variance"] - result.lord_k) < 0.02
+    # dcBinom() is the two-term distribution enumerated in base R.
+    for ours, theirs in zip(CB["distribution"], reference["distribution"], strict=True):
+        assert ours["zeta"] == theirs["zeta"]
+        np.testing.assert_allclose(ours["probability"], theirs["probability"], rtol=0, atol=1e-14)
 
 
 def test_compound_binomial_is_lord_for_equally_difficult_items() -> None:

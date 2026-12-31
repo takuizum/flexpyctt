@@ -10,27 +10,33 @@
 #   the condition that defines it, the closed-form limit of the bootstrap, a stratified
 #   bootstrap, the binomial scale-score procedure by enumeration, the slope of a conversion.
 # - csemTools 0.2.1 (CRAN): csemBoots() and scaleCSEM(method = "approx"); csemStrong() is
-#   recorded only to document that it differs. csemTools is not in the system library: install
-#   it into a private library and point R_LIBS at it, e.g.
+#   recorded only to document that it differs.
+# - betafunctions 2.0.0 (CRAN): Lords.k() and dcBinom(), for the compound binomial model.
+#   Lords.k() uses the variance of the total with divisor N - 1 and flexpyctt the divisor N
+#   (for which the KR-20 property is exact); both values are recorded.
+# Neither package is in the system library: install them into a private library and point
+# R_LIBS at it, e.g.
 #     R_LIBS=~/.local/share/flexpyctt/rlib Rscript validation/r/ctt_conditional_sem_extra_reference.R
-#   Without csemTools the script keeps the csemTools values of the existing JSON (or writes
-#   null, and the tests that need them are skipped) and regenerates everything else.
+#   Without a package the script keeps its values of the existing JSON (or writes null, and
+#   the tests that need them are skipped) and regenerates everything else.
 suppressMessages(library(jsonlite))
 
 OUT <- "tests/reference/v68_conditional_sem_extra.json"
 HAVE <- requireNamespace("csemTools", quietly = TRUE)
 if (HAVE) suppressMessages(library(csemTools))
+HAVE_BETA <- requireNamespace("betafunctions", quietly = TRUE)
 OLD <- if (file.exists(OUT)) fromJSON(OUT, simplifyVector = FALSE) else NULL
 DIGITS <- 12
 N_BOOT <- 20000
 
-# csemTools value, or the one already in the JSON when the package is absent.
-from_csemtools <- function(path, expr) {
-  if (HAVE) return(suppressWarnings(suppressMessages(expr)))
+# A package's value, or the one already in the JSON when the package is absent.
+from_package <- function(have, path, expr) {
+  if (have) return(suppressWarnings(suppressMessages(expr)))
   value <- OLD
   for (key in path) value <- if (is.null(value)) NULL else value[[key]]
   value
 }
+from_csemtools <- function(path, expr) from_package(HAVE, path, expr)
 
 simulate_binary <- function(n, n_items, seed) {
   set.seed(seed)
@@ -100,6 +106,18 @@ compound_binomial <- function(x) {
            variance = sum(scores^2 * h) - sum(scores * h)^2)
     })
   )
+  out$betafunctions <- from_package(HAVE_BETA, c("compound_binomial", "betafunctions"), {
+    n <- length(total)
+    # The same mean, and a sample variance equal to the variance of the total with divisor N.
+    rescaled <- mean(total) + (total - mean(total)) * sqrt((n - 1) / n)
+    list(
+      k_sample_variance = betafunctions::Lords.k(total, n_items, kr20),
+      k = betafunctions::Lords.k(rescaled, n_items, kr20),
+      distribution = lapply(c(0.2, 0.65), function(z) {
+        list(zeta = z, probability = betafunctions::dcBinom(scores, n_items, k, z))
+      })
+    )
+  })
   out$csemtools <- from_csemtools(c("compound_binomial", "csemtools"), {
     r <- csemStrong(x, score.type = "dich", digits = DIGITS, summary = TRUE)
     p <- colMeans(x)
@@ -274,7 +292,13 @@ out <- list(
   meta = list(
     case = "v68_conditional_sem_extra", converged = TRUE, r = R.version.string,
     csemTools = if (HAVE) as.character(packageVersion("csemTools")) else OLD$meta$csemTools,
-    csemTools_regenerated = HAVE
+    csemTools_regenerated = HAVE,
+    betafunctions = if (HAVE_BETA) {
+      as.character(packageVersion("betafunctions"))
+    } else {
+      OLD$meta$betafunctions
+    },
+    betafunctions_regenerated = HAVE_BETA
   ),
   data = list(
     binary = list(items = colnames(bin), scores = rows(bin)),

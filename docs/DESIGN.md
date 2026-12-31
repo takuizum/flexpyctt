@@ -553,7 +553,7 @@ own.
 | V65 | Distribution-free standard errors (van der Ark, 2025) of $\lambda_1$, $\lambda_2$, $\alpha$ and the Spearman–Brown coefficient, and per item of the item–rest correlation and alpha-if-deleted: simulated ordered items (6 items with 4 categories, $N=300$; 5 items with 5 categories and an uneven split, $N=150$), 8 binary items ($N=400$), and the three 0 / 1 items of Table 2 of the paper ($N=425$); a simulation of the standard errors and of coverage | the author's R functions (`seFunctions.R`, osf.io/y3bae); the two-step procedure in R with `numDeriv::jacobian()` (numDeriv 2016.8-1.1); lavaan 0.7.2 robust standard errors of defined parameters of a saturated model (`estimator = "MLM"`); the matrix of appendix F in base R | — |
 | V66 | Bayesian estimation of $\alpha$, $\lambda_2$, $\lambda_6$ and $\omega$ (Pfadt et al., 2022): the posterior scale matrix and degrees of freedom, the posterior distribution of the coefficients of the covariance matrix, the full conditional distributions and the output of the sampler for $\omega$, HPD and equal-tailed intervals, split-$\hat R$ and the effective sample size (simulated normal items: 6 items, $N=200$; simulated items with 5 categories: 5 items, $N=60$, and its first 30 rows; also with other priors); the Cavalini example of the paper from its printed covariance matrix ($N=828$); simulations of large-sample agreement and of coverage | base R (`rWishart()`, the formulas of the paper written out, a sampler for $\omega$ written from eqs. 10–13); coda 0.19-4.1 `HPDinterval()`, `effectiveSize()`; lavaan 0.7.2 `cfa()`; Bayesrel 0.8.0 `strel()` (99,000 draws per case; with LaplacesDemon 16.1.8); the numbers printed in the paper | — |
 | V67 | Ordinal logistic-regression DIF: the proportional-odds models $M_0$, $M_1$, $M_2$ of every item (thresholds, coefficients, standard errors, covariance, log-likelihood), likelihood-ratio and Wald statistics for both / uniform / non-uniform DIF, Nagelkerke and McKelvey–Zavoina $\Delta R^2$, purification (one to three steps, Holm / BH, another $\alpha$), user anchors, an external matching variable (simulated graded responses, 8 items: 3 categories with $N=700+350$; 4 categories scored 1, 2, 4, 7 with $N=600+600$; 5 categories without DIF, $N=450+250$; 5 categories with four DIF items, $N=800+500$) | ordinal 2025.12.29 `clm()`; MASS 7.3.65 `polr()`; VGAM 1.1.14 `vglm(cumulative(parallel = TRUE, reverse = TRUE))`, `R2latvar()`; DescTools `PseudoR2()`; difR 6.1.0 `difPolyLogistic()` | — |
-| V68 | Additions to the conditional standard error of measurement: Lord's compound binomial (strong true score) model ($k$, the CSEM at every score, the two-term distribution); the bootstrap over items without and with strata (20,000 replications); the CSEM, overall SEM and reliability of scale scores by the binomial procedure and by the slope (Feldt–Qualls approximation) with $C$ = 1, 2, 3 and the default, for a linear, a curved, a rounded and an S-shaped conversion; simulated 12-item 0 / 1 data ($N=400$) and 8-item 0–3 data ($N=300$) | base R written from the formulas (enumeration of the two-term distribution with $k$ as the root of its defining condition; the closed-form limit of the bootstrap and a stratified bootstrap; enumeration of the binomial distribution mapped through the conversion; the slope); csemTools 0.2.1 `csemBoots()`, `scaleCSEM(method = "approx")`; `csemStrong()` only to record that it differs | — |
+| V68 | Additions to the conditional standard error of measurement: Lord's compound binomial (strong true score) model ($k$, the CSEM at every score, the two-term distribution); the bootstrap over items without and with strata (20,000 replications); the CSEM, overall SEM and reliability of scale scores by the binomial procedure and by the slope (Feldt–Qualls approximation) with $C$ = 1, 2, 3 and the default, for a linear, a curved, a rounded and an S-shaped conversion; simulated 12-item 0 / 1 data ($N=400$) and 8-item 0–3 data ($N=300$) | betafunctions 2.0.0 `Lords.k()`, `dcBinom()`; base R written from the formulas (enumeration of the two-term distribution with $k$ as the root of its defining condition; the closed-form limit of the bootstrap and a stratified bootstrap; enumeration of the binomial distribution mapped through the conversion; the slope); csemTools 0.2.1 `csemBoots()`, `scaleCSEM(method = "approx")`; `csemStrong()` only to record that it differs | — |
 
 Notes on each case:
 
@@ -923,19 +923,25 @@ Notes on each case:
   `validation/r/ctt_conditional_sem_extra_reference.R` writes
   `tests/reference/v68_conditional_sem_extra.json`; `tests/test_conditional_sem_extra.py`
   compares. csemTools 0.2.1 (CRAN) is not in the system library: regenerating its values needs
-  it in a private library (`R_LIBS=~/.local/share/flexpyctt/rlib Rscript ...`); without it
-  the script keeps the csemTools values already in the JSON and regenerates the rest.
-  (1) **Compound binomial: base R only.** The script enumerates Lord's two-term distribution,
+  it in a private library (`R_LIBS=~/.local/share/flexpyctt/rlib Rscript ...`), and the same
+  holds for betafunctions 2.0.0 (CRAN); without a package the script keeps its values already
+  in the JSON and regenerates the rest. (1) **Compound binomial: betafunctions and base R.**
+  Lord's $k$ agrees to $10^{-12}$ with `betafunctions::Lords.k()` given KR-20, once the
+  variance of the total has the same divisor: `Lords.k()` uses $N-1$ and flexpyctt $N$ (for
+  which the KR-20 property is exact; §11), so the script passes it the totals shrunk towards
+  their mean by $\sqrt{(N-1)/N}$. On the totals as they are `Lords.k()` gives 1.1021 against
+  1.1161, and the test reproduces that value too from the formula with the divisor $N-1$.
+  `dcBinom()` equals the two-term distribution enumerated in base R to $10^{-14}$, which
+  settles its sign. Independently of the closed form, the script enumerates Lord's two-term distribution,
   finds $k$ as the root (`uniroot`) of "mean error variance of the model = error variance of
   KR-20", with $E[\zeta(1-\zeta)]$ identified from $E[X(J-X)]$ by enumeration, and takes the
   factor from the enumerated variance; none of this uses the closed form of $k$. $k$ and the
   CSEM agree to $10^{-11}$. `csemStrong()` is **not** a reference: it returns Lord's value
   times $1-J(J-1)\tilde s_p^2/[\bar X(J-\bar X)-\tilde\sigma_X^2-\sum_jp_jq_j]$ (factor 0.782
   against 0.814 on these data), which the test reproduces to its 12 printed decimals and
-  asserts to differ. No R package was found, among those installed, that computes Lord's $k$;
-  the package betafunctions (Lord's $k$ and the four-parameter beta true-score distribution
-  for the Hanson–Brennan procedure) would be the reference to add, with the owner's approval.
-  No published worked example could be reconstructed. (2) **Bootstrap.** With 20,000
+  asserts to differ. betafunctions was installed with the owner's approval (2026-12-31); it
+  has Lord's $k$ and the distribution but no CSEM, so the last step (Lord's unbiased estimate
+  times $1-2k/J$) is compared with base R only. No published worked example could be reconstructed. (2) **Bootstrap.** With 20,000
   replications the CSEM is within 2% (about four Monte Carlo standard errors; observed at most
   0.5%) of the closed-form limit $\sum_hJ_hs^2_{ph}$ computed in base R, without and with
   strata, and within 5% of a base R stratified bootstrap of 4,000 replications; `csemBoots()`
@@ -951,7 +957,7 @@ Notes on each case:
   takes the ends of the table as the ends of the conversion, so for the ordered items it is
   compared with the conversion over the observed range. `scaleCSEM(method = "polym")` needs
   the package scam and is not compared (the polynomial version is not implemented).
-  The 66 tests take about 1 second.
+  The 67 tests take about 1 second.
 
 ## 11. Conditional standard error of measurement (`conditional_sem()`, `CSEMResult`; V58, V68)
 
@@ -1039,7 +1045,10 @@ $1-J(J-1)\tilde s_p^2/[\bar X(J-\bar X)-\tilde\sigma_X^2-\sum_jp_j(1-p_j)]$, wit
 divisors $J-1$ and $N-1$ in $\tilde s_p^2$ and $\tilde\sigma_X^2$ and with $\sum_jp_jq_j$
 where Lord's $k$ has $J\,s_p^2$ (established from its output and its `summary`, not from its
 source). That value does not make the model reproduce KR-20, so flexpyctt does not follow it,
-and `csemStrong()` is not the reference for this method (§10). Its binomial-equivalent scores
+and `csemStrong()` is not the reference for this method (§10). (g) **Divisor of
+$\sigma_X^2$**: betafunctions' `Lords.k()` computes the same $k$ with the variance of the total
+taken with divisor $N-1$; flexpyctt keeps $N$, as in `"keats"`, so that the KR-20 property is
+exact. The two differ by a factor of order $1/N$. Its binomial-equivalent scores
 for ordered items (`score.type = "poly"`) are not implemented either: the model is for 0 / 1
 items.
 

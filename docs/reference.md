@@ -792,8 +792,9 @@ With `scale`, a raw-to-scale conversion $s(x)$, the table also has the CSEM of t
 csemTools: `csemBinom()`, `csemFSG()`, `csemFeldtQualls()`, `csemMF()`, `csemThorndike()`,
 `csemBoots()` (which does not apply $J/(J-1)$: its CSEM is $\sqrt{(J-1)/J}$ times
 `"bootstrap"`) and `scaleCSEM(method = "approx")`. `"compound_binomial"` is not
-`csemStrong()`, which computes another correction than Lord's $k$; it and `"binomial"` are
-checked against base R.
+`csemStrong()`, which computes another correction than Lord's $k$: its $k$ is that of
+betafunctions' `Lords.k()` with the variance of the total taken with divisor $N$ (`Lords.k()`
+uses $N-1$). `"binomial"` is checked against base R.
 
 ### `CSEMResult`
 
