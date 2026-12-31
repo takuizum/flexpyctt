@@ -49,10 +49,13 @@ from flexpyctt.item_analysis import (
 )
 from flexpyctt.measurement_error import CSEMResult, conditional_sem
 from flexpyctt.reliability import (
+    BayesianReliabilityPrior,
+    BayesianReliabilityResult,
     GuttmanResult,
     ReliabilitySEResult,
     RevelleBetaResult,
     SplitHalfResult,
+    bayesian_reliability,
     guttman_lambda,
     reliability_standard_errors,
     revelle_beta,
@@ -66,6 +69,8 @@ except PackageNotFoundError:  # pragma: no cover - only when running from an unb
 
 __all__ = [
     "AlphaResult",
+    "BayesianReliabilityPrior",
+    "BayesianReliabilityResult",
     "CSEMResult",
     "ComparisonDataResult",
     "DIFResult",
@@ -85,6 +90,7 @@ __all__ = [
     "RevelleBetaResult",
     "SplitHalfResult",
     "__version__",
+    "bayesian_reliability",
     "coefficient_alpha",
     "coefficient_omega",
     "comparison_data",

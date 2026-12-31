@@ -4,15 +4,16 @@ Split-half reliability for a given split (:func:`split_half`), Guttman's six low
 (:func:`guttman_lambda`), with the best, worst and average split-half coefficient, Revelle's
 beta (:func:`revelle_beta`), the worst split-half coefficient over splits of any sizes on the
 item correlation matrix, and distribution-free standard errors of lambda 1, lambda 2, alpha
-and the Spearman-Brown coefficient (:func:`reliability_standard_errors`). Coefficients alpha
-and omega are in :mod:`flexpyctt.item_analysis`. NumPy / SciPy / pandas only.
+and the Spearman-Brown coefficient (:func:`reliability_standard_errors`), and Bayesian
+estimation of alpha, lambda 2, lambda 6 and omega (:func:`bayesian_reliability`). Coefficients
+alpha and omega are in :mod:`flexpyctt.item_analysis`. NumPy / SciPy / pandas only.
 """
 
 from __future__ import annotations
 
 import warnings
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import combinations
 from math import comb
 from typing import Literal
@@ -21,7 +22,12 @@ import numpy as np
 import pandas as pd
 from scipy.special import ndtri
 
-from flexpyctt.errors import FlexpycttWarning, NotPositiveDefiniteWarning, SpecificationError
+from flexpyctt.errors import (
+    ConvergenceWarning,
+    FlexpycttWarning,
+    NotPositiveDefiniteWarning,
+    SpecificationError,
+)
 from flexpyctt.item_analysis import (
     MissingRule,
     _apply_missing_rule,
@@ -31,10 +37,13 @@ from flexpyctt.item_analysis import (
 )
 
 __all__ = [
+    "BayesianReliabilityPrior",
+    "BayesianReliabilityResult",
     "GuttmanResult",
     "ReliabilitySEResult",
     "RevelleBetaResult",
     "SplitHalfResult",
+    "bayesian_reliability",
     "guttman_lambda",
     "reliability_standard_errors",
     "revelle_beta",
@@ -49,6 +58,15 @@ _SPARSE_MAX_ITER = 500
 _SPARSE_TOL = 1e-8
 _SE_COLUMNS = ["estimate", "se", "lower", "upper"]
 _SE_ZERO = 1e-10
+
+BayesianCoefficient = Literal["alpha", "lambda2", "lambda6", "omega"]
+CredibleInterval = Literal["hpd", "equal_tailed"]
+
+_BAYES_COEFFICIENTS = ("alpha", "lambda2", "lambda6", "omega")
+_CREDIBLE_INTERVALS = ("hpd", "equal_tailed")
+_DRAW_CHUNK = 4096
+_RHAT_LIMIT = 1.1
+_SCALE_CONDITION = 1e-9
 
 
 def _covariance(
@@ -977,6 +995,667 @@ def reliability_standard_errors(
             [name for name, first in zip(names, in_first, strict=True) if not first],
         ),
         confidence_level=float(confidence_level),
+        n_items=k,
+        n_obs=int(n),
+    )
+
+
+# --------------------------------------------------------------------------------------------
+# Bayesian estimation
+# --------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class BayesianReliabilityPrior:
+    r"""Prior distributions of :func:`bayesian_reliability` (Pfadt et al., 2022).
+
+    The defaults are those of the paper. The priors are on the scale of the item scores.
+
+    Attributes
+    ----------
+    covariance_scale : float or numpy.ndarray, default 1e-10
+        Scale matrix :math:`\Psi` of the inverse Wishart prior of the item covariance matrix;
+        a number :math:`c` means :math:`cI_k`. The default is the paper's
+        :math:`(\kappa_0^{-1}I_k)^{-1}`.
+    covariance_df : float, optional
+        Its degrees of freedom :math:`\nu_0`, above :math:`k-1`. Default: the number of items
+        :math:`k`.
+    mean : float or numpy.ndarray, default 0.0
+        Prior means :math:`\boldsymbol\mu_0` of the items (a number, or one value per item).
+    mean_precision : float, default 1e-10
+        :math:`\kappa_0`, the weight of the prior means in units of respondents.
+    factor_scale : float, optional
+        Scale :math:`R_0` of the inverse Wishart prior of the factor variance. Default:
+        :math:`k`.
+    factor_df : float, optional
+        Its degrees of freedom :math:`p_0`. Default: :math:`k+2`.
+    residual_shape, residual_rate : float, default 2.0 and 1.0
+        Shape :math:`\alpha_0` and rate :math:`\beta_0` of the gamma prior of the residual
+        precisions :math:`\psi_j^{-1}`.
+    loading_mean : float or numpy.ndarray, default 0.0
+        Prior mean :math:`\lambda_0` of the loadings (a number, or one value per item). A
+        value other than 0 removes the symmetry between the two signs of the factor: the
+        posterior distribution of omega can then have two modes, and a chain stays in the one
+        it starts near.
+    loading_scale : float, default 1.0
+        :math:`h_0`: the prior variance of loading :math:`j` is :math:`\psi_jh_0`.
+    """
+
+    covariance_scale: float | np.ndarray = 1e-10
+    covariance_df: float | None = None
+    mean: float | np.ndarray = 0.0
+    mean_precision: float = 1e-10
+    factor_scale: float | None = None
+    factor_df: float | None = None
+    residual_shape: float = 2.0
+    residual_rate: float = 1.0
+    loading_mean: float | np.ndarray = 0.0
+    loading_scale: float = 1.0
+
+
+@dataclass(frozen=True)
+class BayesianReliabilityResult:
+    r"""Result of :func:`bayesian_reliability`.
+
+    Attributes
+    ----------
+    table : pandas.DataFrame
+        One row per coefficient with the posterior ``mean``, ``median`` and standard deviation
+        (``sd``) and the limits ``lower`` and ``upper`` of the credible interval.
+    diagnostics : pandas.DataFrame
+        One row per coefficient: split-:math:`\hat R` (``rhat``), the effective sample size
+        (``ess``) and the Monte Carlo standard error of the posterior mean (``mcse``).
+    draws : pandas.DataFrame
+        The posterior draws: one column per coefficient, rows indexed by ``chain`` and
+        ``draw``.
+    prior : BayesianReliabilityPrior
+        The priors used, with the defaults filled in (``covariance_scale`` as a matrix, ``mean``
+        and ``loading_mean`` as vectors).
+    posterior_scale : pandas.DataFrame
+        Scale matrix :math:`\Psi_n` of the inverse Wishart posterior of the covariance matrix.
+    posterior_df : float
+        Its degrees of freedom :math:`\nu_n`.
+    credible_level : float
+        Level of the credible intervals.
+    interval : str
+        ``"hpd"`` or ``"equal_tailed"``.
+    n_chains, n_draws, n_burn_in, thin : int
+        Chains, draws kept per chain, and the burn-in and thinning of the sampler for omega.
+    n_items : int
+        Number of items.
+    n_obs : int
+        Respondents used (complete rows).
+    """
+
+    table: pd.DataFrame
+    diagnostics: pd.DataFrame
+    draws: pd.DataFrame
+    prior: BayesianReliabilityPrior
+    posterior_scale: pd.DataFrame
+    posterior_df: float
+    credible_level: float
+    interval: str
+    n_chains: int
+    n_draws: int
+    n_burn_in: int
+    thin: int
+    n_items: int
+    n_obs: int
+
+    def probability(
+        self, coefficient: str, *, lower: float = -np.inf, upper: float = np.inf
+    ) -> float:
+        """Posterior probability that ``coefficient`` lies between ``lower`` and ``upper``.
+
+        The share of the draws strictly between the two values; with the defaults one side is
+        open, so ``probability("alpha", lower=0.8)`` is the probability that alpha exceeds 0.8.
+        """
+        if coefficient not in self.draws.columns:
+            raise SpecificationError(
+                f"coefficient must be one of {list(self.draws.columns)}, got {coefficient!r}."
+            )
+        if not lower < upper:
+            raise SpecificationError(f"lower must be below upper, got {lower!r} and {upper!r}.")
+        values = self.draws[coefficient].to_numpy(dtype=np.float64)
+        return float(np.mean((values > lower) & (values < upper)))
+
+
+def _positive(value: float | None, name: str, *, default: float | None = None) -> float:
+    """``value`` (or ``default``) as a positive finite float."""
+    chosen = default if value is None else value
+    try:
+        out = float(chosen)  # type: ignore[arg-type]
+    except (TypeError, ValueError) as exc:
+        raise SpecificationError(f"prior.{name} must be a number, got {chosen!r}.") from exc
+    if not (np.isfinite(out) and out > 0.0):
+        raise SpecificationError(f"prior.{name} must be positive, got {chosen!r}.")
+    return out
+
+
+def _per_item(value: float | np.ndarray, name: str, k: int) -> np.ndarray:
+    """Return a number or one value per item as a finite ``(k,)`` array."""
+    try:
+        out = np.array(np.broadcast_to(np.asarray(value, dtype=np.float64), (k,)))
+    except (TypeError, ValueError) as exc:
+        raise SpecificationError(
+            f"prior.{name} must be a number or one value per item ({k})."
+        ) from exc
+    if not np.all(np.isfinite(out)):
+        raise SpecificationError(f"prior.{name} must be finite.")
+    return out
+
+
+def _resolve_prior(prior: BayesianReliabilityPrior | None, k: int) -> BayesianReliabilityPrior:
+    """Return the priors with the paper's defaults filled in and the arrays in full shape."""
+    given = BayesianReliabilityPrior() if prior is None else prior
+    if not isinstance(given, BayesianReliabilityPrior):
+        raise SpecificationError(
+            f"prior must be a BayesianReliabilityPrior, got {type(given).__name__}."
+        )
+    try:
+        raw_scale = np.asarray(given.covariance_scale, dtype=np.float64)
+    except (TypeError, ValueError) as exc:
+        raise SpecificationError("prior.covariance_scale must be a number or a matrix.") from exc
+    if raw_scale.ndim == 0:
+        scale = _positive(float(raw_scale), "covariance_scale") * np.eye(k)
+    else:
+        if raw_scale.shape != (k, k) or not np.all(np.isfinite(raw_scale)):
+            raise SpecificationError(
+                f"prior.covariance_scale must be a positive number or a finite {k} x {k} matrix."
+            )
+        if not np.allclose(raw_scale, raw_scale.T, rtol=1e-10, atol=0.0):
+            raise SpecificationError("prior.covariance_scale must be symmetric.")
+        scale = (raw_scale + raw_scale.T) / 2.0
+        if not np.linalg.eigvalsh(scale)[0] > 0.0:
+            raise SpecificationError("prior.covariance_scale must be positive definite.")
+    covariance_df = _positive(given.covariance_df, "covariance_df", default=float(k))
+    if not covariance_df > k - 1:
+        raise SpecificationError(
+            f"prior.covariance_df must be above the number of items minus 1 ({k - 1}), got "
+            f"{covariance_df!r}."
+        )
+    mean_precision = float(given.mean_precision)
+    if not (np.isfinite(mean_precision) and mean_precision >= 0.0):
+        raise SpecificationError(
+            f"prior.mean_precision must not be negative, got {given.mean_precision!r}."
+        )
+    return BayesianReliabilityPrior(
+        covariance_scale=scale,
+        covariance_df=covariance_df,
+        mean=_per_item(given.mean, "mean", k),
+        mean_precision=mean_precision,
+        factor_scale=_positive(given.factor_scale, "factor_scale", default=float(k)),
+        factor_df=_positive(given.factor_df, "factor_df", default=float(k + 2)),
+        residual_shape=_positive(given.residual_shape, "residual_shape"),
+        residual_rate=_positive(given.residual_rate, "residual_rate"),
+        loading_mean=_per_item(given.loading_mean, "loading_mean", k),
+        loading_scale=_positive(given.loading_scale, "loading_scale"),
+    )
+
+
+def _posterior_scale(values: np.ndarray, prior: BayesianReliabilityPrior) -> np.ndarray:
+    r""":math:`\Psi_n=\Psi+S+\frac{\kappa_0n}{\kappa_0+n}(\bar x-\mu_0)(\bar x-\mu_0)^\top`."""
+    n = values.shape[0]
+    mean = values.mean(axis=0)
+    centred = values - mean
+    shift = mean - np.asarray(prior.mean, dtype=np.float64)
+    kappa = prior.mean_precision
+    scale = (
+        np.asarray(prior.covariance_scale, dtype=np.float64)
+        + centred.T @ centred
+        + kappa * n / (kappa + n) * np.outer(shift, shift)
+    )
+    out: np.ndarray = (scale + scale.T) / 2.0
+    return out
+
+
+def _inverse_wishart_draws(
+    scale_root: np.ndarray, df: float, size: int, rng: np.random.Generator
+) -> tuple[np.ndarray, np.ndarray]:
+    r"""Draws of :math:`\Sigma\sim W^{-1}(LL^\top,\nu)` and the diagonals of :math:`\Sigma^{-1}`.
+
+    With the lower-triangular Bartlett factor :math:`A` of a :math:`W(I,\nu)` matrix
+    (:math:`A_{ii}^2\sim\chi^2_{\nu-i+1}`, standard normal below the diagonal),
+    :math:`\Sigma^{-1}=(A^\top L^{-1})^\top(A^\top L^{-1})` and
+    :math:`\Sigma=(LA^{-\top})(LA^{-\top})^\top`. ``scale_root`` is :math:`L`.
+    """
+    k = scale_root.shape[0]
+    rows, cols = np.tril_indices(k, -1)
+    diagonal = np.arange(k)
+    factor = np.zeros((size, k, k))
+    factor[:, diagonal, diagonal] = np.sqrt(rng.chisquare(df - diagonal, size=(size, k)))
+    factor[:, rows, cols] = rng.standard_normal((size, rows.size))
+    root = scale_root @ np.swapaxes(np.linalg.inv(factor), -1, -2)
+    inverse_root = np.swapaxes(factor, -1, -2) @ np.linalg.inv(scale_root)
+    sigma: np.ndarray = root @ np.swapaxes(root, -1, -2)
+    precision_diagonal: np.ndarray = np.sum(inverse_root**2, axis=-2)
+    return sigma, precision_diagonal
+
+
+def _covariance_coefficients(
+    sigma: np.ndarray, precision_diagonal: np.ndarray, coefficients: Sequence[str]
+) -> dict[str, np.ndarray]:
+    """Alpha, lambda 2 and lambda 6 of each covariance matrix of a ``(D, k, k)`` stack."""
+    k = sigma.shape[-1]
+    total = sigma.sum(axis=(-1, -2))
+    item_variances = np.diagonal(sigma, axis1=-2, axis2=-1)
+    lambda1 = 1.0 - item_variances.sum(axis=-1) / total
+    out: dict[str, np.ndarray] = {}
+    if "alpha" in coefficients:
+        out["alpha"] = k / (k - 1) * lambda1
+    if "lambda2" in coefficients:
+        off = np.sum(sigma**2, axis=(-1, -2)) - np.sum(item_variances**2, axis=-1)
+        out["lambda2"] = lambda1 + np.sqrt(k / (k - 1) * np.maximum(off, 0.0)) / total
+    if "lambda6" in coefficients:
+        out["lambda6"] = 1.0 - np.sum(1.0 / precision_diagonal, axis=-1) / total
+    return out
+
+
+def _draw_factor_scores(
+    centred: np.ndarray,
+    loadings: np.ndarray,
+    residual: np.ndarray,
+    factor_variance: np.ndarray,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    r"""Factor scores of every chain, ``(chains, n)`` (Pfadt et al., 2022, eq. 10).
+
+    :math:`f_i\sim N(v\sum_j\lambda_jx_{ij}/\psi_j,\,v)` with
+    :math:`v=(\phi^{-1}+\sum_j\lambda_j^2/\psi_j)^{-1}`; not yet standardized.
+    """
+    variance = 1.0 / (1.0 / factor_variance + np.sum(loadings**2 / residual, axis=1))
+    mean = variance[:, None] * ((loadings / residual) @ centred.T)
+    out: np.ndarray = mean + np.sqrt(variance)[:, None] * rng.standard_normal(mean.shape)
+    return out
+
+
+def _draw_factor_variance(
+    scores: np.ndarray, prior: BayesianReliabilityPrior, rng: np.random.Generator
+) -> np.ndarray:
+    r""":math:`\phi\sim W^{-1}(\mathbf f^\top\mathbf f+R_0,\,n+p_0)` per chain (eq. 11).
+
+    In one dimension this is an inverse gamma distribution with shape :math:`(n+p_0)/2` and
+    scale :math:`(\mathbf f^\top\mathbf f+R_0)/2`.
+    """
+    assert prior.factor_scale is not None and prior.factor_df is not None
+    scale = (np.sum(scores**2, axis=1) + prior.factor_scale) / 2.0
+    shape = (scores.shape[1] + prior.factor_df) / 2.0
+    out: np.ndarray = scale / rng.gamma(shape, size=scale.shape)
+    return out
+
+
+def _draw_residuals_and_loadings(
+    centred: np.ndarray,
+    scores: np.ndarray,
+    factor_variance: np.ndarray,
+    prior: BayesianReliabilityPrior,
+    rng: np.random.Generator,
+) -> tuple[np.ndarray, np.ndarray]:
+    r"""Residual variances and loadings of every chain, ``(chains, k)`` each (eqs. 12-13).
+
+    With :math:`a=(h_0^{-1}+\mathbf f^\top\mathbf f)^{-1}` and
+    :math:`m_j=a(\lambda_0/h_0+\mathbf f^\top\mathbf x_j)`,
+    :math:`\psi_j^{-1}\sim\Gamma(n/2+\alpha_0,\beta_j)` with rate
+    :math:`\beta_j=\beta_0+\tfrac12(\mathbf x_j^\top\mathbf x_j-m_j^2/a+\lambda_0^2/h_0)`, and
+    then :math:`\lambda_j\sim N(m_j\sqrt\phi,\,\psi_ja)`.
+    """
+    n = centred.shape[0]
+    h0 = prior.loading_scale
+    prior_mean = np.asarray(prior.loading_mean, dtype=np.float64)
+    a = 1.0 / (1.0 / h0 + np.sum(scores**2, axis=1))[:, None]
+    m = a * (prior_mean / h0 + scores @ centred)
+    rate = prior.residual_rate + 0.5 * (np.sum(centred**2, axis=0) - m**2 / a + prior_mean**2 / h0)
+    residual: np.ndarray = rate / rng.gamma(n / 2.0 + prior.residual_shape, size=rate.shape)
+    loadings: np.ndarray = m * np.sqrt(factor_variance)[:, None] + np.sqrt(
+        residual * a
+    ) * rng.standard_normal(rate.shape)
+    return residual, loadings
+
+
+def _omega_draws(
+    centred: np.ndarray,
+    prior: BayesianReliabilityPrior,
+    n_chains: int,
+    n_draws: int,
+    n_burn_in: int,
+    thin: int,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """``(n_chains, n_draws)`` draws of omega from the sampler of Pfadt et al. (2022).
+
+    Starting values come from the priors. One sweep: factor scores (divided by their standard
+    deviation), factor variance, residual variances, loadings.
+    """
+    assert prior.factor_scale is not None and prior.factor_df is not None
+    k = centred.shape[1]
+    factor_variance = (prior.factor_scale / 2.0) / rng.gamma(prior.factor_df / 2.0, size=n_chains)
+    residual = prior.residual_rate / rng.gamma(prior.residual_shape, size=(n_chains, k))
+    loadings = np.asarray(prior.loading_mean, dtype=np.float64) + np.sqrt(
+        residual * prior.loading_scale
+    ) * rng.standard_normal((n_chains, k))
+    out = np.empty((n_chains, n_draws))
+    for sweep in range(n_burn_in + n_draws * thin):
+        scores = _draw_factor_scores(centred, loadings, residual, factor_variance, rng)
+        scores /= scores.std(axis=1, ddof=1)[:, None]
+        factor_variance = _draw_factor_variance(scores, prior, rng)
+        residual, loadings = _draw_residuals_and_loadings(
+            centred, scores, factor_variance, prior, rng
+        )
+        kept = sweep - n_burn_in + 1
+        if kept > 0 and kept % thin == 0:
+            common = loadings.sum(axis=1) ** 2
+            out[:, kept // thin - 1] = common / (common + residual.sum(axis=1))
+    return out
+
+
+def _hpd_interval(sorted_draws: np.ndarray, level: float) -> tuple[float, float]:
+    r"""Shortest :math:`[x_{(i)},x_{(i+g)}]` with :math:`g` the integer nearest to :math:`cN`.
+
+    A half is rounded to the even integer; of several shortest intervals the first is taken.
+    """
+    size = sorted_draws.shape[0]
+    gap = min(max(round(level * size), 1), size - 1)
+    start = int(np.argmin(sorted_draws[gap:] - sorted_draws[: size - gap]))
+    return float(sorted_draws[start]), float(sorted_draws[start + gap])
+
+
+def _split_chains(chains: np.ndarray) -> np.ndarray:
+    """Each chain cut into its first and last half (the middle draw of an odd length is left)."""
+    half = chains.shape[1] // 2
+    return np.concatenate([chains[:, :half], chains[:, chains.shape[1] - half :]], axis=0)
+
+
+def _rhat_and_ess(chains: np.ndarray) -> tuple[float, float]:
+    r"""Split-:math:`\hat R` and effective sample size (Gelman et al., 2013, §11.4-11.5).
+
+    For the :math:`m` half chains of length :math:`n`, with between-chain variance :math:`B`
+    and mean within-chain variance :math:`W`,
+
+    .. math::
+        \widehat{\operatorname{var}}^+=\frac{n-1}{n}W+\frac1nB,\qquad
+        \hat R=\sqrt{\widehat{\operatorname{var}}^+/W},\qquad
+        \hat\rho_t=1-\frac{V_t}{2\,\widehat{\operatorname{var}}^+},\qquad
+        n_{\mathrm{eff}}=\frac{mn}{1+2\sum_{t=1}^T\hat\rho_t},
+
+    where :math:`V_t` is the mean squared difference of draws :math:`t` apart and :math:`T` is
+    the first odd lag with :math:`\hat\rho_{T+1}+\hat\rho_{T+2}<0` (or the last lag for which
+    both exist). Both are NaN when the half chains have fewer than two draws or do not vary.
+    """
+    split = _split_chains(chains)
+    m, n = split.shape
+    if n < 2:
+        return float("nan"), float("nan")
+    within = float(np.mean(np.var(split, axis=1, ddof=1)))
+    between = n * float(np.var(split.mean(axis=1), ddof=1))
+    if not within > 0.0:
+        return float("nan"), float("nan")
+    total = (n - 1) / n * within + between / n
+
+    def autocorrelation(lag: int) -> float:
+        difference = split[:, lag:] - split[:, : n - lag]
+        return float(1.0 - np.mean(difference**2) / (2.0 * total))
+
+    accumulated = 0.0
+    lag = 1
+    while lag <= n - 1:
+        accumulated += autocorrelation(lag)
+        if lag % 2 == 1 and (
+            lag + 2 > n - 1 or autocorrelation(lag + 1) + autocorrelation(lag + 2) < 0.0
+        ):
+            break
+        lag += 1
+    return float(np.sqrt(total / within)), m * n / (1.0 + 2.0 * accumulated)
+
+
+def bayesian_reliability(
+    data: pd.DataFrame | np.ndarray,
+    *,
+    coefficients: Sequence[BayesianCoefficient] = ("alpha", "lambda2", "omega"),
+    n_draws: int = 1000,
+    n_chains: int = 4,
+    n_burn_in: int = 200,
+    thin: int = 1,
+    credible_level: float = 0.95,
+    interval: CredibleInterval = "hpd",
+    missing: Literal["listwise"] = "listwise",
+    prior: BayesianReliabilityPrior | None = None,
+    rng: np.random.Generator | int | None = None,
+) -> BayesianReliabilityResult:
+    r"""Bayesian estimation of single-test reliability coefficients (Pfadt et al., 2022).
+
+    Posterior draws, posterior means and credible intervals of coefficient alpha, Guttman's
+    :math:`\lambda_2` and :math:`\lambda_6`, and McDonald's omega of a one-factor model. The
+    item scores are taken to be multivariate normal.
+
+    **Alpha,** :math:`\lambda_2` **and** :math:`\lambda_6` are functions of the item
+    covariance matrix :math:`\Sigma`. With the normal-inverse-Wishart prior
+    :math:`(\boldsymbol\mu,\Sigma)\sim NW^{-1}(\boldsymbol\mu_0,\kappa_0,\Psi,\nu_0)`, :math:`n`
+    respondents, item means :math:`\bar{\mathbf x}` and
+    :math:`S=\sum_i(\mathbf x_i-\bar{\mathbf x})(\mathbf x_i-\bar{\mathbf x})^\top`,
+
+    .. math::
+        \Sigma\mid X\sim W^{-1}(\Psi_n,\nu_n),\qquad
+        \Psi_n=\Psi+S+\frac{\kappa_0n}{\kappa_0+n}
+        (\bar{\mathbf x}-\boldsymbol\mu_0)(\bar{\mathbf x}-\boldsymbol\mu_0)^\top,\qquad
+        \nu_n=\nu_0+n
+
+    (Pfadt et al., 2022, eq. 9; Padilla & Zhang, 2011). Every draw of :math:`\Sigma` gives one
+    draw of each coefficient by the formulas of :func:`guttman_lambda` (alpha is
+    :math:`\lambda_3`). These draws are independent.
+
+    **Omega** comes from the one-factor model :math:`x_{ij}=\lambda_jf_i+\varepsilon_{ij}` for
+    the scores centred at the item means, :math:`f_i\sim N(0,\phi)`,
+    :math:`\varepsilon_{ij}\sim N(0,\psi_j)`, with the conjugate priors of Lee (2007),
+    :math:`\phi\sim W^{-1}(R_0,p_0)`, :math:`\psi_j^{-1}\sim\Gamma(\alpha_0,\beta_0)` (shape and
+    rate) and :math:`\lambda_j\mid\psi_j\sim N(\lambda_0,\psi_jh_0)`. One sweep of the sampler
+    draws (eqs. 10-13)
+
+    .. math::
+        f_i&\sim N\Bigl(v\sum_j\frac{\lambda_jx_{ij}}{\psi_j},\,v\Bigr),\quad
+        v=\Bigl(\phi^{-1}+\sum_j\frac{\lambda_j^2}{\psi_j}\Bigr)^{-1},\qquad
+        \mathbf f\leftarrow\mathbf f/\operatorname{sd}(\mathbf f),\\
+        \phi&\sim W^{-1}(\mathbf f^\top\mathbf f+R_0,\,n+p_0),\\
+        \psi_j^{-1}&\sim\Gamma\bigl(n/2+\alpha_0,\,\beta_j\bigr),\quad
+        \beta_j=\beta_0+\tfrac12\Bigl(\mathbf x_j^\top\mathbf x_j-\frac{m_j^2}{a}
+        +\frac{\lambda_0^2}{h_0}\Bigr),\\
+        \lambda_j&\sim N\bigl(m_j\sqrt\phi,\,\psi_ja\bigr),\quad
+        a=(h_0^{-1}+\mathbf f^\top\mathbf f)^{-1},\quad
+        m_j=a\bigl(\lambda_0/h_0+\mathbf f^\top\mathbf x_j\bigr),
+
+    and each kept sweep gives
+
+    .. math::
+        \omega=\frac{(\sum_j\lambda_j)^2}{(\sum_j\lambda_j)^2+\sum_j\psi_j}
+
+    (eq. 6). Dividing the factor scores by their standard deviation fixes the metric of the
+    factor; it is the paper's device and not a draw from a conditional distribution, so the
+    chain is the published algorithm and not an exact Gibbs sampler. The chains start at draws
+    from the priors.
+
+    The point estimate is the posterior mean. The interval is the highest posterior density
+    (HPD) interval, the shortest interval that holds ``credible_level`` of the draws, or the
+    equal-tailed interval between the :math:`(1\mp c)/2` quantiles. Unlike a confidence
+    interval it is a statement about the coefficient given these data, the normal model and
+    the priors: :meth:`BayesianReliabilityResult.probability` gives, for example, the
+    posterior probability that alpha exceeds 0.8. The Wald interval of
+    :func:`reliability_standard_errors` assumes no distribution and Feldt's interval in
+    :func:`coefficient_alpha` assumes the ANOVA model with normal scores; with a few hundred
+    normal respondents the three are close.
+
+    The priors (:class:`BayesianReliabilityPrior`) are the paper's by default and are weak, but
+    not without influence in small samples: there the posterior means lie below the sample
+    estimates. They are on the scale of the item scores, so omega changes slightly when the
+    items are multiplied by a constant. This omega is for the sum of the items as scored;
+    :func:`coefficient_omega` fits the correlation matrix and is for the standardized items.
+    Bayesrel: ``strel()``.
+
+    Parameters
+    ----------
+    data : pandas.DataFrame or numpy.ndarray
+        Respondents x items of numeric item scores; NaN is missing. At least two items (three
+        for omega).
+    coefficients : sequence of {"alpha", "lambda2", "lambda6", "omega"}
+        The coefficients to estimate. Default: alpha, :math:`\lambda_2` and omega.
+    n_draws : int, default 1000
+        Posterior draws kept per chain.
+    n_chains : int, default 4
+        Number of chains. The draws of the covariance matrix are independent and are only
+        arranged in chains.
+    n_burn_in : int, default 200
+        Sweeps of the sampler for omega discarded at the start of each chain.
+    thin : int, default 1
+        Every ``thin``-th sweep of the sampler for omega is kept.
+    credible_level : float, default 0.95
+        Level of the credible intervals, in (0, 1).
+    interval : {"hpd", "equal_tailed"}, default "hpd"
+        Kind of credible interval.
+    missing : {"listwise"}, default "listwise"
+        Only complete rows are used: the posterior distribution and the sampler are for
+        complete data.
+    prior : BayesianReliabilityPrior, optional
+        Prior distributions. Default: those of Pfadt et al. (2022).
+    rng : numpy.random.Generator or int, optional
+        Random generator or seed. The same seed gives the same draws.
+
+    Returns
+    -------
+    BayesianReliabilityResult
+
+    Raises
+    ------
+    SpecificationError
+        Fewer than two items (three for omega), an item without variance, too few complete
+        rows, an unknown or repeated coefficient, a count or level outside its range,
+        ``missing`` other than ``"listwise"``, an invalid prior, or a posterior scale matrix
+        that is not positive definite (with the default prior: no more complete rows than
+        items, or linearly dependent items).
+
+    Warns
+    -----
+    ConvergenceWarning
+        If split-:math:`\hat R` of a coefficient is above 1.1: run more draws or a longer
+        burn-in.
+
+    References
+    ----------
+    Gelman, A., Carlin, J. B., Stern, H. S., Dunson, D. B., Vehtari, A., & Rubin, D. B.
+    (2013). *Bayesian data analysis* (3rd ed.). Chapman and Hall/CRC.
+
+    Lee, S.-Y. (2007). *Structural equation modeling: A Bayesian approach*. Wiley.
+
+    Padilla, M. A., & Zhang, G. (2011). Estimating internal consistency using Bayesian
+    methods. *Journal of Modern Applied Statistical Methods, 10*(1), 277–286.
+
+    Pfadt, J. M., van den Bergh, D., Sijtsma, K., Moshagen, M., & Wagenmakers, E.-J. (2022).
+    Bayesian estimation of single-test reliability coefficients. *Multivariate Behavioral
+    Research, 57*(4), 620–641. https://doi.org/10.1080/00273171.2021.1891855
+    """
+    what = "bayesian_reliability"
+    if missing != "listwise":
+        raise SpecificationError(
+            f'{what}() uses complete rows only (missing="listwise"), got {missing!r}: the '
+            "posterior distribution and the sampler are for complete data."
+        )
+    if isinstance(coefficients, str):
+        raise SpecificationError("coefficients must be a sequence of names, not a string.")
+    chosen = [str(name) for name in coefficients]
+    unknown = [name for name in chosen if name not in _BAYES_COEFFICIENTS]
+    if unknown or not chosen or len(set(chosen)) != len(chosen):
+        raise SpecificationError(
+            f"coefficients must be distinct names from {_BAYES_COEFFICIENTS}, got {chosen}."
+        )
+    for label, count, least in (
+        ("n_draws", n_draws, 2),
+        ("n_chains", n_chains, 1),
+        ("n_burn_in", n_burn_in, 0),
+        ("thin", thin, 1),
+    ):
+        if isinstance(count, bool) or not isinstance(count, (int, np.integer)) or count < least:
+            raise SpecificationError(f"{label} must be an integer of at least {least}.")
+    if not (0.0 < credible_level < 1.0):
+        raise SpecificationError(f"credible_level must be in (0, 1), got {credible_level!r}.")
+    if interval not in _CREDIBLE_INTERVALS:
+        raise SpecificationError(
+            f"interval must be one of {_CREDIBLE_INTERVALS}, got {interval!r}."
+        )
+    names, raw = _coerce_scores(data, what=what, min_items=3 if "omega" in chosen else 2)
+    values = _apply_missing_rule(raw, "listwise")
+    _check_items(names, values)
+    n, k = values.shape
+    resolved = _resolve_prior(prior, k)
+    assert resolved.covariance_df is not None
+    posterior_scale = _posterior_scale(values, resolved)
+    posterior_df = resolved.covariance_df + n
+    covariance_rng, factor_rng = np.random.default_rng(rng).spawn(2)
+
+    size = n_chains * n_draws
+    columns: dict[str, np.ndarray] = {}
+    wanted = [name for name in chosen if name != "omega"]
+    if wanted:
+        eigenvalues = np.linalg.eigvalsh(posterior_scale)
+        if not eigenvalues[0] > _SCALE_CONDITION * eigenvalues[-1]:
+            raise SpecificationError(
+                "The posterior scale matrix of the covariance matrix is not positive definite: "
+                f"{what}() needs more complete rows ({n}) than items ({k}) and no linearly "
+                "dependent items, or a proper prior.covariance_scale."
+            )
+        scale_root = np.linalg.cholesky(posterior_scale)
+        blocks: dict[str, list[np.ndarray]] = {name: [] for name in wanted}
+        for start in range(0, size, _DRAW_CHUNK):
+            sigma, precision_diagonal = _inverse_wishart_draws(
+                scale_root, posterior_df, min(_DRAW_CHUNK, size - start), covariance_rng
+            )
+            for name, block in _covariance_coefficients(sigma, precision_diagonal, wanted).items():
+                blocks[name].append(block)
+        for name in wanted:
+            columns[name] = np.concatenate(blocks[name]).reshape(n_chains, n_draws)
+    if "omega" in chosen:
+        columns["omega"] = _omega_draws(
+            values - values.mean(axis=0), resolved, n_chains, n_draws, n_burn_in, thin, factor_rng
+        )
+
+    tail = (1.0 - credible_level) / 2.0
+    summary, checks = [], []
+    for name in chosen:
+        flat = np.sort(columns[name].ravel())
+        if interval == "hpd":
+            lower, upper = _hpd_interval(flat, credible_level)
+        else:
+            lower, upper = (float(q) for q in np.quantile(flat, [tail, 1.0 - tail]))
+        sd = float(np.std(flat, ddof=1))
+        rhat, ess = _rhat_and_ess(columns[name])
+        summary.append((float(flat.mean()), float(np.median(flat)), sd, lower, upper))
+        checks.append((rhat, ess, sd / float(np.sqrt(ess)) if ess > 0.0 else float("nan")))
+    index = pd.Index(chosen, name="coefficient")
+    table = pd.DataFrame(summary, index=index, columns=["mean", "median", "sd", "lower", "upper"])
+    diagnostics = pd.DataFrame(checks, index=index, columns=["rhat", "ess", "mcse"])
+    not_converged = [name for name, rhat in diagnostics["rhat"].items() if rhat > _RHAT_LIMIT]
+    if not_converged:
+        warnings.warn(
+            f"Split R-hat is above {_RHAT_LIMIT} for {not_converged}: the chains have not "
+            "converged to the same distribution; use more draws or a longer burn-in.",
+            ConvergenceWarning,
+            stacklevel=2,
+        )
+    draws = pd.DataFrame(
+        {name: columns[name].ravel() for name in chosen},
+        index=pd.MultiIndex.from_product(
+            [range(n_chains), range(n_draws)], names=["chain", "draw"]
+        ),
+    )
+    return BayesianReliabilityResult(
+        table=table,
+        diagnostics=diagnostics,
+        draws=draws,
+        prior=replace(resolved),
+        posterior_scale=pd.DataFrame(posterior_scale, index=names, columns=names),
+        posterior_df=float(posterior_df),
+        credible_level=float(credible_level),
+        interval=interval,
+        n_chains=int(n_chains),
+        n_draws=int(n_draws),
+        n_burn_in=int(n_burn_in),
+        thin=int(thin),
         n_items=k,
         n_obs=int(n),
     )
