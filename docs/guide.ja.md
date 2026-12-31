@@ -190,6 +190,15 @@ print(round(posterior.probability("alpha", lower=0.75), 3))
 csem = conditional_sem(df, method="keats", confidence_level=0.95)
 print(csem.table.round(3))
 print(round(csem.sem, 3), round(csem.reliability, 3))
+
+strong = conditional_sem(df, method="compound_binomial")
+boot = conditional_sem(df, method="bootstrap", n_boot=500, rng=1)
+print(round(strong.lord_k, 3), round(strong.sem, 3), round(boot.sem, 3))
+
+conversion = [round(20 + 40 * (x / 12) ** 0.5) for x in range(13)]
+scaled = conditional_sem(df, scale=conversion)
+print(scaled.table.round(3))
+print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
 ```
 
 - `split_half()` は項目を 2 つに分け（既定は奇数番目と偶数番目。`first_half` でほかの分け方を指定できる）、半分ずつの
@@ -240,6 +249,15 @@ print(round(csem.sem, 3), round(csem.reliability, 3))
   誤差は尺度の中央で最も大きく、0 / 1 項目では両端の得点で 0 になる。
 - `confidence_level` を与えると、得点 ± $z$ × CSEM の `lower` と `upper` が加わる。帯は尺度の端で打ち切らない。
   `csem.sem` は、条件付きの値を平均した全体の測定標準誤差。
+- `"compound_binomial"` は Lord の強真の得点モデル。項目の困難度が違ってよく、そのぶん誤差は二項誤差の
+  $1-2k/J$ 倍に小さくなる（`lord_k` が $k$）。`"bootstrap"` は項目を `n_boot` 回再抽出し、各回答者の合計得点の
+  分散をとる。`strata` を与えると項目の集合（内容領域、項目形式）の中で再抽出し、`rng` で結果を再現できる。
+  0 / 1 項目で層がなければ `"lord"` と同じ量を推定するので、使いどころは層があるときと順序のある項目である。
+- `scale` に素点から尺度得点への変換を与えると、表に `scale` と `scale_csem` が加わり、尺度得点についての
+  `scale_sem` と `scale_reliability` が得られる。`"lord"` では素点の二項分布を変換で写す
+  （`scale_method="binomial"`）。ほかの方法では、素点の CSEM に、前後 `half_width` 点にわたる変換の傾きを掛ける
+  （`scale_method="slope"`）。変換が急なところでは尺度得点の精度が下がる。変換を丸めたことによる誤差は
+  `"binomial"` にだけ表れる。
 
 ## 7. 観測得点による DIF
 

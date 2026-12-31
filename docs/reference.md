@@ -748,7 +748,8 @@ total-score groups from low to high, cut at the quantiles of $T$ as R's
 
 ```text
 conditional_sem(data, *, method="lord", parts=None, degree=2, reliability=None,
-                confidence_level=None) -> CSEMResult
+                confidence_level=None, strata=None, n_boot=1000, rng=None, scale=None,
+                scale_method=None, half_width=None) -> CSEMResult
 ```
 
 Conditional standard error of measurement (CSEM) at each total score $x$ of $J$ items:
@@ -759,10 +760,19 @@ score needs every item).
 |---|---|---|
 | `"lord"` | $x(J-x)/(J-1)$, the binomial error model (Lord, 1955) | 0 / 1 |
 | `"keats"` | Lord's variance times $(1-\rho_{XX'})/(1-\mathrm{KR21})$ (Keats, 1957); $\rho_{XX'}$ is KR-20 unless `reliability` is given | 0 / 1 |
+| `"compound_binomial"` | Lord's variance times $1-2k/J$, with Lord's $k=\dfrac{J^2(J-1)s_p^2}{2[\bar X(J-\bar X)-\sigma_X^2-Js_p^2]}$ from the variance $s_p^2$ of the item proportions correct: the strong true score model, in which the items differ in difficulty (Lord, 1965) | 0 / 1 |
 | `"anova"` | $\frac{J}{J-1}\sum_j s^2_{j\mid x}$, the item variances among the respondents with total $x$ (Feldt, Steffen & Gupta, 1985) | any |
 | `"feldt_qualls"` | Mean over the respondents with total $x$ of $\frac{k}{k-1}\sum_i[(X_{pi}-\bar X_{\cdot i})-(\bar X_{p\cdot}-\bar X_{\cdot\cdot})]^2$ from $k$ part scores (Feldt & Qualls, 1996) | any |
 | `"mollenkopf"` | The same per-respondent estimates regressed on a polynomial of degree `degree` in the total score; negative fitted values become 0 (Mollenkopf, 1949) | any |
 | `"thorndike"` | Variance of the difference between two half tests among the respondents with total $x$ (Thorndike, 1951) | any |
+| `"bootstrap"` | Mean over the respondents with total $x$ of the variance of the total over `n_boot` resamples of the items (within each of the `strata`, if given), times $J_h/(J_h-1)$ per stratum of $J_h$ items. As `n_boot` grows it tends to $\sum_hJ_hs^2_{ph}$, the item-score variance of the respondent: Lord's value for 0 / 1 items without strata (Colton, Gao & Kolen, 1997; Brennan, 1998) | any |
+
+With `scale`, a raw-to-scale conversion $s(x)$, the table also has the CSEM of the scale score:
+
+| `scale_method` | $\mathrm{CSEM}_S(x)$ | With |
+|---|---|---|
+| `"binomial"` | $\sqrt{\frac{J}{J-1}\mathrm{Var}[s(X)]}$ with $X\sim\mathrm{Binomial}(J,x/J)$: the scale-score analogue of Lord's estimate (Brennan & Lee, 1999). For a linear conversion it is Lord's CSEM times the slope | `"lord"` |
+| `"slope"` | $\bigl\lvert\frac{s(u)-s(l)}{u-l}\bigr\rvert\,\mathrm{CSEM}(x)$ with $u=\min(x+C,x_{\max})$, $l=\max(x-C,x_{\min})$, $C$ = `half_width` and $x_{\min}$, $x_{\max}$ the ends of the conversion: the approximation method of Feldt & Qualls (1998) | any `method` |
 
 | Argument | Default | Description |
 |---|---|---|
@@ -772,20 +782,35 @@ score needs every item).
 | `degree` | `2` | `"mollenkopf"`: degree of the polynomial |
 | `reliability` | `None` | `"keats"`: $\rho_{XX'}$ in [0, 1) |
 | `confidence_level` | `None` | Adds the band $x\pm z\,\mathrm{CSEM}(x)$ to the table as `lower` and `upper` (not cut off at the ends of the score scale) |
+| `strata` | `None` | `"bootstrap"`: the items (names or 0-based positions) of each stratum within which the items are resampled. Every item is in exactly one stratum, each stratum has at least two items, and the strata may differ in length. Default: one stratum |
+| `n_boot` | `1000` | `"bootstrap"`: number of replications, at least 2 |
+| `rng` | `None` | `"bootstrap"`: a `numpy.random.Generator` or an integer seed; the same seed gives the same result |
+| `scale` | `None` | Raw-to-scale conversion: a mapping or Series from raw score to scale score, or a sequence read as the scale scores of the raw scores 0, 1, …. The raw scores must be consecutive integers and include every score of the table; the conversion may be non-linear and rounded |
+| `scale_method` | `None` | `"binomial"` or `"slope"`, see above. Default: `"binomial"` with `method="lord"` (to which it is restricted), `"slope"` otherwise |
+| `half_width` | `None` | `"slope"`: $C$, a positive integer. Default: 1.5 times the mean of the raw-score CSEMs of the table, rounded, at least 1 |
 
-csemTools: `csemBinom()`, `csemFSG()`, `csemFeldtQualls()`, `csemMF()`, `csemThorndike()`.
+csemTools: `csemBinom()`, `csemFSG()`, `csemFeldtQualls()`, `csemMF()`, `csemThorndike()`,
+`csemBoots()` (which does not apply $J/(J-1)$: its CSEM is $\sqrt{(J-1)/J}$ times
+`"bootstrap"`) and `scaleCSEM(method = "approx")`. `"compound_binomial"` is not
+`csemStrong()`, which computes another correction than Lord's $k$; it and `"binomial"` are
+checked against base R.
 
 ### `CSEMResult`
 
 | Attribute | Type | Description |
 |---|---|---|
-| `table` | DataFrame | One row per total score (index `score`): `n`, `csem`, and `lower` / `upper` with `confidence_level`. `"lord"` and `"keats"` list every score from 0 to $J$, the other methods the observed scores. `csem` is NaN for `"anova"` and `"thorndike"` at a score with a single respondent |
+| `table` | DataFrame | One row per total score (index `score`): `n`, `csem`, `lower` / `upper` with `confidence_level`, and `scale` / `scale_csem` with `scale`. `"lord"`, `"keats"` and `"compound_binomial"` list every score from 0 to $J$, the other methods the observed scores. `csem` is NaN for `"anova"` and `"thorndike"` at a score with a single respondent |
 | `method` | str | The method used |
 | `sem` | float | $\sqrt{\sum_x n_x\mathrm{CSEM}(x)^2/\sum_x n_x}$ over the scores with an estimate |
 | `n_items`, `n_obs` | int | Items and complete respondents used |
 | `reliability`, `kr21` | float or None | `"keats"`: the reliability used and KR-21 |
 | `coefficients` | ndarray or None | `"mollenkopf"`: polynomial coefficients, constant first |
 | `confidence_level` | float or None | Level of the band, if requested |
+| `lord_k` | float or None | `"compound_binomial"`: Lord's $k$ |
+| `n_boot` | int or None | `"bootstrap"`: number of replications |
+| `scale_method` | str or None | With `scale`: `"binomial"` or `"slope"` |
+| `scale_sem` | float or None | With `scale`: $\sqrt{\sum_x n_x\mathrm{CSEM}_S(x)^2/\sum_x n_x}$ over the scores with an estimate |
+| `scale_reliability` | float or None | With `scale`: $1-\mathrm{scale\_sem}^2/\sigma_S^2$, with $\sigma_S^2$ the variance (divisor $N$) of the respondents' scale scores; NaN if they do not vary |
 
 ## Differential item functioning (observed scores)
 

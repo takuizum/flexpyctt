@@ -15,7 +15,7 @@ flexpyctt is one of three related packages, each in its own repository with its 
 - A tool that needs a fitted model (`FitResult`) belongs in flexpyirt; one that needs only data
   belongs here.
 - The design is in [docs/DESIGN.md](docs/DESIGN.md): what each tool computes, the decisions and
-  the validation cases (V24, V25, V27–V30, V46, V47, V58–V67). Decide there first, then write the code.
+  the validation cases (V24, V25, V27–V30, V46, V47, V58–V68). Decide there first, then write the code.
   "DESIGN.md §…" in a docstring refers to it; "flexpyirt §…" inside it refers to flexpyirt's
   design document, where the plan for these tools and the JAX polychoric implementation are.
 - flexpyirt imports four private helpers: `correlation._coerce_ordinal` and

@@ -445,6 +445,7 @@ V58 以降は flexpyctt だけのケース。
 | V65 | 分布によらない標準誤差（van der Ark, 2025）: $\lambda_1$、$\lambda_2$、$\alpha$、Spearman–Brown の係数と、項目ごとの項目–残り相関、項目を除いたときの α。シミュレーションの順序項目（4 カテゴリ 6 項目で $N=300$、5 カテゴリ 5 項目で項目数の違う分け方、$N=150$）、2 値 8 項目（$N=400$）、論文の Table 2 の 0 / 1 の 3 項目（$N=425$）。標準誤差と被覆率のシミュレーション | 著者の R 関数（`seFunctions.R`、osf.io/y3bae）。R での 2 段階の手続きと `numDeriv::jacobian()`（numDeriv 2016.8-1.1）、飽和モデルで定義したパラメータの lavaan 0.7.2 の頑健な標準誤差（`estimator = "MLM"`）、base R による付録 F の行列 | — |
 | V66 | $\alpha$、$\lambda_2$、$\lambda_6$、$\omega$ のベイズ推定（Pfadt et al., 2022）: 事後の尺度行列と自由度、共分散行列から決まる係数の事後分布、$\omega$ のサンプラーの完全条件付き分布と出力、HPD 区間と等裾区間、分割 $\hat R$ と有効標本サイズ（シミュレーションの正規項目: 6 項目、$N=200$。5 カテゴリのシミュレーション項目: 5 項目、$N=60$ と、その最初の 30 行。別の事前分布でも）。論文に印刷された共分散行列による Cavalini の例（$N=828$）。大標本での一致と被覆率のシミュレーション | base R（`rWishart()`、論文の式をそのまま書いたもの、式 10〜13 から書いた $\omega$ のサンプラー）。coda 0.19-4.1 `HPDinterval()`、`effectiveSize()`。lavaan 0.7.2 `cfa()`。Bayesrel 0.8.0 `strel()`（ケースごとに標本 99,000 個。LaplacesDemon 16.1.8 とともに）。論文に印刷された数値 | — |
 | V67 | 順序ロジスティック回帰による DIF: 各項目の比例オッズモデル $M_0$、$M_1$、$M_2$（しきい値、係数、標準誤差、共分散、対数尤度）、both / uniform / non-uniform の尤度比統計量と Wald 統計量、Nagelkerke と McKelvey–Zavoina の $\Delta R^2$、純化（1〜3 ステップ、Holm / BH、別の $\alpha$）、利用者のアンカー、外部のマッチング変数（シミュレーションの段階反応、8 項目: 3 カテゴリで $N=700+350$。1、2、4、7 点の 4 カテゴリで $N=600+600$。DIF のない 5 カテゴリで $N=450+250$。DIF 項目 4 つの 5 カテゴリで $N=800+500$） | ordinal 2025.12.29 の `clm()`。MASS 7.3.65 の `polr()`。VGAM 1.1.14 の `vglm(cumulative(parallel = TRUE, reverse = TRUE))`、`R2latvar()`。DescTools の `PseudoR2()`。difR 6.1.0 の `difPolyLogistic()` | — |
+| V68 | 条件付き測定標準誤差への追加: Lord の複合二項（強真の得点）モデル（$k$、すべての得点での CSEM、2 項近似の分布）。項目のブートストラップ（層なしと層あり、20,000 回）。尺度得点の CSEM・全体の SEM・信頼性（二項法と、$C$ = 1, 2, 3 と既定値での傾きによる Feldt–Qualls の近似法。線形、曲線、丸めた変換、S 字の変換）。シミュレーションの 12 項目 0 / 1 データ（$N=400$）と 8 項目 0〜3 データ（$N=300$） | 式から書いた base R（2 項近似の分布の列挙と、定義の条件の根としての $k$。ブートストラップの極限の閉じた式と層別ブートストラップ。二項分布を変換で写す列挙。傾き）。csemTools 0.2.1 `csemBoots()`、`scaleCSEM(method = "approx")`。`csemStrong()` は違いを記録するためだけ | — |
 
 各ケースについての記述:
 
@@ -718,6 +719,30 @@ V58 以降は flexpyctt だけのケース。
   どの関数とも同じくエラーにする。(d) difR の残り得点によるマッチング（`match = "restscore"`）と連続の群変数は
   入れていない。**検証していないもの**: この関数に参照のない部分はない。difNLR の `difORD()`（依頼で参照に
   挙げられていたもの）と lordif はインストールされておらず、使っていない。隣接カテゴリモデルは実装していない。
+- **条件付き測定標準誤差への追加（V68）**: `validation/r/ctt_conditional_sem_extra_reference.R` が
+  `tests/reference/v68_conditional_sem_extra.json` を書き、`tests/test_conditional_sem_extra.py` が比べる。
+  csemTools 0.2.1（CRAN）はシステムのライブラリにないので、その値を作り直すには私用のライブラリに入れておく
+  （`R_LIBS=~/.local/share/flexpyctt/rlib Rscript ...`）。なければ、スクリプトは JSON にある csemTools の値を残し、
+  ほかを作り直す。(1) **複合二項: base R だけ。** スクリプトは Lord の 2 項近似の分布を列挙し、「モデルの平均誤差分散
+  = KR-20 の誤差分散」の根（`uniroot`）として $k$ を求め（$E[\zeta(1-\zeta)]$ は列挙によって $E[X(J-X)]$ から
+  決める）、列挙した分散から係数を得る。$k$ の閉じた式はどこにも使っていない。$k$ と CSEM は $10^{-11}$ で一致する。
+  `csemStrong()` は参照に**しない**: Lord の値に
+  $1-J(J-1)\tilde s_p^2/[\bar X(J-\bar X)-\tilde\sigma_X^2-\sum_jp_jq_j]$ を掛けた値を返す（このデータで係数は
+  0.782、こちらは 0.814）。テストはこの式で csemTools の値を表示桁（12 桁）まで再現し、こちらと違うことを確かめる。
+  インストール済みのパッケージの中に Lord の $k$ を計算するものは見つからなかった。パッケージ betafunctions
+  （Hanson–Brennan の手続きのための Lord の $k$ と 4 パラメータベータの真の得点分布）が、オーナーの承認があれば
+  加えるべき参照である。公表された計算例は再構成できなかった。(2) **ブートストラップ。** 20,000 回で、CSEM は base R
+  で計算した極限の閉じた式 $\sum_hJ_hs^2_{ph}$ から 2% 以内（モンテカルロ標準誤差の約 4 倍。実際の差は最大 0.5%）。
+  層なしでも層ありでも同じ。base R の層別ブートストラップ（4,000 回）とは 5% 以内。`csemBoots()`（20,000 回。係数
+  $J/(J-1)$ なし）は補正なしの極限から 2% 以内、flexpyctt の $\sqrt{(J-1)/J}$ 倍から 3% 以内（実際の差は最大
+  0.8%）。0 / 1 項目の極限は Lord の値に $10^{-10}$ で一致する。同じシードなら同じ表になる。回答者が 1 人の得点は
+  `csemBoots()` では NA なので、極限とだけ比べる。(3) **尺度得点。** 二項法は base R の列挙と $10^{-10}$ で一致する
+  （すべての得点での CSEM、`scale_sem`、`scale_reliability`）。線形の変換では Lord の CSEM の 5 倍になる。
+  csemTools にこの手続きはない。傾きによる方法は、4 つの変換と 4 通りの $C$（0 / 1 項目、Lord の CSEM）と、順序の
+  ある項目（Feldt–Qualls の CSEM）で、base R と `scaleCSEM(method = "approx")` に $10^{-10}$ で一致する。
+  `scaleCSEM()` は表の両端を変換の両端とみなすので、順序のある項目では観測範囲の変換を与えて比べる。
+  `scaleCSEM(method = "polym")` はパッケージ scam が要るので比べていない（多項式版は実装していない）。
+  66 件のテストは約 1 秒。
 
 ## 11. 条件付き測定標準誤差（`conditional_sem()`、`CSEMResult`。V58、V68）
 
@@ -760,7 +785,7 @@ $\sum_xn_x\hat\sigma^2_{E\mid x}/N=\sigma_X^2(1-\rho_{XX'})$ が厳密に成り�
 正答数得点は、複合二項分布の 2 項近似
 
 $$
-h(x\mid\zeta)=b(x;J,\zeta)+k\,\zeta(1-\zeta)\,\bigl[b(x;J-2,\zeta)-2\,b(x-1;J-2,\zeta)+b(x-2;J-2,\zeta)\bigr]
+h(x\mid\zeta)=b(x;J,\zeta)-k\,\zeta(1-\zeta)\,\bigl[b(x;J-2,\zeta)-2\,b(x-1;J-2,\zeta)+b(x-2;J-2,\zeta)\bigr]
 $$
 
 に従う。$b(x;n,\zeta)$ は二項確率（$0\le x\le n$ の外では 0）。平均は $J\zeta$、分散は $(J-2k)\,\zeta(1-\zeta)$ で、
