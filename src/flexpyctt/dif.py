@@ -3,7 +3,7 @@
 :func:`mantel_haenszel` (0 / 1 items, two groups), :func:`mantel` (ordered polytomous items, two
 groups), :func:`generalized_mantel_haenszel` (several focal groups, or nominal categories),
 :func:`logistic_dif` (0 / 1 items, uniform and non-uniform DIF; for ordered items,
-:func:`ordinal_logistic_dif`) and :func:`standardization`
+:func:`ordinal_logistic_dif`) and :func:`standardization_dif`
 (0 / 1 items, the standardized difference in proportions correct; for ordered items,
 :func:`standardized_mean_difference`). Respondents are matched on
 the total score of the anchor items, the studied item included, or on an external matching
@@ -41,7 +41,7 @@ __all__ = [
     "mantel_haenszel",
     "ordinal_logistic_dif",
     "sibtest",
-    "standardization",
+    "standardization_dif",
     "standardized_mean_difference",
 ]
 
@@ -63,7 +63,7 @@ class DIFResult(ResultMixin):
     ----------
     table : pandas.DataFrame
         One row per studied item: ``item``, the statistic and effect sizes of the method,
-        ``p``, ``adj_p`` and ``flagged`` (``adj_p < alpha``). :func:`standardization` has no
+        ``p``, ``adj_p`` and ``flagged`` (``adj_p < alpha``). :func:`standardization_dif` has no
         test: its table has no ``p`` and ``adj_p``, and ``flagged`` is the effect size beyond
         its threshold.
     anchor_items : list of str
@@ -76,7 +76,7 @@ class DIFResult(ResultMixin):
         Whether purification ended with a repeated flagged set (always ``True`` without
         purification).
     flag_history : pandas.DataFrame
-        Items flagged (unadjusted ``p < alpha``; :func:`standardization`: beyond the
+        Items flagged (unadjusted ``p < alpha``; :func:`standardization_dif`: beyond the
         threshold) at each step, one row per step (``0`` is the
         test on the initial anchors), one column per studied item.
     method : str
@@ -1108,7 +1108,7 @@ def ordinal_logistic_dif(
 # ---------------------------------------------------------------------------------------------
 
 
-def standardization(
+def standardization_dif(
     data: pd.DataFrame | np.ndarray,
     *,
     group: GroupLabels,
@@ -1219,9 +1219,9 @@ def standardization(
         max_iter=max_iter,
         p_adjust="none",
         alpha=0.05,
-        what="standardization()",
+        what="standardization_dif()",
     )
-    _require_binary(prep, "standardization()")
+    _require_binary(prep, "standardization_dif()")
 
     def statistic(anchors: np.ndarray) -> dict[str, np.ndarray]:
         rows = [
@@ -1298,7 +1298,7 @@ def standardized_mean_difference(
     respondents, with classes **A** (:math:`\lvert\mathrm{SMD}/s_x\rvert\le0.17`), **B**
     (:math:`\le0.25`) and **C** (Zwick, Thayer & Mazzeo, 1997); the ETS rule also asks for a
     significant Mantel test before B or C, which is the ``flagged`` column of :func:`mantel`.
-    For 0 / 1 items SMD is STD P-DIF with the focal weights (:func:`standardization`).
+    For 0 / 1 items SMD is STD P-DIF with the focal weights (:func:`standardization_dif`).
 
     Parameters
     ----------

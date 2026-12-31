@@ -335,7 +335,7 @@ decision 4 (standardization, STD P-DIF): not included, as in the scope list of f
 Ordinal logistic DIF, the second PR of flexpyirt#102, was added later as
 `ordinal_logistic_dif()` (V67, below).
 
-**Standardization (`standardization()`; V59).** Added after flexpyirt#102 at the owner's request
+**Standardization (`standardization_dif()`; V59).** Added after flexpyirt#102 at the owner's request
 (2026-12-30), which replaces decision (5) above. For 0 / 1 items and two groups,
 $\mathrm{STD\ P\text{-}DIF}=\sum_sK_s(P_{Fs}-P_{Rs})/\sum_sK_s$ over the matching scores where
 both groups occur, with $K_s$ the focal (default; Dorans & Kulick, 1986), reference or total
@@ -396,7 +396,7 @@ hypergeometric model. Given the scores in stratum $k$,
 $\bar x_{Fk}-\bar x_{Rk}=F_k(1/n_{Fk}+1/n_{Rk})-\sum_{i\in k}x_i/n_{Rk}$ is linear in the focal
 score sum $F_k$, so $\operatorname{Var}(\mathrm{SMD})=\sum_kw_k^2(1/n_{Fk}+1/n_{Rk})^2
 \operatorname{Var}(F_k)$ with the $\operatorname{Var}(F_k)$ of `mantel()`; their multinomial
-standard error, which they found too small, is not included. (2) Unlike `standardization()`,
+standard error, which they found too small, is not included. (2) Unlike `standardization_dif()`,
 the function has a test ($z=\mathrm{SMD}/SE$, two-sided normal), so it uses the common
 `p` / `adj_p` / `flagged` columns and p-value purification. (3) `effect_size` is
 $\mathrm{SMD}/s_x$ with $s_x$ the item's standard deviation over all respondents (divisor
@@ -418,7 +418,7 @@ coefficients in the larger model. **Decisions**: (1) **a new function, not an ex
 documented error into a result, and its arguments would have to carry `pseudo_r2`, which has
 no meaning for the binary function's published output. A second function leaves every existing
 result untouched and follows the pairs the module already has (`mantel_haenszel()` / `mantel()`,
-`standardization()` / `standardized_mean_difference()`). (2) **Same arguments and same table
+`standardization_dif()` / `standardized_mean_difference()`). (2) **Same arguments and same table
 columns as `logistic_dif()`** (`kind`, `test`, purification by `_run()`, `p_adjust`,
 `delta_r2`, the two classes, `group_coefficient`, `interaction_coefficient` and their standard
 errors), plus `pseudo_r2`; `method` is `"ordinal_logistic"`. With two categories the model is

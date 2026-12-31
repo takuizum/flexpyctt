@@ -18,7 +18,7 @@ flexpyctt の公開 API（`from flexpyctt import ...` で使えるものすべ�
 - **古典的項目分析**: [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`distractor_analysis`](#distractor_analysis)
 - **信頼性**: [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`ten_berge_mu`](#ten_berge_mu), [`TenBergeMuResult`](#tenbergemuresult), [`greatest_lower_bound`](#greatest_lower_bound), [`GreatestLowerBoundResult`](#greatestlowerboundresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`bayesian_reliability`](#bayesian_reliability), [`BayesianReliabilityResult`](#bayesianreliabilityresult), [`BayesianReliabilityPrior`](#bayesianreliabilityprior)
 - **条件付き測定標準誤差**: [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult)
-- **観測得点による特異項目機能（DIF）**: [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`ordinal_logistic_dif`](#ordinal_logistic_dif), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`DIFResult`](#difresult), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult)
+- **観測得点による特異項目機能（DIF）**: [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`ordinal_logistic_dif`](#ordinal_logistic_dif), [`standardization_dif`](#standardization_dif), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`DIFResult`](#difresult), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult)
 - **例外と警告**: [`flexpyctt.errors`](#flexpyctterrors)
 
 ---
@@ -857,7 +857,7 @@ $k$ とは別の補正を計算する）。$k$ は、合計得点の分散の分
 観測得点でそろえ（マッチング）、マッチング得点の値ごとに群を比べる。推定済みの多母集団モデルによる DIF の検定は
 flexpyirt の [`FitResult.dif`](https://takuizum.github.io/flexpyirt/ja/reference/#fitresult) を参照。
 
-関数に共通の引数（`standardization` と `sibtest` は違いを各項目に示す）:
+関数に共通の引数（`standardization_dif` と `sibtest` は違いを各項目に示す）:
 
 | 引数 | 既定値 | 説明 |
 |---|---|---|
@@ -990,10 +990,10 @@ Jodoin & Gierl（0.035、0.07。0 / 1 項目について導かれたもの）の
 違いは 2 つ: difR の Wald 統計量は期待情報行列を使う。difR の `deltaR2` はここの 2 つの $R^2$ のどちらとも別の
 量である。
 
-### `standardization`
+### `standardization_dif`
 
 ```text
-standardization(data, *, group, focal, items=None, anchor_items=None, matching=None,
+standardization_dif(data, *, group, focal, items=None, anchor_items=None, matching=None,
                 purify=False, max_iter=10, weights="focal", threshold=0.1) -> DIFResult
 ```
 
@@ -1026,7 +1026,7 @@ $\operatorname{Var}(\mathrm{SMD})=\sum_kw_k^2(1/n_{Fk}+1/n_{Rk})^2\operatorname{
 $\operatorname{Var}(F_k)$ は `mantel` が使う焦点群の得点和の分散。`z` は $\mathrm{SMD}/SE$ で、`p` は両側の正規
 確率。`effect_size` は SMD を全回答者での項目の標準偏差で割ったもので、効果量だけによる分類は絶対値が 0.17 以下で
 A、0.25 以下で B、それを超えると C（Zwick, Thayer & Mazzeo, 1997）。0 / 1 項目では SMD は焦点群の重みによる
-`standardization` の `std_p_dif` に等しい。
+`standardization_dif` の `std_p_dif` に等しい。
 
 `table` の列: `item`, `smd`, `se`, `z`, `effect_size`, `effect_size_class`, `p`, `adj_p`, `flagged`。
 
@@ -1061,11 +1061,11 @@ $\hat V_k$ は 2 群の平均、$\hat M_{gk}$ は隣り合う得点の間の傾�
 
 | 属性 | 型 | 説明 |
 |---|---|---|
-| `table` | DataFrame | 検定した項目ごとに 1 行（列は上の各関数を参照）。`flagged` は `adj_p < alpha`（`standardization` では `threshold` を超えたか） |
+| `table` | DataFrame | 検定した項目ごとに 1 行（列は上の各関数を参照）。`flagged` は `adj_p < alpha`（`standardization_dif` では `threshold` を超えたか） |
 | `flagged_items` | list[str] | `table` で検出された項目 |
 | `anchor_items` | list[str] | 最後の段階でマッチング得点を作った項目（`matching` を使ったときは空） |
 | `n_iter`, `converged` | int, bool | 純化の反復回数と、検出された項目の組が繰り返したか（しなければ `ConvergenceWarning`） |
-| `flag_history` | DataFrame | 各段階で検出された項目（補正前の $p<$ `alpha`。`standardization` では `threshold` を超えたか）。0 行目が最初の検定 |
+| `flag_history` | DataFrame | 各段階で検出された項目（補正前の $p<$ `alpha`。`standardization_dif` では `threshold` を超えたか）。0 行目が最初の検定 |
 | `method` | str | `"mantel_haenszel"`, `"mantel"`, `"generalized_mantel_haenszel"`, `"logistic"`, `"ordinal_logistic"`, `"standardization"`, `"standardized_mean_difference"`, `"sibtest"` |
 
 ### `delta_plot`

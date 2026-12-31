@@ -68,7 +68,7 @@ results are reproducible.
 | Classical item analysis | `score_responses()`, `item_analysis()`, `coefficient_alpha()`, `coefficient_omega()`, `distractor_analysis()` |
 | Reliability | `split_half()`, `guttman_lambda()`, `ten_berge_mu()`, `greatest_lower_bound()`, `revelle_beta()`, `reliability_standard_errors()`, `bayesian_reliability()` |
 | Conditional standard error of measurement | `conditional_sem()` (binomial, ANOVA, part-test, smoothing, compound binomial and bootstrap estimates; scale scores) |
-| DIF on observed scores | `mantel_haenszel()`, `mantel()`, `generalized_mantel_haenszel()`, `logistic_dif()`, `ordinal_logistic_dif()`, `standardization()`, `standardized_mean_difference()`, `sibtest()`, `delta_plot()` |
+| DIF on observed scores | `mantel_haenszel()`, `mantel()`, `generalized_mantel_haenszel()`, `logistic_dif()`, `ordinal_logistic_dif()`, `standardization_dif()`, `standardized_mean_difference()`, `sibtest()`, `delta_plot()` |
 
 What each function computes, and the R packages it is checked against, are in the
 [feature list](features.md).

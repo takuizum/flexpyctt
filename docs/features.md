@@ -68,7 +68,7 @@ adjustment of p-values, and returns a `DIFResult` (`delta_plot()`: a `DeltaPlotR
 | [`generalized_mantel_haenszel()`](reference.md#generalized_mantel_haenszel) | The generalized test for several groups and for nominal categories | difR, `mantelhaen.test` |
 | [`logistic_dif()`](reference.md#logistic_dif) | Logistic regression: uniform and non-uniform DIF, Nagelkerke's ΔR² | difR |
 | [`ordinal_logistic_dif()`](reference.md#ordinal_logistic_dif) | The same for ordered items with the proportional-odds model; Nagelkerke's or McKelvey–Zavoina's ΔR² | ordinal, MASS, VGAM, difR |
-| [`standardization()`](reference.md#standardization) | STD P-DIF and the standardized odds ratio | difR |
+| [`standardization_dif()`](reference.md#standardization_dif) | STD P-DIF and the standardized odds ratio | difR |
 | [`standardized_mean_difference()`](reference.md#standardized_mean_difference) | The SMD for ordered items with the Zwick–Thayer standard error | base R, difR |
 | [`sibtest()`](reference.md#sibtest) | SIBTEST with the regression correction, for 0 / 1 or ordered items | mirt, difR |
 | [`delta_plot()`](reference.md#delta_plot) | Angoff's delta plot with a fixed or a normal threshold | deltaPlotR |

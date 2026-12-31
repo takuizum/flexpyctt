@@ -21,7 +21,7 @@ and `distractor_analysis` return a DataFrame.
 - **Classical item analysis**: [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`distractor_analysis`](#distractor_analysis)
 - **Reliability**: [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`ten_berge_mu`](#ten_berge_mu), [`TenBergeMuResult`](#tenbergemuresult), [`greatest_lower_bound`](#greatest_lower_bound), [`GreatestLowerBoundResult`](#greatestlowerboundresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`bayesian_reliability`](#bayesian_reliability), [`BayesianReliabilityResult`](#bayesianreliabilityresult), [`BayesianReliabilityPrior`](#bayesianreliabilityprior)
 - **Conditional standard error of measurement**: [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult)
-- **Differential item functioning (observed scores)**: [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`ordinal_logistic_dif`](#ordinal_logistic_dif), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`DIFResult`](#difresult), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult)
+- **Differential item functioning (observed scores)**: [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`ordinal_logistic_dif`](#ordinal_logistic_dif), [`standardization_dif`](#standardization_dif), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`DIFResult`](#difresult), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult)
 - **Exceptions and warnings**: [`flexpyctt.errors`](#flexpyctterrors)
 
 ---
@@ -941,7 +941,7 @@ model: respondents are matched on an observed score and the groups are compared 
 matching-score level. For DIF tests based on a fitted multiple-group model, see
 flexpyirt's [`FitResult.dif`](https://takuizum.github.io/flexpyirt/reference/#fitresult).
 
-Arguments shared by the functions (`standardization` and `sibtest` list their differences):
+Arguments shared by the functions (`standardization_dif` and `sibtest` list their differences):
 
 | Argument | Default | Description |
 |---|---|---|
@@ -1092,10 +1092,10 @@ log-likelihoods), `DescTools::PseudoR2()` and `VGAM::R2latvar()` (the two $R^2$)
 difR: its Wald statistic uses the expected information, and its `deltaR2` is another quantity
 than either $R^2$ here.
 
-### `standardization`
+### `standardization_dif`
 
 ```text
-standardization(data, *, group, focal, items=None, anchor_items=None, matching=None,
+standardization_dif(data, *, group, focal, items=None, anchor_items=None, matching=None,
                 purify=False, max_iter=10, weights="focal", threshold=0.1) -> DIFResult
 ```
 
@@ -1132,7 +1132,7 @@ hypergeometric model: $\operatorname{Var}(\mathrm{SMD})=\sum_kw_k^2(1/n_{Fk}+1/n
 by `mantel`. `z` is $\mathrm{SMD}/SE$ with a two-sided normal `p`. `effect_size` is SMD divided
 by the item's standard deviation over all respondents, with classes A ($\le0.17$ in absolute
 value), B ($\le0.25$) and C (Zwick, Thayer & Mazzeo, 1997) on the effect size alone. For 0 / 1
-items SMD equals `std_p_dif` of `standardization` with the focal weights.
+items SMD equals `std_p_dif` of `standardization_dif` with the focal weights.
 
 `table` columns: `item`, `smd`, `se`, `z`, `effect_size`, `effect_size_class`, `p`, `adj_p`,
 `flagged`.
@@ -1172,11 +1172,11 @@ score; such strata are left out here. Crossing SIBTEST and item bundles are not 
 
 | Attribute | Type | Description |
 |---|---|---|
-| `table` | DataFrame | One row per tested item (columns above); `flagged` is `adj_p < alpha` (`standardization`: beyond `threshold`) |
+| `table` | DataFrame | One row per tested item (columns above); `flagged` is `adj_p < alpha` (`standardization_dif`: beyond `threshold`) |
 | `flagged_items` | list[str] | Items flagged in `table` |
 | `anchor_items` | list[str] | Items forming the matching score of the final step (empty with `matching`) |
 | `n_iter`, `converged` | int, bool | Purification iterations and whether the flagged set repeated (`ConvergenceWarning` otherwise) |
-| `flag_history` | DataFrame | Items flagged (unadjusted $p<$ `alpha`; `standardization`: beyond `threshold`) at each step; row 0 is the first test |
+| `flag_history` | DataFrame | Items flagged (unadjusted $p<$ `alpha`; `standardization_dif`: beyond `threshold`) at each step; row 0 is the first test |
 | `method` | str | `"mantel_haenszel"`, `"mantel"`, `"generalized_mantel_haenszel"`, `"logistic"`, `"ordinal_logistic"`, `"standardization"`, `"standardized_mean_difference"` or `"sibtest"` |
 
 ### `delta_plot`

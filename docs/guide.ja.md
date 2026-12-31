@@ -380,9 +380,9 @@ print(uni.table.loc[uni.table["flagged"], ["item", "group_coefficient", "group_c
 同じ問いを別の面から見る道具が、ほかに 4 つある。
 
 ```python
-from flexpyctt import delta_plot, sibtest, standardization
+from flexpyctt import delta_plot, sibtest, standardization_dif
 
-std = standardization(dif_df, group=dif_group, focal="focal", purify=True)
+std = standardization_dif(dif_df, group=dif_group, focal="focal", purify=True)
 print(std.table.loc[std.table["flagged"], ["item", "std_p_dif", "delta", "effect_size_class"]])
 sib = sibtest(dif_df, group=dif_group, focal="focal", purify=True, p_adjust="holm")
 print(sib.table.loc[sib.table["flagged"], ["item", "beta", "se", "adj_p"]].round(3))
@@ -391,7 +391,7 @@ print(plot.table.loc[plot.table["flagged"], ["item", "delta_reference", "delta_f
 print(round(plot.intercept, 3), round(plot.slope, 3), round(plot.threshold, 3))
 ```
 
-- `standardization()`（0 / 1 項目）は記述的な指標を返す。`std_p_dif` は、焦点群の回答者と、同じ得点の参照群の回答者との
+- `standardization_dif()`（0 / 1 項目）は記述的な指標を返す。`std_p_dif` は、焦点群の回答者と、同じ得点の参照群の回答者との
   正答率の差で、割合の尺度で表す（ここでは q03 と q07 が −0.16）。検定はなく、$|\text{STD P-DIF}|$ が `threshold`
   （0.1）を超えた項目を検出する。分類は 0.05 未満が A、0.1 以上が C。`standardized_mean_difference()` は順序のある
   項目での同じ指標で、標準誤差と $z$ 検定がつく。

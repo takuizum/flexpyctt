@@ -272,7 +272,7 @@ $R^2$ は $N$ = 行数、$\Delta R^2$ = 大きいモデル − 小さいモデ�
 STD P-DIF）: flexpyirt#102 の範囲の一覧どおり含めない。順序ロジスティック回帰による DIF（flexpyirt#102 の 2 本目の PR）は、あとで
 `ordinal_logistic_dif()` として加えた（V67。下記）。
 
-**標準化法（`standardization()`。V59）。** flexpyirt#102 のあと、オーナーの依頼（2026-12-30）で追加した。上の
+**標準化法（`standardization_dif()`。V59）。** flexpyirt#102 のあと、オーナーの依頼（2026-12-30）で追加した。上の
 (5) はこれで置き換える。0 / 1 項目・2 群について、両群がいるマッチング得点にわたり
 $\mathrm{STD\ P\text{-}DIF}=\sum_sK_s(P_{Fs}-P_{Rs})/\sum_sK_s$。$K_s$ は焦点群（既定。Dorans & Kulick, 1986）、
 参照群、全体の人数。表には $P_F$、標準化した $P_R^{*}=\sum_sN_{Fs}P_{Rs}/\sum_sN_{Fs}$、そのオッズ比
@@ -319,7 +319,7 @@ $w_k=n_{Fk}/\sum_kn_{Fk}$。**決定**: (1) 標準誤差は Zwick & Thayer (1996
 よるもの。層 $k$ の得点を所与とすると
 $\bar x_{Fk}-\bar x_{Rk}=F_k(1/n_{Fk}+1/n_{Rk})-\sum_{i\in k}x_i/n_{Rk}$ は焦点群の得点和 $F_k$ の一次式なので、
 $\operatorname{Var}(\mathrm{SMD})=\sum_kw_k^2(1/n_{Fk}+1/n_{Rk})^2\operatorname{Var}(F_k)$（$\operatorname{Var}(F_k)$
-は `mantel()` と同じ）。彼らが小さすぎるとした多項モデルの標準誤差は含めない。(2) `standardization()` と違い検定が
+は `mantel()` と同じ）。彼らが小さすぎるとした多項モデルの標準誤差は含めない。(2) `standardization_dif()` と違い検定が
 ある（$z=\mathrm{SMD}/SE$、両側の正規確率）ので、共通の `p`・`adj_p`・`flagged` の列と p 値による純化を使う。
 (3) `effect_size` は $\mathrm{SMD}/s_x$（$s_x$ は全回答者での項目の標準偏差、分母 $N-1$）。分類 A / B / C は
 0.17 と 0.25 で区切り（Zwick, Thayer & Mazzeo, 1997）、有意性は織り込まない。ETS の規則は Mantel 検定が有意である
@@ -335,7 +335,7 @@ Wald 統計量で比べる。**決定**: (1) **`logistic_dif()` を広げず、�
 ない項目を `SpecificationError` で断っており、flexpyirt がそれを再公開している。ほかの得点を受け付けると、文書に
 書いたエラーが結果に変わる。また引数に `pseudo_r2` が要るが、これは 2 値の関数のこれまでの出力には意味がない。
 関数を分ければ既存の結果は何も変わらず、このモジュールにすでにある対（`mantel_haenszel()` と `mantel()`、
-`standardization()` と `standardized_mean_difference()`）とも揃う。(2) **引数と表の列は `logistic_dif()` と同じ**
+`standardization_dif()` と `standardized_mean_difference()`）とも揃う。(2) **引数と表の列は `logistic_dif()` と同じ**
 （`kind`、`test`、`_run()` による純化、`p_adjust`、`delta_r2`、2 つの分類、`group_coefficient`、
 `interaction_coefficient` とその標準誤差）で、`pseudo_r2` だけを加える。`method` は `"ordinal_logistic"`。
 カテゴリが 2 つならモデルは `logistic_dif()` の $M_0$〜$M_2$ で、2 つの関数は同じ表を返す（テストする）。

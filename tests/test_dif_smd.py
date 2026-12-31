@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from flexpyctt import mantel, standardization, standardized_mean_difference
+from flexpyctt import mantel, standardization_dif, standardized_mean_difference
 from flexpyctt._dif import adjust_p
 from flexpyctt.errors import SpecificationError
 from reference_data import load_reference
@@ -105,7 +105,7 @@ def test_binary_items_give_std_p_dif() -> None:
     np.testing.assert_allclose(result.table["smd"], VERBAL["std_p_dif"], atol=1e-12)
     np.testing.assert_allclose(result.table["smd"], VERBAL["smd"], atol=EXACT)
     np.testing.assert_allclose(result.table["se"], VERBAL["se"], atol=EXACT)
-    std = standardization(frame, group=VERBAL["group"], focal=1)
+    std = standardization_dif(frame, group=VERBAL["group"], focal=1)
     np.testing.assert_allclose(result.table["smd"], std.table["std_p_dif"], atol=1e-12)
 
 

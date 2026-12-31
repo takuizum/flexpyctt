@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from flexpyctt import DIFResult, standardization
+from flexpyctt import DIFResult, standardization_dif
 from flexpyctt.errors import SpecificationError
 from reference_data import load_reference
 
@@ -38,7 +38,7 @@ def _run(dataset: dict[str, Any], case: dict[str, Any]) -> DIFResult:
         kwargs["items"] = [i for i in dataset["items"] if i not in case["anchor"]]
     if case["name"] == "matching":
         kwargs["matching"] = dataset["matching"]
-    return standardization(
+    return standardization_dif(
         _frame(dataset),
         group=dataset["group"],
         focal=1,
@@ -93,7 +93,11 @@ def test_definition_on_one_item() -> None:
         numerator += n_f * (p_f - p_r)
         expected_reference += n_f * p_r
         denominator += n_f
-    row = standardization(frame, group=dataset["group"], focal=1).table.set_index("item").loc["i3"]
+    row = (
+        standardization_dif(frame, group=dataset["group"], focal=1)
+        .table.set_index("item")
+        .loc["i3"]
+    )
     assert row["std_p_dif"] == pytest.approx(numerator / denominator, abs=EXACT)
     assert row["p_reference"] == pytest.approx(expected_reference / denominator, abs=EXACT)
     # With the focal weights STD P-DIF is the focal proportion minus the standardized one.
@@ -104,7 +108,7 @@ def test_definition_on_one_item() -> None:
 
 def test_effect_size_classes_follow_the_thresholds() -> None:
     dataset = DATASETS["verbal"]
-    table = standardization(_frame(dataset), group=dataset["group"], focal=1).table
+    table = standardization_dif(_frame(dataset), group=dataset["group"], focal=1).table
     size = table["std_p_dif"].abs()
     expected = np.where(size <= 0.05, "A", np.where(size <= 0.1, "B", "C"))
     assert list(table["effect_size_class"]) == list(expected)
@@ -116,9 +120,9 @@ def test_strata_without_both_groups_are_left_out() -> None:
     data = np.array([[1, 1], [1, 1], [0, 1], [1, 0], [0, 0], [0, 0], [1, 1]], dtype=float)
     group = np.array(["r", "f", "r", "f", "r", "r", "r"])
     # Total 2: reference 1/2... only totals 1 and 2 have both groups; total 0 is reference only.
-    result = standardization(data, group=group, focal="f")
+    result = standardization_dif(data, group=group, focal="f")
     assert np.isfinite(result.table["std_p_dif"]).all()
-    lone = standardization(
+    lone = standardization_dif(
         data, group=group, focal="f", matching=np.array([0, 1, 0, 1, 0, 0, 0]), items=["item1"]
     )
     assert np.isnan(lone.table["std_p_dif"]).all()
@@ -140,7 +144,7 @@ def test_invalid_options(kwargs: dict[str, Any], match: str) -> None:
     dataset = DATASETS["verbal"]
     options: dict[str, Any] = {"group": dataset["group"], "focal": 1, **kwargs}
     with pytest.raises(SpecificationError, match=match):
-        standardization(_frame(dataset), **options)
+        standardization_dif(_frame(dataset), **options)
 
 
 def test_needs_binary_items() -> None:
@@ -148,4 +152,4 @@ def test_needs_binary_items() -> None:
     frame = _frame(dataset)
     frame.iloc[0, 0] = 2.0
     with pytest.raises(SpecificationError, match="0 / 1"):
-        standardization(frame, group=dataset["group"], focal=1)
+        standardization_dif(frame, group=dataset["group"], focal=1)

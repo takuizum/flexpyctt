@@ -64,7 +64,7 @@ print(pa.n_factors, velicer_map(pc).n_factors, empirical_kaiser(pc).n_factors)
 | 古典的項目分析 | `score_responses()`、`item_analysis()`、`coefficient_alpha()`、`coefficient_omega()`、`distractor_analysis()` |
 | 信頼性 | `split_half()`、`guttman_lambda()`、`ten_berge_mu()`、`greatest_lower_bound()`、`revelle_beta()`、`reliability_standard_errors()`、`bayesian_reliability()` |
 | 条件付き測定標準誤差 | `conditional_sem()`（二項、分散分析、部分テスト、平滑化、複合二項、ブートストラップによる推定。尺度得点） |
-| 観測得点による DIF | `mantel_haenszel()`、`mantel()`、`generalized_mantel_haenszel()`、`logistic_dif()`、`ordinal_logistic_dif()`、`standardization()`、`standardized_mean_difference()`、`sibtest()`、`delta_plot()` |
+| 観測得点による DIF | `mantel_haenszel()`、`mantel()`、`generalized_mantel_haenszel()`、`logistic_dif()`、`ordinal_logistic_dif()`、`standardization_dif()`、`standardized_mean_difference()`、`sibtest()`、`delta_plot()` |
 
 各関数が何を計算するかと、照合している R パッケージは [機能一覧](https://takuizum.github.io/flexpyctt/ja/features/) にある。
 

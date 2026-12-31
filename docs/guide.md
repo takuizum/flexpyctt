@@ -437,9 +437,9 @@ print(uni.table.loc[uni.table["flagged"], ["item", "group_coefficient", "group_c
 Four more tools look at the same question from other sides.
 
 ```python
-from flexpyctt import delta_plot, sibtest, standardization
+from flexpyctt import delta_plot, sibtest, standardization_dif
 
-std = standardization(dif_df, group=dif_group, focal="focal", purify=True)
+std = standardization_dif(dif_df, group=dif_group, focal="focal", purify=True)
 print(std.table.loc[std.table["flagged"], ["item", "std_p_dif", "delta", "effect_size_class"]])
 sib = sibtest(dif_df, group=dif_group, focal="focal", purify=True, p_adjust="holm")
 print(sib.table.loc[sib.table["flagged"], ["item", "beta", "se", "adj_p"]].round(3))
@@ -448,7 +448,7 @@ print(plot.table.loc[plot.table["flagged"], ["item", "delta_reference", "delta_f
 print(round(plot.intercept, 3), round(plot.slope, 3), round(plot.threshold, 3))
 ```
 
-- `standardization()` (0 / 1 items) is descriptive: `std_p_dif` is the difference in proportion
+- `standardization_dif()` (0 / 1 items) is descriptive: `std_p_dif` is the difference in proportion
   correct between the focal respondents and reference respondents with the same scores, on the
   proportion scale (here −0.16 for q03 and q07). It has no test: an item is flagged when
   $|\text{STD P-DIF}|$ exceeds `threshold` (0.1), and the classes are A below 0.05 and C from 0.1.

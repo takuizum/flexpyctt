@@ -16,7 +16,7 @@ from flexpyctt.dif import (
     mantel_haenszel,
     ordinal_logistic_dif,
     sibtest,
-    standardization,
+    standardization_dif,
     standardized_mean_difference,
 )
 from flexpyctt.dimensionality import (
@@ -126,7 +126,7 @@ __all__ = [
     "score_responses",
     "sibtest",
     "split_half",
-    "standardization",
+    "standardization_dif",
     "standardized_mean_difference",
     "ten_berge_mu",
     "velicer_map",

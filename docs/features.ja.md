@@ -67,7 +67,7 @@ flexpyctt のすべての関数を主題ごとに並べ、結果を数値で照�
 | [`generalized_mantel_haenszel()`](reference.ja.md#generalized_mantel_haenszel) | 多群と名義カテゴリのための一般化検定 | difR、`mantelhaen.test` |
 | [`logistic_dif()`](reference.ja.md#logistic_dif) | ロジスティック回帰。均一・不均一 DIF、Nagelkerke の ΔR² | difR |
 | [`ordinal_logistic_dif()`](reference.ja.md#ordinal_logistic_dif) | その順序のある項目版。比例オッズモデル、Nagelkerke または McKelvey–Zavoina の ΔR² | ordinal、MASS、VGAM、difR |
-| [`standardization()`](reference.ja.md#standardization) | STD P-DIF と標準化オッズ比 | difR |
+| [`standardization_dif()`](reference.ja.md#standardization_dif) | STD P-DIF と標準化オッズ比 | difR |
 | [`standardized_mean_difference()`](reference.ja.md#standardized_mean_difference) | 順序のある項目の SMD と Zwick–Thayer の標準誤差 | base R、difR |
 | [`sibtest()`](reference.ja.md#sibtest) | 回帰補正つきの SIBTEST。2 値または順序のある項目 | mirt、difR |
 | [`delta_plot()`](reference.ja.md#delta_plot) | Angoff のデルタプロット。固定または正規近似のしきい値 | deltaPlotR |
