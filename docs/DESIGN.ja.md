@@ -895,7 +895,7 @@ Gupta (1985)、Feldt & Qualls (1998)、Brennan & Lee (1999) の論文そのも�
 Kolen, Hanson & Brennan, 1992。分類の一貫性）、Brennan & Lee (1999) の層別の尺度得点の手続き、Feldt–Qualls 法の
 多項式（微分）版、尺度得点のブートストラップ CSEM、得点をまとめた表、図。**照合（V68）**: §10 を参照。
 
-## 12. 信頼性の下界（`split_half()`、`guttman_lambda()`、`revelle_beta()`、`reliability_standard_errors()`、`bayesian_reliability()`。V63、V64、V65、V66）
+## 12. 信頼性の下界（`split_half()`、`guttman_lambda()`、`revelle_beta()`、`reliability_standard_errors()`、`bayesian_reliability()`、`tenberge_mu()`、`greatest_lower_bound()`。V63、V64、V65、V66、V69）
 
 `reliability.py` にある。§9 では当時の issue に合わせて折半法と Guttman の $\lambda$ を範囲外にしていたが、オーナーの
 依頼（2026-12-31）で追加した。どちらも項目の共分散行列 $C$ から計算し、欠測の扱いは `coefficient_alpha()`（§9）と
@@ -926,9 +926,9 @@ $\lambda_4$ は $\lfloor k/2\rfloor$ 項目と $\lceil k/2\rceil$ 項目への�
 逆転項目は利用者が採点し直す。(5) $\lambda_6$ には $C^{-1}$ が要る。$C$ の最小固有値が最大固有値の $10^{-10}$ 倍
 以下のときは NaN にして `NotPositiveDefiniteWarning` を出す（psych は一般化逆行列を使う）。(6) 最大化した
 $\lambda_4$ が標本では上に偏ること（ten Berge & Sočan, 2004）を docstring に書く。**含めないもの**: 階層 $\omega$
-（斜交回転と Schmid–Leiman 変換が要るが、`efa()` にはまだ回転がない）、最大下界（glb）、ten Berge の $\mu$、
-$\lambda_5'$、$\lambda_4$〜$\lambda_6$ の標準誤差（$\lambda_1$〜$\lambda_3$ の標準誤差は下の
-`reliability_standard_errors()` にある）。
+（斜交回転と Schmid–Leiman 変換が要るが、`efa()` にはまだ回転がない）、$\lambda_4$〜$\lambda_6$ の標準誤差
+（$\lambda_1$〜$\lambda_3$ の標準誤差は下の `reliability_standard_errors()` にある）。はじめは含めなかった
+最大下界（glb）、ten Berge の $\mu$、$\lambda_5'$ は、この節の最後にある（V69）。
 **照合（V63）**: §10 を参照。
 
 **`revelle_beta()`**（`RevelleBetaResult`。オーナーの依頼で追加、2026-12-31）: Revelle (1979) の $\beta$、すなわち
@@ -1132,3 +1132,108 @@ NumPy と SciPy にはその機能がない。論文も使用を勧めていな�
 偏りと計算量を理由に扱っていない）。ほかの $\lambda$ と Revelle の $\beta$。項目を除いたときの係数。1 因子モデルの
 事後予測チェックと、負荷量・残差分散の標本。係数の事前分布。頻度論のブートストラップ区間。カテゴリカルなモデルに
 よる $\omega$。**照合（V66）**: §10 を参照。
+
+**`tenberge_mu()`、$\lambda_5'$、`greatest_lower_bound()`**（`TenBergeMuResult`、
+`GuttmanResult.lambda5_prime`、`GreatestLowerBoundResult`。オーナーの依頼で 2026-12-31 に追加。それまでは上の
+「含めないもの」にあった）。3 つとも `guttman_lambda()` と同じ項目の共分散行列 $C$ から計算する。
+
+*ten Berge & Zegers（1978）の系列。* 項目数を $J$、$p_h=\sum_{i\ne j}c_{ij}^{2^h}$ として
+
+$$\mu_r=\frac{1}{\sigma_X^2}\Bigl(p_0+\bigl(p_1+\bigl(p_2+\dots+\bigl(p_{r-1}+
+\bigl(\tfrac{J}{J-1}p_r\bigr)^{1/2}\bigr)^{1/2}\dots\bigr)^{1/2}\bigr)^{1/2}\Bigr),\qquad r=0,1,2,\dots$$
+
+である。$\mu_0=\tfrac{J}{J-1}p_0/\sigma_X^2=\alpha$、$\mu_1=\lambda_2$ で、
+$\mu_0\le\mu_1\le\mu_2\le\dots$ はどれも信頼性の下界になる。指数は $2^h$（1, 2, 4, 8, …）であって $2h$ ではない。
+各段で、前の段の 2 乗に $t_it_j\ge c_{ij}^2$（$t_j$ は項目 $j$ の真の分散）を使うのがこの下界の導き方であり、
+psych の `tenberge()` も $\mu_3$ で $2^h$ と一致し $2h$ とは一致しない（§10）。**決定**:
+(1) *新しい関数にする。* `tenberge_mu(data, *, max_order=3, missing="pairwise")` が `TenBergeMuResult` を返す。
+フィールドは `mu`（`mu0` … `mu<max_order>` を添字とする Series）、`n_items`、`n_obs`。`max_order=3` は psych が
+返す範囲で、系列は $\mu_2$ より先ではほとんど動かない。(2) *次数が大きくてもオーバーフローしない。*
+$m=\max_{i\ne j}\lvert c_{ij}\rvert$、$q_h=\sum_{i\ne j}(c_{ij}/m)^{2^h}$、$s_r=(\tfrac{J}{J-1}q_r)^{1/2}$、
+$s_h=(q_h+s_{h+1})^{1/2}$ とすると $\mu_r=(p_0+m\,s_1)/\sigma_X^2$ で、浮動小数点数の範囲を超える $c_{ij}$ の
+べき乗を作らずに同じ値になる。共分散がすべて 0 のときは $\mu_r=0$。(3) 欠測の規則と検査は `guttman_lambda()` と
+同じ。`mu0` と `mu1` はその `lambda3` と `lambda2` に等しい（$10^{-12}$ でテストする）。
+
+*$\lambda_5'$。* Guttman の $\lambda_5=\lambda_1+2\sqrt{\bar C_2}/\sigma_X^2$
+（$\bar C_2=\max_j\sum_{i\ne j}c_{ij}^2$）は、1 つの項目がほかの項目と大きな共分散をもち、ほかの項目どうしの
+共分散が小さいときに $\lambda_2$ より良く、そうでなければ $\lambda_2$ を下回る。psych の `guttman()` はその隣に
+
+$$\lambda_5'=\lambda_1+\frac{J}{J-1}\,\frac{2\sqrt{\bar C_2}}{\sigma_X^2}$$
+
+を返す（`lambda.5p`。ヘルプには「$\lambda_3$ で使う補正にならうほうが良い推定になる」とあるが、そこの式は崩れて
+いる。上の形は関数が返す値で、出力から確かめた。§10）。psych の文書（Revelle）のほかに出典は見つからなかった。
+Guttman（1945）にはない。**これは信頼性の下界ではない。** Guttman の証明が与えるのは
+$\sum_jt_j\ge2\sqrt{\bar C_2}$ で、係数 $J/(J-1)$ を掛けてよい根拠はない。信頼性が 1 の平行な $J$ 項目
+（すべての $i,j$ で $c_{ij}=c$）では $(J-1)/J+2/(J\sqrt{J-1})$ になり、2 項目で 1.5、3 項目で 1.138、4 項目で
+1.039、5 項目で 1 である。実際のデータでも最大下界を超えることがある（§10）。**決定**: (1) `GuttmanResult` の
+フィールド `lambda5_prime` とし、既定値（NaN）つきで最後に加える。`GuttmanResult` を位置引数で作る・展開する
+コードはそのまま動く。値は `guttman_lambda()` が入れる。$\lambda_5$ と同じ材料から作る値なので $\lambda_5$ の
+そばに置く。1 つの数のために関数を作るのは大げさである。(2) プロパティ `lambdas` は 6 つのままにする。これは
+「Guttman の 6 つの下界」であり、$\lambda_5'$ は Guttman のものでも下界でもない。(3) docstring とリファレンスに、
+psych の係数であって下界ではないことを上の例とともに書く。そもそも残すかどうかはオーナーが決める（§10）。
+
+*最大下界（glb）。* 合計点の信頼性は、未知の誤差分散 $\theta_j$ によって $1-\sum_j\theta_j/\sigma_X^2$ と書ける。
+古典的テスト理論が言うのは、誤差が互いに無相関であること、したがって真の得点の共分散行列
+$C-\operatorname{diag}(\boldsymbol\theta)$ が半正定値であることと、$\theta_j\ge0$ だけである。$C$ と両立する
+最小の信頼性は（Jackson & Agunwamba, 1977; Woodhouse & Jackson, 1977; Bentler & Woodward, 1980;
+ten Berge, Snijders & Zegers, 1981）
+
+$$\mathrm{glb}=1-\frac{1}{\sigma_X^2}\max_{\mathbf u}\Bigl\{\sum_ju_j:\ C-\operatorname{diag}(\mathbf u)\succeq0,\ \mathbf u\ge\mathbf 0\Bigr\}$$
+
+で、制約つきの最小トレース因子分析である。$u_j\le c_{jj}$ は最初の制約から出る。$C$ だけを使うほかの下界
+（$\lambda_1$〜$\lambda_6$、$\mu_r$）はどれも glb 以下になる。これは半正定値計画で、NumPy と SciPy にはそれを解く
+機能がない。
+**アルゴリズム**（障壁法の理論から自分で組んだ。Nesterov & Nemirovskii, 1994; Boyd & Vandenberghe, 2004,
+11 章）: $d_j=\sqrt{c_{jj}}$、$R=D^{-1}CD^{-1}$、$u_j=c_{jj}w_j$、$a_j=c_{jj}$ とすると、問題は
+$M(\mathbf w)=R-\operatorname{diag}(\mathbf w)\succeq0$、$\mathbf w\ge0$ のもとでの
+$\max\mathbf a^\top\mathbf w$ になる。$\mu>0$ に対して
+
+$$f_\mu(\mathbf w)=\mathbf a^\top\mathbf w+\mu\log\det M(\mathbf w)+\mu\sum_j\log w_j$$
+
+は内部で凹で、勾配は $g_j=a_j-\mu(M^{-1})_{jj}+\mu/w_j$、ヘッセ行列は $-H$、
+$H=\mu\,(M^{-1}\circ M^{-1})+\mu\operatorname{diag}(w_j^{-2})$（$\circ$ は要素ごとの積）である。
+$\mathbf w=\tfrac12\lambda_{\min}(R)\mathbf 1$ から始め、ニュートン方向 $\Delta=H^{-1}\mathbf g$ に進む。歩幅 $t$ は
+1（または $\mathbf w>0$ を保つ最大の値）から、$f_\mu$ が十分に増え（Armijo、$10^{-4}$）$M$ がコレスキー分解できる
+まで半分にするが、$1/(1+\delta)$ より小さくはしない。$\delta^2=\mathbf g^\top\Delta/\mu$ はニュートン減少量で、
+この歩幅は自己整合な障壁関数では実行可能で $f_\mu$ を増やす。$\delta^2<1/4$ になったら障壁のパラメータに 0.2 を
+掛ける。
+**証明書。** 双対問題は、$Z\succeq0$、$z_{jj}\ge a_j$ のもとでの $\min\langle R,Z\rangle$ で、実行可能な
+$\mathbf w$ と $Z$ について
+$\langle R,Z\rangle-\mathbf a^\top\mathbf w=\langle M,Z\rangle+\sum_jw_j(z_{jj}-a_j)\ge0$ が成り立つ。$\delta<1$ の
+反復点ごとに、ニュートン方向から双対の点 $Z=\mu M^{-1}(M+\operatorname{diag}\Delta)M^{-1}$ を作る。グラム行列として
+作るので丸め誤差があっても半正定値であり、対角が $a_j$ を下回るところは $a_j$ まで上げる。この $Z$ は作り方から
+実行可能なので、直接計算した
+$\mathrm{gap}=(\langle R,Z\rangle-\mathbf a^\top\mathbf w)/\sigma_X^2$ は証明された上界になる。つまり、返す
+$\mathrm{glb}=1-\sum_ju_j/\sigma_X^2$ に対して真の glb は $[\mathrm{glb}-\mathrm{gap},\ \mathrm{glb}]$ にある。
+中心パスの上では gap は $2J\mu/\sigma_X^2$ である。gap が `tolerance`（既定 $10^{-10}$）以下になったら止める。
+結果は `glb`、`unique_variances`（$\mathbf u$。Series）、`gap`、`min_eigenvalue`
+（$C-\operatorname{diag}(\mathbf u)$ の最小固有値。反復点は内部にあるので、丸め誤差を除いて正）、`converged`、
+`n_iter`、`n_items`、`n_obs` をもつ。`max_iter`（既定はニュートンの反復 500 回。実際には 40〜130 回）に達するか、
+その前に歩幅がとれなくなったときは `ConvergenceWarning` を出す。そのときも結果は実行可能な $\mathbf u$ とその gap を
+もつ。双対問題に内点（$Z=2\operatorname{diag}(\mathbf a)$）があるので強双対性が成り立ち、gap は 0 に近づけられる。
+**決定**: (1) *新しい関数にする。* `greatest_lower_bound(data, *, missing="listwise", tolerance=1e-10,
+max_iter=500)`。(2) *標準偏差で尺度を変えても*問題は変わらず、反復が項目の単位に左右されなくなる。(3) *境界の解も
+解である。* $u_j\to0$（分散がすべて真の分散である項目。最小トレース因子分析の Heywood ケース）と
+$u_j\to c_{jj}$（ほかの項目と無相関の項目）には、内点の極限として許容誤差の範囲で到達する。警告は出さない。標本では
+こうした解のほうが普通だからである。(4) *特異な $C$*（線形従属な項目、または受検者数が項目数以下）:
+$C\mathbf x=\mathbf 0$ なら $\mathbf x^\top(C-\operatorname{diag}\mathbf u)\mathbf x=-\sum_ju_jx_j^2\ge0$ から、
+$x_j\ne0$ のすべての $j$ で $u_j=0$ になる。零空間の台に入る項目を $T$、残りを $S$ とすると、
+$\mathbf u_T=\mathbf 0$ のもとでの制約は
+$R_{SS}-R_{ST}R_{TT}^{+}R_{TS}-\operatorname{diag}(\mathbf w_S)\succeq0$（一般化シューア補行列）で、正定値行列に
+ついての同じ形の問題になるので、上の方法で解く。$R$ の固有値が最大固有値の $10^{-10}$ 倍以下なら 0 とみなし、
+零空間への射影行列の対角が $10^{-8}$ を超える項目を台に入れる。$C$ が特異であることは
+`NotPositiveDefiniteWarning` で知らせる。受検者数が項目数以下なら $u_j$ はすべて 0 で glb は 1 になる。これは
+標本での偏りの極端な場合である。(5) *欠測*: 既定は `"listwise"` で、`guttman_lambda()` と違う。問題が半正定値の
+$C$ にしか定義されないからである。`"pairwise"` も受け付けるが、対ごとの共分散行列に（$R$ の）最大固有値の
+$-10^{-8}$ 倍を下回る固有値があれば `SpecificationError` にする。平滑化はしない。答えが黙って変わるからである。
+(6) *負の共分散*に特別な扱いは要らない。共分散が負の 2 項目の glb は 0 である。(7) *標本での偏り*: 標本の glb は
+母集団の glb を過大に推定し、項目が多く受検者が少ないほど大きい（Shapiro & ten Berge, 2000; ten Berge & Sočan,
+2004。後者は、項目が少ない場合を除いて千人程度の標本を勧めている）。docstring、リファレンス、ガイドに書く。偏りの
+補正は実装しない（下）。(8) テストは、非公開の `_glb_from_covariance()` で行列を直接解く。公開の関数は、この
+モジュールのほかの関数と同じくデータを受け取る。
+**含めないもの**: 階層 $\omega$（上と同じ）。$r\ge2$ の $\mu_r$、$\lambda_5'$、glb の標準誤差と区間。偏りを補正した
+glb（たとえば Li & Bentler, 2011 や、Shapiro & ten Berge, 2000 の漸近的な偏り。ここでは照合できなかった）。
+`bayesian_reliability()` の中の glb（標本ごとに 1 回解いても 10 項目で約 2 ms なので計算はできるが、照合に使う
+Bayesrel がなかった）。$[0,c_{jj}]$ 以外の $\mathbf u$ の範囲（psych の `LoBounds`、`UpBounds`）。項目の重み。
+$C-\operatorname{diag}(\mathbf u)$ の階数と ten Berge & Sočan の 1 次元性の検定。呼び出し側が与えた共分散行列からの
+glb。**照合（V69）**: §10 を参照。
