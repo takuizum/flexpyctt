@@ -26,6 +26,7 @@ import pandas as pd
 from scipy.linalg import solve_triangular
 from scipy.special import ndtri
 
+from flexpyctt._validation import as_generator
 from flexpyctt.errors import (
     ConvergenceWarning,
     FlexpycttWarning,
@@ -310,7 +311,7 @@ def _half_indicators(
             index = np.array(list(combinations(range(n_items), half)), dtype=np.intp)
         exhaustive = True
     else:
-        generator = np.random.default_rng(rng)
+        generator = as_generator(rng)
         index = np.argsort(generator.random((max_splits, n_items)), axis=1)[:, :half]
         exhaustive = False
     indicators = np.zeros((index.shape[0], n_items))
@@ -1622,7 +1623,7 @@ def bayesian_reliability(
     assert resolved.covariance_df is not None
     posterior_scale = _posterior_scale(values, resolved)
     posterior_df = resolved.covariance_df + n
-    covariance_rng, factor_rng = np.random.default_rng(rng).spawn(2)
+    covariance_rng, factor_rng = as_generator(rng).spawn(2)
 
     size = n_chains * n_draws
     columns: dict[str, np.ndarray] = {}

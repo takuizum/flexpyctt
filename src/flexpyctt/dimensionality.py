@@ -19,6 +19,7 @@ import pandas as pd
 from scipy.stats import norm
 
 from flexpyctt import _comparison_data, _detect, _dimtest, _efa
+from flexpyctt._validation import as_generator
 from flexpyctt.correlation import (
     PolychoricResult,
     _coerce_ordinal,
@@ -64,17 +65,6 @@ _CORRELATIONS: tuple[str, ...] = ("polychoric", "pearson")
 
 
 # ----------------------------------------------------------------------------- helpers
-def _as_generator(rng: np.random.Generator | int) -> np.random.Generator:
-    """Return ``rng`` itself, or a new generator seeded with the integer ``rng``."""
-    if isinstance(rng, np.random.Generator):
-        return rng
-    if isinstance(rng, (int, np.integer)) and not isinstance(rng, bool) and rng >= 0:
-        return np.random.default_rng(int(rng))
-    raise SpecificationError(
-        f"rng must be a numpy.random.Generator or a non-negative integer seed, got {rng!r}."
-    )
-
-
 def _as_correlation(
     correlation: pd.DataFrame | np.ndarray | PolychoricResult,
 ) -> tuple[list[str], np.ndarray]:
@@ -472,7 +462,7 @@ def parallel_analysis(
         )
     if quantile is not None and not (0.0 < float(quantile) < 1.0):
         raise SpecificationError(f"quantile must be in (0, 1) or None, got {quantile!r}.")
-    generator = _as_generator(rng)
+    generator = as_generator(rng, required=True)
     names, values = _coerce_ordinal(data)
     n_obs, p = values.shape
     if p < 3:
@@ -736,7 +726,7 @@ def exploratory_detect(
     est: np.ndarray
     if estimation_rows is None:
         assert rng is not None
-        perm = _as_generator(rng).permutation(n_obs)
+        perm = as_generator(rng, required=True).permutation(n_obs)
         est = np.sort(perm[: n_obs // 2])
     else:
         est = np.unique(np.asarray(estimation_rows, dtype=np.int64))
@@ -1022,7 +1012,9 @@ def hull(
         if rng is None:
             raise SpecificationError("Pass max_factors= or rng= for parallel analysis.")
         assert n is not None
-        reps = _normal_reference(_as_generator(rng), n, p, int(n_replications), "smc", chunk=500)
+        reps = _normal_reference(
+            as_generator(rng, required=True), n, p, int(n_replications), "smc", chunk=500
+        )
         n_pa = _count_leading(_eigenvalues(mat, "smc"), reps.mean(axis=0))
         j = min(n_pa + 1, cap)
         j = max(j, min(3, cap))
@@ -1156,7 +1148,7 @@ def comparison_data(
     SpecificationError
         Missing responses, a constant variable, too few variables, or invalid options.
     """
-    generator = _as_generator(rng)
+    generator = as_generator(rng, required=True)
     _, values = _coerce_ordinal(data)
     if np.isnan(values).any():
         raise SpecificationError("comparison_data() needs complete data.")
@@ -1338,7 +1330,7 @@ def dimtest(
         Non-binary or incomplete data, fewer than 4 items, invalid options, or no usable
         PT-score group.
     """
-    generator = _as_generator(rng)
+    generator = as_generator(rng, required=True)
     names, values = _coerce_ordinal(data)
     if np.isnan(values).any() or not np.isin(values, (0.0, 1.0)).all():
         raise SpecificationError("dimtest() needs complete binary (0/1) responses.")

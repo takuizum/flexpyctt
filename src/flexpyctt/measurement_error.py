@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import binom, norm
 
+from flexpyctt._validation import as_generator
 from flexpyctt.errors import SpecificationError
 from flexpyctt.item_analysis import _alpha, _coerce_scores
 
@@ -194,16 +195,6 @@ def _resolve_strata(strata: PartsLike | None, names: list[str]) -> list[list[int
             f"{[len(members) for members in resolved]}."
         )
     return resolved
-
-
-def _as_generator(rng: np.random.Generator | int | None) -> np.random.Generator:
-    if rng is None or isinstance(rng, np.random.Generator):
-        return np.random.default_rng(rng)
-    if isinstance(rng, (int, np.integer)) and not isinstance(rng, bool) and rng >= 0:
-        return np.random.default_rng(int(rng))
-    raise SpecificationError(
-        f"rng must be a numpy.random.Generator or a non-negative integer seed, got {rng!r}."
-    )
 
 
 def _bootstrap_error_variance(
@@ -612,7 +603,7 @@ def conditional_sem(
                 variance = np.where(counts > 1, within / (counts - 1), np.nan)
         elif method == "bootstrap":
             person = _bootstrap_error_variance(
-                values, _resolve_strata(strata, names), int(n_boot), _as_generator(rng)
+                values, _resolve_strata(strata, names), int(n_boot), as_generator(rng)
             )
             variance = _group_mean(person, inverse, counts)
         else:
