@@ -211,6 +211,15 @@ print(round(posterior.probability("alpha", lower=0.75), 3))
 csem = conditional_sem(df, method="keats", confidence_level=0.95)
 print(csem.table.round(3))
 print(round(csem.sem, 3), round(csem.reliability, 3))
+
+strong = conditional_sem(df, method="compound_binomial")
+boot = conditional_sem(df, method="bootstrap", n_boot=500, rng=1)
+print(round(strong.lord_k, 3), round(strong.sem, 3), round(boot.sem, 3))
+
+conversion = [round(20 + 40 * (x / 12) ** 0.5) for x in range(13)]
+scaled = conditional_sem(df, scale=conversion)
+print(scaled.table.round(3))
+print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
 ```
 
 - `split_half()` splits the items in two (by default odd against even positions; `first_half`
@@ -279,6 +288,19 @@ print(round(csem.sem, 3), round(csem.reliability, 3))
 - `confidence_level` adds `lower` and `upper`, the score plus or minus $z$ times its CSEM. The
   band is not cut off at the ends of the scale. `csem.sem` is the overall standard error the
   conditional values average to.
+- `"compound_binomial"` is Lord's strong true score model: the items may differ in difficulty,
+  which makes the error smaller than the binomial one by the factor $1-2k/J$ (`lord_k` is
+  $k$). `"bootstrap"` resamples the items `n_boot` times and takes the variance of each
+  respondent's total; `strata` resamples within sets of items (content areas, item formats),
+  and `rng` makes the result reproducible. For 0 / 1 items without strata it estimates the
+  same quantity as `"lord"`, so its use is with strata and with ordered items.
+- `scale` takes a raw-to-scale conversion and adds `scale` and `scale_csem` to the table, with
+  `scale_sem` and `scale_reliability` for the scale scores. With `"lord"` the binomial
+  distribution of the raw score is mapped through the conversion (`scale_method="binomial"`);
+  with the other methods the raw-score CSEM is multiplied by the slope of the conversion over
+  `half_width` raw scores to either side (`scale_method="slope"`). Where the conversion is
+  steep the scale scores are less precise, and a rounded conversion adds error of its own
+  that only `"binomial"` shows.
 
 ## 7. Observed-score DIF
 

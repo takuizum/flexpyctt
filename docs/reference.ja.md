@@ -679,7 +679,8 @@ $T$ の平均）、`proportion_group_1` … `proportion_group_<n_groups>`（得�
 
 ```text
 conditional_sem(data, *, method="lord", parts=None, degree=2, reliability=None,
-                confidence_level=None) -> CSEMResult
+                confidence_level=None, strata=None, n_boot=1000, rng=None, scale=None,
+                scale_method=None, half_width=None) -> CSEMResult
 ```
 
 $J$ 項目の合計得点 $x$ ごとの条件付き測定標準誤差（CSEM）: $\mathrm{CSEM}(x)=\sqrt{\hat\sigma^2_{E\mid x}}$。
@@ -689,10 +690,19 @@ $J$ 項目の合計得点 $x$ ごとの条件付き測定標準誤差（CSEM）:
 |---|---|---|
 | `"lord"` | $x(J-x)/(J-1)$。二項誤差モデル（Lord, 1955） | 0 / 1 |
 | `"keats"` | Lord の分散に $(1-\rho_{XX'})/(1-\mathrm{KR21})$ を掛ける（Keats, 1957）。$\rho_{XX'}$ は `reliability` を与えなければ KR-20 | 0 / 1 |
+| `"compound_binomial"` | Lord の分散に $1-2k/J$ を掛ける。$k$ は項目の正答率の分散 $s_p^2$ から求める Lord の $k=\dfrac{J^2(J-1)s_p^2}{2[\bar X(J-\bar X)-\sigma_X^2-Js_p^2]}$。項目の困難度が違うことを許す強真の得点モデル（Lord, 1965） | 0 / 1 |
 | `"anova"` | $\frac{J}{J-1}\sum_j s^2_{j\mid x}$。合計が $x$ の回答者の中での項目の分散（Feldt, Steffen & Gupta, 1985） | 任意 |
 | `"feldt_qualls"` | $k$ 個の部分得点による $\frac{k}{k-1}\sum_i[(X_{pi}-\bar X_{\cdot i})-(\bar X_{p\cdot}-\bar X_{\cdot\cdot})]^2$ の、合計が $x$ の回答者での平均（Feldt & Qualls, 1996） | 任意 |
 | `"mollenkopf"` | 同じ個人ごとの推定値を、合計得点の `degree` 次の多項式に回帰する。負の当てはめ値は 0 にする（Mollenkopf, 1949） | 任意 |
 | `"thorndike"` | 合計が $x$ の回答者の中での、2 つの折半テストの差の分散（Thorndike, 1951） | 任意 |
+| `"bootstrap"` | 項目を `n_boot` 回再抽出（`strata` を与えれば各層の中で）したときの合計得点の分散に、$J_h$ 項目の層ごとに $J_h/(J_h-1)$ を掛けたものの、合計が $x$ の回答者での平均。`n_boot` を増やすと回答者の項目得点の分散 $\sum_hJ_hs^2_{ph}$ に近づく。0 / 1 項目で層がなければ Lord の値（Colton, Gao & Kolen, 1997。Brennan, 1998） | 任意 |
+
+`scale`（素点から尺度得点への変換 $s(x)$）を与えると、表に尺度得点の CSEM も入る。
+
+| `scale_method` | $\mathrm{CSEM}_S(x)$ | 使える `method` |
+|---|---|---|
+| `"binomial"` | $X\sim\mathrm{Binomial}(J,x/J)$ として $\sqrt{\frac{J}{J-1}\mathrm{Var}[s(X)]}$。Lord の推定値の尺度得点版（Brennan & Lee, 1999）。線形の変換なら Lord の CSEM の傾き倍 | `"lord"` |
+| `"slope"` | $\bigl\lvert\frac{s(u)-s(l)}{u-l}\bigr\rvert\,\mathrm{CSEM}(x)$。$u=\min(x+C,x_{\max})$、$l=\max(x-C,x_{\min})$、$C$ は `half_width`、$x_{\min}$・$x_{\max}$ は変換の両端。Feldt & Qualls (1998) の近似法 | すべて |
 
 | 引数 | 既定値 | 説明 |
 |---|---|---|
@@ -702,20 +712,35 @@ $J$ 項目の合計得点 $x$ ごとの条件付き測定標準誤差（CSEM）:
 | `degree` | `2` | `"mollenkopf"`: 多項式の次数 |
 | `reliability` | `None` | `"keats"`: $\rho_{XX'}$（[0, 1)） |
 | `confidence_level` | `None` | 表に信頼帯 $x\pm z\,\mathrm{CSEM}(x)$ を `lower`・`upper` として加える（得点範囲の端で打ち切らない） |
+| `strata` | `None` | `"bootstrap"`: 項目を再抽出する各層の項目（名前または 0 始まりの位置）。すべての項目がちょうど 1 つの層に入り、各層は 2 項目以上。層の長さは違ってよい。既定では全体が 1 つの層 |
+| `n_boot` | `1000` | `"bootstrap"`: 反復の回数（2 以上） |
+| `rng` | `None` | `"bootstrap"`: `numpy.random.Generator` か整数のシード。同じシードなら同じ結果 |
+| `scale` | `None` | 素点から尺度得点への変換。素点から尺度得点へのマッピングか Series、または素点 0, 1, … の尺度得点として読む列。素点は連続した整数で、表のすべての得点を含むこと。変換は非線形でも丸めてあってもよい |
+| `scale_method` | `None` | `"binomial"` か `"slope"`（上の表）。既定は `method="lord"` のとき `"binomial"`（このときだけ使える）、ほかは `"slope"` |
+| `half_width` | `None` | `"slope"`: $C$（正の整数）。既定は表の素点の CSEM の平均の 1.5 倍を丸めた値（1 以上） |
 
-csemTools: `csemBinom()`, `csemFSG()`, `csemFeldtQualls()`, `csemMF()`, `csemThorndike()`。
+csemTools: `csemBinom()`, `csemFSG()`, `csemFeldtQualls()`, `csemMF()`, `csemThorndike()`、
+`csemBoots()`（$J/(J-1)$ を掛けないので、その CSEM は `"bootstrap"` の $\sqrt{(J-1)/J}$ 倍）、
+`scaleCSEM(method = "approx")`。`"compound_binomial"` は `csemStrong()` とは違う（`csemStrong()` は Lord の
+$k$ とは別の補正を計算する）。$k$ は、合計得点の分散の分母を $N$ にしたときの betafunctions の `Lords.k()` の値である
+（`Lords.k()` の分母は $N-1$）。`"binomial"` は base R と照合している。
 
 ### `CSEMResult`
 
 | 属性 | 型 | 説明 |
 |---|---|---|
-| `table` | DataFrame | 合計得点ごとに 1 行（インデックスは `score`）: `n`、`csem`、`confidence_level` を与えたときは `lower`・`upper`。`"lord"` と `"keats"` は 0 から $J$ までのすべての得点、ほかは観測された得点。`"anova"` と `"thorndike"` では、回答者が 1 人の得点の `csem` は NaN |
+| `table` | DataFrame | 合計得点ごとに 1 行（インデックスは `score`）: `n`、`csem`、`confidence_level` を与えたときは `lower`・`upper`、`scale` を与えたときは `scale`・`scale_csem`。`"lord"`、`"keats"`、`"compound_binomial"` は 0 から $J$ までのすべての得点、ほかは観測された得点。`"anova"` と `"thorndike"` では、回答者が 1 人の得点の `csem` は NaN |
 | `method` | str | 使った推定法 |
 | `sem` | float | 推定値のある得点にわたる $\sqrt{\sum_x n_x\mathrm{CSEM}(x)^2/\sum_x n_x}$ |
 | `n_items`, `n_obs` | int | 項目数と、使った（欠測のない）回答者数 |
 | `reliability`, `kr21` | float または None | `"keats"`: 使った信頼性と KR-21 |
 | `coefficients` | ndarray または None | `"mollenkopf"`: 多項式の係数（定数項から） |
 | `confidence_level` | float または None | 信頼帯の水準（指定したとき） |
+| `lord_k` | float または None | `"compound_binomial"`: Lord の $k$ |
+| `n_boot` | int または None | `"bootstrap"`: 反復の回数 |
+| `scale_method` | str または None | `scale` を与えたとき: `"binomial"` か `"slope"` |
+| `scale_sem` | float または None | `scale` を与えたとき: 推定値のある得点にわたる $\sqrt{\sum_x n_x\mathrm{CSEM}_S(x)^2/\sum_x n_x}$ |
+| `scale_reliability` | float または None | `scale` を与えたとき: $1-\mathrm{scale\_sem}^2/\sigma_S^2$。$\sigma_S^2$ は回答者の尺度得点の分散（分母 $N$）。尺度得点がばらつかなければ NaN |
 
 ## 観測得点による特異項目機能（DIF）
 

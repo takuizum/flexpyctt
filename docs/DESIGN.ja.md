@@ -445,6 +445,7 @@ V58 以降は flexpyctt だけのケース。
 | V65 | 分布によらない標準誤差（van der Ark, 2025）: $\lambda_1$、$\lambda_2$、$\alpha$、Spearman–Brown の係数と、項目ごとの項目–残り相関、項目を除いたときの α。シミュレーションの順序項目（4 カテゴリ 6 項目で $N=300$、5 カテゴリ 5 項目で項目数の違う分け方、$N=150$）、2 値 8 項目（$N=400$）、論文の Table 2 の 0 / 1 の 3 項目（$N=425$）。標準誤差と被覆率のシミュレーション | 著者の R 関数（`seFunctions.R`、osf.io/y3bae）。R での 2 段階の手続きと `numDeriv::jacobian()`（numDeriv 2016.8-1.1）、飽和モデルで定義したパラメータの lavaan 0.7.2 の頑健な標準誤差（`estimator = "MLM"`）、base R による付録 F の行列 | — |
 | V66 | $\alpha$、$\lambda_2$、$\lambda_6$、$\omega$ のベイズ推定（Pfadt et al., 2022）: 事後の尺度行列と自由度、共分散行列から決まる係数の事後分布、$\omega$ のサンプラーの完全条件付き分布と出力、HPD 区間と等裾区間、分割 $\hat R$ と有効標本サイズ（シミュレーションの正規項目: 6 項目、$N=200$。5 カテゴリのシミュレーション項目: 5 項目、$N=60$ と、その最初の 30 行。別の事前分布でも）。論文に印刷された共分散行列による Cavalini の例（$N=828$）。大標本での一致と被覆率のシミュレーション | base R（`rWishart()`、論文の式をそのまま書いたもの、式 10〜13 から書いた $\omega$ のサンプラー）。coda 0.19-4.1 `HPDinterval()`、`effectiveSize()`。lavaan 0.7.2 `cfa()`。Bayesrel 0.8.0 `strel()`（ケースごとに標本 99,000 個。LaplacesDemon 16.1.8 とともに）。論文に印刷された数値 | — |
 | V67 | 順序ロジスティック回帰による DIF: 各項目の比例オッズモデル $M_0$、$M_1$、$M_2$（しきい値、係数、標準誤差、共分散、対数尤度）、both / uniform / non-uniform の尤度比統計量と Wald 統計量、Nagelkerke と McKelvey–Zavoina の $\Delta R^2$、純化（1〜3 ステップ、Holm / BH、別の $\alpha$）、利用者のアンカー、外部のマッチング変数（シミュレーションの段階反応、8 項目: 3 カテゴリで $N=700+350$。1、2、4、7 点の 4 カテゴリで $N=600+600$。DIF のない 5 カテゴリで $N=450+250$。DIF 項目 4 つの 5 カテゴリで $N=800+500$） | ordinal 2025.12.29 の `clm()`。MASS 7.3.65 の `polr()`。VGAM 1.1.14 の `vglm(cumulative(parallel = TRUE, reverse = TRUE))`、`R2latvar()`。DescTools の `PseudoR2()`。difR 6.1.0 の `difPolyLogistic()` | — |
+| V68 | 条件付き測定標準誤差への追加: Lord の複合二項（強真の得点）モデル（$k$、すべての得点での CSEM、2 項近似の分布）。項目のブートストラップ（層なしと層あり、20,000 回）。尺度得点の CSEM・全体の SEM・信頼性（二項法と、$C$ = 1, 2, 3 と既定値での傾きによる Feldt–Qualls の近似法。線形、曲線、丸めた変換、S 字の変換）。シミュレーションの 12 項目 0 / 1 データ（$N=400$）と 8 項目 0〜3 データ（$N=300$） | betafunctions 2.0.0 `Lords.k()`、`dcBinom()`。式から書いた base R（2 項近似の分布の列挙と、定義の条件の根としての $k$。ブートストラップの極限の閉じた式と層別ブートストラップ。二項分布を変換で写す列挙。傾き）。csemTools 0.2.1 `csemBoots()`、`scaleCSEM(method = "approx")`。`csemStrong()` は違いを記録するためだけ | — |
 
 各ケースについての記述:
 
@@ -718,8 +719,36 @@ V58 以降は flexpyctt だけのケース。
   どの関数とも同じくエラーにする。(d) difR の残り得点によるマッチング（`match = "restscore"`）と連続の群変数は
   入れていない。**検証していないもの**: この関数に参照のない部分はない。difNLR の `difORD()`（依頼で参照に
   挙げられていたもの）と lordif はインストールされておらず、使っていない。隣接カテゴリモデルは実装していない。
+- **条件付き測定標準誤差への追加（V68）**: `validation/r/ctt_conditional_sem_extra_reference.R` が
+  `tests/reference/v68_conditional_sem_extra.json` を書き、`tests/test_conditional_sem_extra.py` が比べる。
+  csemTools 0.2.1（CRAN）はシステムのライブラリにないので、その値を作り直すには私用のライブラリに入れておく
+  （`R_LIBS=~/.local/share/flexpyctt/rlib Rscript ...`）。betafunctions 2.0.0（CRAN）も同じ。パッケージがなければ、スクリプトは JSON にあるその値を残し、
+  ほかを作り直す。(1) **複合二項: betafunctions と base R。** Lord の $k$ は、KR-20 を与えた
+  `betafunctions::Lords.k()` と、合計得点の分散の分母をそろえれば $10^{-12}$ で一致する。`Lords.k()` の分母は
+  $N-1$、flexpyctt は $N$（KR-20 の性質が厳密になる。§11）なので、スクリプトは合計得点を平均のほうへ
+  $\sqrt{(N-1)/N}$ 倍に縮めて渡す。合計得点そのままでは `Lords.k()` は 1.1021（こちらは 1.1161）で、テストは分母
+  $N-1$ の式からこの値も再現する。`dcBinom()` は base R で列挙した 2 項近似の分布と $10^{-14}$ で一致し、符号も
+  これで確かめられる。閉じた式とは独立に、スクリプトは Lord の 2 項近似の分布を列挙し、「モデルの平均誤差分散
+  = KR-20 の誤差分散」の根（`uniroot`）として $k$ を求め（$E[\zeta(1-\zeta)]$ は列挙によって $E[X(J-X)]$ から
+  決める）、列挙した分散から係数を得る。$k$ の閉じた式はどこにも使っていない。$k$ と CSEM は $10^{-11}$ で一致する。
+  `csemStrong()` は参照に**しない**: Lord の値に
+  $1-J(J-1)\tilde s_p^2/[\bar X(J-\bar X)-\tilde\sigma_X^2-\sum_jp_jq_j]$ を掛けた値を返す（このデータで係数は
+  0.782、こちらは 0.814）。テストはこの式で csemTools の値を表示桁（12 桁）まで再現し、こちらと違うことを確かめる。
+  betafunctions はオーナーの承認（2026-12-31）を得て入れた。Lord の $k$ と分布はあるが CSEM はないので、最後の
+  段階（Lord の不偏推定値の $1-2k/J$ 倍）は base R とだけ比べている。公表された計算例は再構成できなかった。(2) **ブートストラップ。** 20,000 回で、CSEM は base R
+  で計算した極限の閉じた式 $\sum_hJ_hs^2_{ph}$ から 2% 以内（モンテカルロ標準誤差の約 4 倍。実際の差は最大 0.5%）。
+  層なしでも層ありでも同じ。base R の層別ブートストラップ（4,000 回）とは 5% 以内。`csemBoots()`（20,000 回。係数
+  $J/(J-1)$ なし）は補正なしの極限から 2% 以内、flexpyctt の $\sqrt{(J-1)/J}$ 倍から 3% 以内（実際の差は最大
+  0.8%）。0 / 1 項目の極限は Lord の値に $10^{-10}$ で一致する。同じシードなら同じ表になる。回答者が 1 人の得点は
+  `csemBoots()` では NA なので、極限とだけ比べる。(3) **尺度得点。** 二項法は base R の列挙と $10^{-10}$ で一致する
+  （すべての得点での CSEM、`scale_sem`、`scale_reliability`）。線形の変換では Lord の CSEM の 5 倍になる。
+  csemTools にこの手続きはない。傾きによる方法は、4 つの変換と 4 通りの $C$（0 / 1 項目、Lord の CSEM）と、順序の
+  ある項目（Feldt–Qualls の CSEM）で、base R と `scaleCSEM(method = "approx")` に $10^{-10}$ で一致する。
+  `scaleCSEM()` は表の両端を変換の両端とみなすので、順序のある項目では観測範囲の変換を与えて比べる。
+  `scaleCSEM(method = "polym")` はパッケージ scam が要るので比べていない（多項式版は実装していない）。
+  67 件のテストは約 1 秒。
 
-## 11. 条件付き測定標準誤差（`conditional_sem()`、`CSEMResult`。V58）
+## 11. 条件付き測定標準誤差（`conditional_sem()`、`CSEMResult`。V58、V68）
 
 `measurement_error.py` にある。オーナーの依頼（2026-12-30）で追加した。`conditional_sem()` は $J$ 項目の合計得点
 $x$ ごとの測定の標準誤差 $\mathrm{CSEM}(x)=\sqrt{\hat\sigma^2_{E\mid x}}$ を、6 つの古典的な方法のどれかで推定する。
@@ -745,9 +774,126 @@ $\sum_xn_x\hat\sigma^2_{E\mid x}/N=\sigma_X^2(1-\rho_{XX'})$ が厳密に成り�
 0 から $J$ まで、ほかは観測された合計（順序のある項目の取りうる範囲はデータから分からない）。(6) **欠測**: 合計
 得点には全項目が要るので、不完全な行は除く。`missing` 引数はない。(7) **`sem`** は $\hat\sigma^2_{E\mid x}$ の
 回答者数による加重平均の平方根。(8) **信頼帯**: `confidence_level` で $x\pm z\,\mathrm{CSEM}(x)$ を加える。
-尺度の端では打ち切らない（順序のある項目では端が分からず、打ち切ると幅が見えなくなる）。**含めないもの**: 複合
-二項（強真の得点）モデル、ブートストラップによる CSEM、尺度得点の CSEM、得点をまとめた表、図。
-**照合（V58）**: §10 を参照。
+尺度の端では打ち切らない（順序のある項目では端が分からず、打ち切ると幅が見えなくなる）。**照合（V58）**: §10 を参照。
+
+**追加（V68）。** オーナーの依頼（2026-12-31）で、`method` の値を 2 つと、尺度得点の CSEM を加えた。すべて追加
+（`method` の新しい値、既定値のある新しい引数、既定値 `None` の `CSEMResult` の新しいフィールド、`scale` を与えた
+ときだけ増える表の列）なので、上の 6 つの方法の結果は変わらない。
+
+| `method` | $\hat\sigma^2_{E\mid x}$ |
+|---|---|
+| `"compound_binomial"` | Lord の値に $1-2k/J$ を掛ける。$k$ は Lord の $k$（Lord, 1965。Feldt, Steffen & Gupta, 1985。0 / 1 項目） |
+| `"bootstrap"` | 項目を再抽出したときの合計得点の分散に $J/(J-1)$ を掛けたものの、得点 $x$ の回答者での平均（Colton, Gao & Kolen, 1997。Brennan, 1998） |
+
+**複合二項（強真の得点）モデル。** Lord (1965) は項目の困難度が違うことを許す。真の正答率 $\zeta$ を与えたときの
+正答数得点は、複合二項分布の 2 項近似
+
+$$
+h(x\mid\zeta)=b(x;J,\zeta)-k\,\zeta(1-\zeta)\,\bigl[b(x;J-2,\zeta)-2\,b(x-1;J-2,\zeta)+b(x-2;J-2,\zeta)\bigr]
+$$
+
+に従う。$b(x;n,\zeta)$ は二項確率（$0\le x\le n$ の外では 0）。平均は $J\zeta$、分散は $(J-2k)\,\zeta(1-\zeta)$ で、
+二項誤差分散の $1-2k/J$ 倍になる。Lord の $k$ は、モデルの平均誤差分散が KR-20 の誤差分散
+$\sigma_X^2(1-\mathrm{KR20})$ になる値である。
+
+$$
+k=\frac{J^2(J-1)\,s_p^2}{2\,\bigl[\bar X(J-\bar X)-\sigma_X^2-J\,s_p^2\bigr]}
+$$
+
+$s_p^2$ は項目の正答率の分散（分母 $J$）、$\sigma_X^2$ は合計得点の分散（分母 $N$）。この分母のとき
+$\sum_jp_j(1-p_j)=\bar X(J-\bar X)/J-J\,s_p^2$ が成り立ち、上の性質は厳密になる。得点 $x$ での推定値は、二項誤差分散を
+Lord (1955) の不偏推定値に置き換えたもの（Feldt, Steffen & Gupta, 1985）。
+
+$$
+\hat\sigma^2_{E\mid x}=\frac{x(J-x)}{J-1}\Bigl(1-\frac{2k}{J}\Bigr)
+=\frac{x(J-x)}{J-1}\Bigl[1-\frac{J(J-1)\,s_p^2}{\bar X(J-\bar X)-\sigma_X^2-J\,s_p^2}\Bigr]
+$$
+
+決定: (a) 推定量はこれであり、真の得点の分布の当てはめを必要とする推定値ではない。csemTools の `csemStrong()` が
+文書にしているもの（「Tong と Kolen (2018) がまとめた Lord (1965)」）で、Feldt, Steffen & Gupta (1985) が比べている
+ものである。4 パラメータベータの真の得点分布（Lord, 1965。Hanson, 1991）はこれには要らないので実装しない。
+(b) 項目の困難度が等しければ $k=0$ で、`"lord"` と同じになる。係数は $D=\bar X(J-\bar X)-\sigma_X^2$ として
+$(D-J^2s_p^2)/(D-Js_p^2)$ で、KR-20 が 1 未満なら $(0,1]$ に入る。$D-Js_p^2\le0$ はエラーにする。(c) 表に載せる
+得点は `"lord"` と同じく 0 から $J$。(d) 新しいフィールド `lord_k`。(e) この推定値の平均は
+$\sigma_X^2(1-\mathrm{KR20})$ に近いが等しくはない（等しいのはモデル自身の平均誤差分散
+$(J-2k)\,D/[J(J-1)+2k]$）。平均が厳密に一致する方法は `"keats"`。(f) **csemTools 0.2.1 は別の係数を計算する**:
+`csemStrong()` は Lord の値に
+$1-J(J-1)\tilde s_p^2/[\bar X(J-\bar X)-\tilde\sigma_X^2-\sum_jp_j(1-p_j)]$ を掛けた値を返す。$\tilde s_p^2$ と
+$\tilde\sigma_X^2$ の分母は $J-1$ と $N-1$ で、Lord の $k$ の $J\,s_p^2$ のところが $\sum_jp_jq_j$ になっている
+（出力と `summary` から確かめた。ソースは読んでいない）。この値ではモデルが KR-20 を再現しないので flexpyctt は
+従わず、`csemStrong()` はこの方法の参照にしない（§10）。(g) **$\sigma_X^2$ の分母**: betafunctions の
+`Lords.k()` は、合計得点の分散の分母を $N-1$ にして同じ $k$ を計算する。flexpyctt は `"keats"` と同じく $N$ の
+ままにし、KR-20 の性質を厳密にする。両者の違いは $1/N$ 程度。順序のある項目を二項相当の得点に直す機能
+（`score.type = "poly"`）も実装しない。このモデルは 0 / 1 項目のためのものである。
+
+**ブートストラップ。** 0 / 1 項目にも順序のある項目にも使える。`n_boot` 回の反復のそれぞれで、$J$ 項目を復元抽出
+する。抽出は全回答者に共通（Colton, Gao & Kolen, 1997 は反復ごとに 1 組の課題を引く）。抽出した項目での合計
+$X^*_{pb}$ を計算する。`strata`（項目の集合。内容領域や項目形式など。どの項目もちょうど 1 つの層に属し、各層は
+2 項目以上、長さは違ってよい）を与えると、層 $h$ ごとに独立に $J_h$ 項目を引く。回答者 $p$ の推定値は
+
+$$
+\hat\sigma^2_{E\mid p}=\sum_h\frac{J_h}{J_h-1}\cdot\frac{1}{B-1}\sum_{b=1}^{B}\bigl(X^*_{phb}-\bar X^*_{ph\cdot}\bigr)^2
+$$
+
+で、層の小計の反復にわたる分散を層について足したもの（`strata` がなければ全項目が 1 つの層）。
+$\hat\sigma^2_{E\mid x}$ は合計が $x$ の回答者での平均。決定: (a) **係数 $J_h/(J_h-1)$**。ブートストラップの小計の
+分散の期待値は $\sum_{j\in h}(x_{pj}-\bar x_{ph})^2$ で、$J_h$ 項目を抽出したときの合計の誤差分散の不偏推定値
+$J_h\,s^2_{ph}$（Brennan, 1998。一般化可能性理論の条件付き絶対誤差分散）の $(J_h-1)/J_h$ 倍である。この係数を
+掛けると、$B\to\infty$ でブートストラップは $\sum_hJ_hs^2_{ph}$ に収束する。0 / 1 項目で層がなければ Lord の
+$x(J-x)/(J-1)$、層があれば層別の二項誤差分散 $\sum_hx_h(J_h-x_h)/(J_h-1)$（Feldt, 1984）になる。csemTools の
+`csemBoots()` と Colton らはこの係数を掛けない。層がなければ、それらの CSEM はここでの値の $\sqrt{(J-1)/J}$ 倍。
+(b) 抽出は全回答者に共通: 各回答者の分散の期待値は独立に引く場合と同じで、計算は行列の積 1 回で済む。(c) 引数は
+`n_boot`（既定 1000、2 以上）、`rng`（`numpy.random.Generator` か整数のシード。同じシードなら同じ結果）、
+`strata`。新しいフィールド `n_boot`。(d) 表に載せる得点は観測された合計。回答者が 1 人の得点にも推定値がある
+（`"feldt_qualls"` と同じ）。`csemBoots()` はそこを NA にする。(e) 極限が閉じた式なので、ブートストラップが役に
+立つのは主に層があるときと確認用である。$\hat\sigma^2_{E\mid p}$ のモンテカルロ誤差は相対で $\sqrt{2/B}$ 程度。
+(f) `csemBoots()` の分位群、多項式による平滑化、前の値での穴埋めは実装しない（平滑化は `"mollenkopf"`）。
+
+**尺度得点。** `scale`（素点から尺度得点への変換 $s(x)$）を与えると、表に `scale`（$s(x)$）と `scale_csem` の列が、
+結果に `scale_method`、`scale_sem`、`scale_reliability` のフィールドが加わる。`scale` は素点から尺度得点への
+マッピングか `pandas.Series`、または素点 $0,1,\dots$ の尺度得点として読む列。素点は連続した整数で、表のすべての
+得点を含まなければならない（したがって合計得点は整数でなければならない）。変換は非線形でも、丸めてあっても、
+単調でなくてもよい。新しい関数ではなく `conditional_sem()` の引数にしたのは、尺度得点の CSEM が選んだ `method` の
+素点での推定値から導かれ、同じ表に並ぶものだからである。`scale_method` の値は 2 つ。
+
+- `"binomial"`（Brennan & Lee, 1999。Lee, Brennan & Kolen, 2000。`method="lord"` のときだけ使え、そのときの既定）。
+  Lord の推定値の尺度得点版。素点の条件付き分布を、回答者の観測正答率での二項分布とし、変換で写して、分散に
+  Lord と同じ係数 $J/(J-1)$ を掛ける。
+
+  $$
+  \hat\sigma^2_{E(S)\mid x}=\frac{J}{J-1}\Bigl[\sum_{i=0}^{J}s(i)^2\,b(i;J,x/J)-\Bigl(\sum_{i=0}^{J}s(i)\,b(i;J,x/J)\Bigr)^2\Bigr]
+  $$
+
+  $s(x)=a+bx$ なら Lord の値の $b^2$ 倍になる。
+- `"slope"`（Feldt & Qualls, 1998 の近似法。どの `method` でも使え、ほかの方法での既定）。素点の CSEM に、
+  $x\pm C$ にわたる変換の傾きを掛ける。区間は変換の両端 $[x_{\min},x_{\max}]$ で切る。
+
+  $$
+  \mathrm{CSEM}_S(x)=\Bigl|\frac{s(u)-s(l)}{u-l}\Bigr|\,\mathrm{CSEM}(x),\qquad u=\min(x+C,x_{\max}),\quad l=\max(x-C,x_{\min})
+  $$
+
+  $C$ は `half_width`（正の整数）。既定は csemTools の規則で、表の CSEM の平均（NaN を除く）の 1.5 倍を丸めた値
+  （偶数への丸め）、ただし 1 以上。区間が広いほど、丸めた変換をより平滑にする。
+
+決定: (a) **条件付け**は、表のほかの部分と同じく観測得点による。二項法は各回答者の真の正答率を $x/J$ として分布を
+評価する（Brennan & Lee, 1999）。4 パラメータベータの真の得点分布を当てはめて真の得点の関数として CSEM を求める
+方法（Kolen, Hanson & Brennan, 1992）は実装しない。(b) **`scale_sem`** は条件付きの尺度得点誤差分散の、回答者数に
+よる加重平均（推定値のある得点について）の平方根。**`scale_reliability`** は
+$1-\mathrm{scale\_sem}^2/\sigma^2_S$ で、$\sigma^2_S$ は回答者の尺度得点の分散（分母 $N$）（Brennan & Lee, 1999。
+Lee, Brennan & Kolen, 2000）。尺度得点がばらつかなければ NaN。(c) `"binomial"` は `"keats"` と
+`"compound_binomial"` には用意しない（その尺度得点版には、推定した真の得点での 2 項近似の分布が要るが、参照が
+見つからなかった）。Brennan & Lee (1999) の層別（複合二項）の手続きも用意しない。(d) `confidence_level` の信頼帯は
+素点のまま。(e) 欠測: これまでと同じく、不完全な行は除く。
+
+**出典。** Lord の $k$ と複合二項の推定値の式は、ここでモデルから導いた（KR-20 の条件から $k$ を求める導出は、
+参照値のスクリプトの中で数値的に再現している）。ふつう引用される形と一致する。Lord (1965)、Feldt, Steffen &
+Gupta (1985)、Feldt & Qualls (1998)、Brennan & Lee (1999) の論文そのものは、これを書いた時点で手に入らなかった。
+二項の尺度得点の手続きは Lee, Brennan & Kolen (2002, ACT Research Report 2002-5, 式 19。「Lord の SEM の尺度得点版」)
+の記述に、ブートストラップは Colton, Gao & Kolen (1997, ACT Research Report 97-3) の手続きに従う。
+
+**含めないもの**: 4 パラメータベータの真の得点分布と、それを必要とするもの（真の得点の関数としての CSEM。
+Kolen, Hanson & Brennan, 1992。分類の一貫性）、Brennan & Lee (1999) の層別の尺度得点の手続き、Feldt–Qualls 法の
+多項式（微分）版、尺度得点のブートストラップ CSEM、得点をまとめた表、図。**照合（V68）**: §10 を参照。
 
 ## 12. 信頼性の下界（`split_half()`、`guttman_lambda()`、`revelle_beta()`、`reliability_standard_errors()`、`bayesian_reliability()`。V63、V64、V65、V66）
 
