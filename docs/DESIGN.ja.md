@@ -394,6 +394,7 @@ V58 以降は flexpyctt だけのケース。
 | V62 | 標準化平均差: 合計得点によるマッチング、利用者指定のアンカー、外部のマッチング変数、純化での SMD、Zwick–Thayer の標準誤差、$z$、$p$、効果量（シミュレーションの段階反応、0〜3 点の 10 項目、DIF 項目 2 つ）。0 / 1 項目（`difR::verbal`）。層が 1 つの場合 | 多値の SMD には参照実装がない: 定義どおりの base R（`validation/r/ctt_dif_smd_reference.R`）。0 / 1 項目は difR 6.1.0 `stdPDIF()`。層が 1 つのときは Mantel の統計量 $(N-1)r^2$。標準誤差はシミュレーション | — |
 | V63 | 信頼性の下界: Guttman の $\lambda_1$〜$\lambda_6$、折半係数の最大・最小・平均とそれを与える分け方（シミュレーションの順序項目: 5 カテゴリ 8 項目、4 カテゴリ 9 項目、2 値 12 項目、最初のデータに 8% の欠測を入れたもの）。標準化した項目での同じ量。与えた 2 つの分け方での Spearman–Brown と Flanagan–Rulon の係数 | psych 2.6.5 `splitHalf(covar = TRUE, check.keys = FALSE, brute = TRUE)`、`guttman()`（相関行列）。半分ずつの得点の base R `cor()` | — |
 | V64 | Revelle の $\beta$ と最悪の分け方: シミュレーションの順序項目（1 因子の 8 項目、4 項目と 6 項目のクラスタからなる 10 項目、3 つのクラスタの 11 項目、その 10 項目の 2 項目を逆転したもの、その 10 項目に 8% の欠測を入れたもの、列挙できない 30 項目）。Bauer (2026) の Example 2.6。Bauer (2026, §3.3) の 2 つのシミュレーション設計による 8、11、14 項目の相関行列 90 個 | blox 0.0.2 `bd.approx(search = "exhaustive")` と `bd.approx()`（HC-SVD）に `hc.beta()`。テストの中に書いた列挙 | — |
+| V65 | 分布によらない標準誤差（van der Ark, 2025）: $\lambda_1$、$\lambda_2$、$\alpha$、Spearman–Brown の係数と、項目ごとの項目–残り相関、項目を除いたときの α。シミュレーションの順序項目（4 カテゴリ 6 項目で $N=300$、5 カテゴリ 5 項目で項目数の違う分け方、$N=150$）、2 値 8 項目（$N=400$）、論文の Table 2 の 0 / 1 の 3 項目（$N=425$）。標準誤差と被覆率のシミュレーション | 著者のものはなし（OSF のコードは使っていない）。R での 2 段階の手続きと `numDeriv::jacobian()`（numDeriv 2016.8-1.1）、飽和モデルで定義したパラメータの lavaan 0.7.2 の頑健な標準誤差（`estimator = "MLM"`）、base R による付録 F の行列 | — |
 
 各ケースについての記述:
 
@@ -524,6 +525,32 @@ V58 以降は flexpyctt だけのケース。
   大きい（90 個での比の平均は 1.003。blox は最大 6.6%、平均 1.006）。テストはこれらの個数を固定し、どちらも
   厳密な値を下回らないことを確かめる。確かめていないこと: 24 項目を超えるときの探索法と厳密な最小との一致
   （列挙できない。30 項目のケースは blox の探索法と一致するだけ）、定理 2.2 の条件。
+- **信頼性係数の標準誤差（V65）**: `validation/r/ctt_reliability_se_reference.R`（numDeriv 2016.8-1.1、lavaan 0.7.2）が
+  `tests/reference/v65_reliability_se.json` を書き出し、`tests/test_reliability_se.py` が比べる。**本来の参照先は
+  著者の R 関数（Open Science Framework、osf.io/y3bae）である。これはダウンロードも実行もしておらず、その比較は
+  まだ行っていない**。下の 3 つの参照値は、それを使わずに作った。(1) *2 段階の手続きをそのまま行う*。一意な回答
+  パターンとその度数 $\mathbf n$ を集計し、各係数を関数 $g(\mathbf n)$ として書き（重みつきのモーメント、
+  $N=\sum n$、除数 $N-1$）、$\mathbf n$ についての数値微分（Richardson 補外）でヤコビ行列を求め、分散を
+  $G(D(\mathbf n)-\mathbf n\mathbf n^\top/N)G^\top$ とする。解析的な微分は使わない。4 つの係数と、すべての項目の
+  項目–残り相関・項目を除いたときの α の標準誤差が相対 $10^{-7}$ で一致する（実測は $3\times10^{-9}$ で、数値微分の
+  精度）。推定値は $10^{-12}$。(2) *lavaan*: 飽和した共分散モデルで係数を定義パラメータ（`:=`）とし、
+  `estimator = "MLM"` を使う。このとき標本共分散の頑健な共分散行列は ADF の行列になり、lavaan が自分のデルタ法を
+  適用する。$\lambda_1$、$\lambda_2$、$\alpha$、$\rho_{SB}$ が相対 $10^{-6}$ で一致する（実測は $2\times10^{-7}$ で、
+  lavaan の最適化の精度。lavaan の推定値は標本の値と $5\times10^{-8}$ 違う）。$N$ と $N-1$ の違いによる係数はない
+  （§12 の決定 7）。MBESS（`ci.reliability(interval.type = "adf")`）はインストールされておらず、使っていない。
+  (3) *付録 F*: base R で $d_{ij,n}$ から $\hat V_{\operatorname{vec}(C)}$ を作り、付録 G の重み（§12 の決定 6 の
+  とおり直したもの）と式 H16 を使う。相対 $10^{-11}$（実測は $10^{-14}$）。式 G4〜G9 に印刷されたとおりの
+  ヤコビ行列による値も保存し、flexpyctt の返す値がそれではないことをテストで確かめる。(4) *テストの中で、R を
+  使わずに*: 印刷されたとおりに書いた式 23〜24（$10^{-11}$）と、$g(C)$ の差分で求めた $\Gamma$ による一般の $e_n$
+  （$10^{-7}$）。(5) *シミュレーション*（テストの中。1 因子、6 項目、負荷量 0.5〜0.8、$N=500$、600 反復、母集団の
+  値は $N=400{,}000$ から）: 標準誤差の平均を推定値の標準偏差で割った比は、4 つの係数について 0 / 1 項目で
+  0.981〜0.992、4 カテゴリで 0.968〜0.975（両方の項目ごとの 12 個の係数では 0.961〜1.025）。95% 区間の被覆率は
+  93.5〜95.3%（項目ごとでは 93.3〜95.7%）。テストは比が 1 の 10% 以内、被覆率が 92〜98% であることを求める。
+  (6) *論文の数値*: 論文には標準誤差の計算例がなく、Table 7 のシミュレーションだけがある（尺度化した偏りは
+  $N=100$ で $-4.4$% 〜 $-3.7$%、$N=500$ からは $\pm1.5$% 以内。被覆率は 93.2〜96.2% で、$N=100$ の $\lambda_2$
+  だけ 91.5%）。(5) はこれと整合する。論文の Table 2 の度数はデータの 1 つに使っている。確かめていないこと:
+  上に書いたとおり著者のコード、項目が多く回答者が少ないときの挙動、境界の近くでの被覆率（論文は被覆率が
+  足りなくなると報告している）。
 
 ## 11. 条件付き測定標準誤差（`conditional_sem()`、`CSEMResult`。V58）
 
@@ -555,7 +582,7 @@ $\sum_xn_x\hat\sigma^2_{E\mid x}/N=\sigma_X^2(1-\rho_{XX'})$ が厳密に成り�
 二項（強真の得点）モデル、ブートストラップによる CSEM、尺度得点の CSEM、得点をまとめた表、図。
 **照合（V58）**: §10 を参照。
 
-## 12. 信頼性の下界（`split_half()`、`guttman_lambda()`、`revelle_beta()`。V63、V64）
+## 12. 信頼性の下界（`split_half()`、`guttman_lambda()`、`revelle_beta()`、`reliability_standard_errors()`。V63、V64、V65）
 
 `reliability.py` にある。§9 では当時の issue に合わせて折半法と Guttman の $\lambda$ を範囲外にしていたが、オーナーの
 依頼（2026-12-31）で追加した。どちらも項目の共分散行列 $C$ から計算し、欠測の扱いは `coefficient_alpha()`（§9）と
@@ -587,7 +614,8 @@ $\lambda_4$ は $\lfloor k/2\rfloor$ 項目と $\lceil k/2\rceil$ 項目への�
 以下のときは NaN にして `NotPositiveDefiniteWarning` を出す（psych は一般化逆行列を使う）。(6) 最大化した
 $\lambda_4$ が標本では上に偏ること（ten Berge & Sočan, 2004）を docstring に書く。**含めないもの**: 階層 $\omega$
 （斜交回転と Schmid–Leiman 変換が要るが、`efa()` にはまだ回転がない）、最大下界（glb）、ten Berge の $\mu$、
-$\lambda_5'$、信頼区間。
+$\lambda_5'$、$\lambda_4$〜$\lambda_6$ の標準誤差（$\lambda_1$〜$\lambda_3$ の標準誤差は下の
+`reliability_standard_errors()` にある）。
 **照合（V63）**: §10 を参照。
 
 **`revelle_beta()`**（`RevelleBetaResult`。オーナーの依頼で追加、2026-12-31）: Revelle (1979) の $\beta$、すなわち
@@ -632,3 +660,69 @@ $M_k=M-\sum_{m<k}l_m\mathbf v_m\mathbf v_m^\top$ とする（通常の固有対�
 `mean_correlation`）も入れる。**含めないもの**: 分け方の階層全体とその樹形図（blox の `hcsvd()`、`splits` なしの
 `hc.beta()`）、ほかの連結法、共分散行列での $\beta$、$\lambda_4$ への同じ探索（成り立たない。Bauer, 2026, §2.5）。
 **照合（V64）**: §10 を参照。
+
+**`reliability_standard_errors()`**（`ReliabilitySEResult`。オーナーの依頼で追加、2026-12-31）: van der Ark (2025) に
+よる解析的な標準誤差と Wald の信頼区間。対象は $\lambda_1$、$\lambda_2$、$\alpha=\lambda_3$、1 つの分け方での
+Spearman–Brown の係数と、項目ごとの項目–残り相関、その項目を除いたときの α。*標本抽出のモデル*: 観測された回答
+パターンの度数 $\mathbf n$ が多項分布に従うことだけを仮定する。$\hat\theta=g(\mathbf n)$ のヤコビ行列を $G$ とすると、
+デルタ法により
+$\widehat{\operatorname{Var}}(\hat\theta)=G\bigl(D(\mathbf n)-\mathbf n\mathbf n^\top/N\bigr)G^\top$（式 11）。
+*回答者ごとの形*: 不偏共分散 $C_{ij}$ をあるパターンの度数で微分すると
+$d_{ij}=[(x_i-\bar x_i)(x_j-\bar x_j)-C_{ij}]/(N-1)$（式 15、B9）なので、係数 $g(C)$ について
+$\Gamma=\partial g/\partial C$、中心化した得点を $\mathbf z_n$ とすると
+
+$$\widehat{\mathrm{SE}}(\hat\theta)=\sqrt{\sum_ne_n^2-\frac1N\Bigl(\sum_ne_n\Bigr)^2},\qquad
+e_n=\sum_{i,j}\Gamma_{ij}d_{ij,n}=\frac{\mathbf z_n^\top\Gamma\,\mathbf z_n-\operatorname{tr}(\Gamma C)}{N-1}$$
+
+となる。これは付録 F の $J^2\times J^2$ 行列による $\gamma^\top\hat V_{\operatorname{vec}(C)}\gamma$ を、その行列を
+作らずに計算したものである（$O(NJ^4)$ ではなく $O(NJ^2)$）。4 つの係数は $C$ を定数倍しても変わらないので
+$\operatorname{tr}(\Gamma C)=0$ で、第 2 項は消える（式 12）。コードでは計算の手間がないので残している。
+$t=\operatorname{tr}C$、$\sigma_X^2=\mathbf 1^\top C\mathbf 1$、$C^*$ を $C$ の対角を 0 にした行列、
+$q=\sqrt{\tfrac{k}{k-1}\sum_{i\ne j}c_{ij}^2}$ として
+
+$$\Gamma_{\lambda_1}=\frac{t}{\sigma_X^4}\mathbf 1\mathbf 1^\top-\frac{1}{\sigma_X^2}I,\qquad
+\Gamma_{\alpha}=\frac{k}{k-1}\Gamma_{\lambda_1},\qquad
+\Gamma_{\lambda_2}=\Gamma_{\lambda_1}+\frac{k}{k-1}\frac{C^*}{q\,\sigma_X^2}-\frac{q}{\sigma_X^4}\mathbf 1\mathbf 1^\top,$$
+
+相関 $r$ の 2 つの得点 $A$、$B$（2 つの半分、または項目とその残りの得点）については
+
+$$e_n^{(r)}=\frac{1}{N-1}\Bigl(\frac{a_nb_n}{S_AS_B}-\frac{r\,a_n^2}{2S_A^2}-\frac{r\,b_n^2}{2S_B^2}\Bigr),
+\qquad e_n^{(\rho_{SB})}=\frac{2}{(1+r)^2}e_n^{(r)}.$$
+
+$\Gamma_{\lambda_2}$ は式 H16（$W_1=\tfrac{k}{k-1}/(q\sigma_X^2)$、$W_2=1/\sigma_X^2$、$W_3=-\lambda_2/\sigma_X^2$）で
+ある。$e_n^{(r)}$ は式 23 の $K/C_{XY}$ を $1/(S_XS_Y)$ と書いたもので、$2/(1+r)^2$ は式 24 の $\rho/K-\rho/(1+K)$ で
+ある。**決定**: (1) *新しい関数にする*。既存の結果は何も変えない。`table` は係数ごとに 1 行（`lambda1`、`lambda2`、
+`alpha`、`spearman_brown`）で、列は `estimate`、`se`、`lower`、`upper`。`item_rest` と `alpha_if_deleted` は項目ごとに
+1 行で、列は同じ。推定値は完全データでは `guttman_lambda()`、`coefficient_alpha()`、`split_half()`、
+`item_analysis()` の値に等しい（$10^{-12}$ でテスト）。`first_half` の意味は `split_half()` と同じ。(2) *Feldt の区間は
+`coefficient_alpha()` に残す*。Feldt の区間は α の背後にある分散分析モデルと得点の正規性を仮定するが、こちらは
+どちらも仮定しない。van der Ark のシミュレーション（Table 7）では、Wald の区間は $N=500$ から名目の 95% に近く、
+Feldt の区間の被覆率は 96〜97% だった。2 つはそれぞれの関数が返し、違いを docstring とガイドに書く。(3) *完全な行
+だけを使う*。導出は完全な回答パターンの度数についてのものなので、`missing` は `"listwise"` だけを受け付け（ここでは
+これが既定。ほかの関数の既定は `"pairwise"`）、`"pairwise"` は例外にする。ペアワイズの共分散に式を当てはめることには
+根拠がない。`n_obs` は完全な行の数。(4) *パラメータ空間の境界*。どの係数にも同じ規則を使う。標準誤差が 0 か定義
+できないときは、そのとおりに（0 か NaN。区間は 1 点か NaN）返し、該当する係数の名前を挙げた `FlexpycttWarning` を
+1 つ出す。係数そのものが定義できない入力（分散のない項目、半分、合計）は、ほかの関数と同じく
+`SpecificationError` にする。標準誤差が 0 になるのは、推定した分布のもとで推定値が変動しえないとき（2 つの半分の
+相関が 1。論文では「定義により」0）で、$10^{-10}$ 未満の値は 0 にする。NaN になるのは係数が微分できないところで、
+$r_{AB}=-1$（このとき $\rho_{SB}$ も NaN にする。`split_half()` は丸め誤差による巨大な値を返すことがある）、項目間の
+共分散がすべて 0 のときの $\lambda_2$（0 での平方根）、分散のない残りの得点である。(5) *共分散が 0 でも特別扱いは
+要らない*。論文は式 23 の $C_{XY}$ を $C_{XY}+\varepsilon$ で置き換えるが、上の形はその極限である
+（$\varepsilon=10^{-9}$ でテスト）。(6) *付録 G に印刷されている $\lambda_1$ のヤコビ行列は使わない*。式 G4〜G9 と
+式 25 は $[\sum_jS_j^2\,\mathbf 1^\top-(\sum_jS_j^2)^2/S_X^2\,\mathbf e^\top]$ とするが、論文自身の連鎖律（式 4〜5）を
+たどると $[\sum_jS_j^2/S_X^4\,\mathbf 1^\top-1/S_X^2\,\mathbf e^\top]$ になり、これが上の $\Gamma_{\lambda_1}$ である
+（式 G4 は、式 4 が割るところで $A_1\mathbf g_0$ を掛けている）。印刷された形は項目の尺度を変えると値が変わり、
+たとえば V65 の最初のデータでは 0.0187 ではなく 8.84 になる。数値微分による 2 段階の手続きと lavaan は
+$\Gamma_{\lambda_1}$ を支持する（§10）。式 26 の $K_3^2$ は $W_3^2$ の誤植。(7) *結果は漸近的に分布によらない
+（ADF）標準誤差である*。$\Gamma$ を $C$ で評価すると、$\sum_ne_n^2=\boldsymbol\delta^\top\hat\Gamma_{\mathrm{ADF}}
+\boldsymbol\delta/N$ が厳密に成り立つ。$\hat\Gamma_{\mathrm{ADF}}$ は除数 $N$ による Browne の 4 次モーメントの行列で
+ある。したがって α については Maydeu-Olivares, Coffman & Hartmann (2007) の推定量であり、両者のあいだに
+$N/(N-1)$ の係数はない。(8) *Wald の区間を 1（やほかの限界）で切らない*。切ると幅が見えなくなるし、データの形式から
+決まる係数の限界はわからない。境界の近くや小さい標本では被覆率が名目に届かないことを docstring に書く。(9) *得点は
+整数でなくてよい*。ほぼすべての得点が異なる場合でも式は ADF のものであり、計算の手間も変わらない。**含めないもの**:
+平均、分散、標準偏差、項目間の共分散と相関の標準誤差（論文にあるが、信頼性係数ではない）、項目–合計相関の
+標準誤差、項目を除いたときの $\lambda_1$、$\lambda_2$、折半係数の標準誤差。係数どうしの共分散行列。1 つの分け方での
+Flanagan–Rulon の係数（論文にない）。$\lambda_4$、$\lambda_5$、$\lambda_6$、Revelle の $\beta$（データについての最大や
+最小をとるので、デルタ法の正則条件を満たさない。論文は扱っておらず、ここでも扱わない）。変換した尺度での区間、
+ブートストラップの区間。**照合（V65）**: §10 を参照。Open Science Framework にある著者のコードとの比較はまだ
+行っていない。

@@ -488,6 +488,7 @@ own.
 | V62 | Standardized mean difference: SMD, Zwick–Thayer SE, $z$, $p$ and effect size with total-score matching, user anchors, an external matching variable and purification (simulated graded responses, 10 items scored 0–3, two DIF items); 0 / 1 items (`difR::verbal`); a single stratum | none for the polytomous SMD: base R from the definition (`validation/r/ctt_dif_smd_reference.R`); difR 6.1.0 `stdPDIF()` for 0 / 1 items; Mantel's statistic $(N-1)r^2$ for a single stratum; a simulation for the SE | — |
 | V63 | Lower bounds to reliability: Guttman's $\lambda_1$–$\lambda_6$, the largest, smallest and average split-half coefficient and the extreme splits (simulated ordered items: 8 items with 5 categories, 9 items with 4 categories, 12 binary items, and the first with 8% missing responses); the same on standardized items; Spearman–Brown and Flanagan–Rulon coefficients of two given splits | psych 2.6.5 `splitHalf(covar = TRUE, check.keys = FALSE, brute = TRUE)`, `guttman()` (correlation matrix); base R `cor()` of the half scores | — |
 | V64 | Revelle's $\beta$ and the worst split: simulated ordered items (8 items with one factor; 10 items in clusters of 4 and 6; 11 items in three clusters; the 10 items with two reverse-keyed; the 10 items with 8% missing responses; 30 items, beyond enumeration); Example 2.6 of Bauer (2026); 90 correlation matrices of 8, 11 and 14 items from the two simulation designs of Bauer (2026, §3.3) | blox 0.0.2 `bd.approx(search = "exhaustive")` and `bd.approx()` (HC-SVD) with `hc.beta()`; an enumeration written in the test | — |
+| V65 | Distribution-free standard errors (van der Ark, 2025) of $\lambda_1$, $\lambda_2$, $\alpha$ and the Spearman–Brown coefficient, and per item of the item–rest correlation and alpha-if-deleted: simulated ordered items (6 items with 4 categories, $N=300$; 5 items with 5 categories and an uneven split, $N=150$), 8 binary items ($N=400$), and the three 0 / 1 items of Table 2 of the paper ($N=425$); a simulation of the standard errors and of coverage | none from the author (the OSF code was not used): the two-step procedure in R with `numDeriv::jacobian()` (numDeriv 2016.8-1.1); lavaan 0.7.2 robust standard errors of defined parameters of a saturated model (`estimator = "MLM"`); the matrix of appendix F in base R | — |
 
 Notes on each case:
 
@@ -659,6 +660,42 @@ Notes on each case:
   1.006). The test pins these counts and checks that both are never below the exact value.
   Not verified: the heuristic beyond 24 items against the exact minimum (it cannot be
   enumerated; the 30-item case only agrees with blox's heuristic), and Theorem 2.2's condition.
+- **Standard errors of reliability coefficients (V65)**: `validation/r/ctt_reliability_se_reference.R`
+  (numDeriv 2016.8-1.1, lavaan 0.7.2) writes `tests/reference/v65_reliability_se.json`;
+  `tests/test_reliability_se.py` compares. **The reference of record would be the author's R
+  functions (Open Science Framework, osf.io/y3bae). They have not been downloaded or run: that
+  comparison is open**, and the three references below were built without them. (1) *The
+  two-step procedure, literally*: the unique response patterns and their frequencies
+  $\mathbf n$ are tabulated, every coefficient is a function $g(\mathbf n)$ (weighted moments,
+  $N=\sum n$, divisor $N-1$), the Jacobian comes from numerical differentiation with respect to
+  $\mathbf n$ (Richardson extrapolation) and the variance is
+  $G(D(\mathbf n)-\mathbf n\mathbf n^\top/N)G^\top$. No analytic derivative enters. The standard
+  errors of the four coefficients and of the item–rest correlation and alpha-if-deleted of every
+  item agree to $10^{-7}$ relative (observed: $3\times10^{-9}$, the accuracy of the numerical
+  derivative); the estimates to $10^{-12}$. (2) *lavaan*: the coefficients as defined parameters
+  (`:=`) of a saturated covariance model with `estimator = "MLM"`; the robust covariance matrix
+  of the sample covariances is then the ADF matrix and lavaan applies its own delta method.
+  $\lambda_1$, $\lambda_2$, $\alpha$ and $\rho_{SB}$ agree to $10^{-6}$ relative (observed:
+  $2\times10^{-7}$, lavaan's optimizer; its estimates differ from the sample values by
+  $5\times10^{-8}$). There is no $N$ against $N-1$ factor: §12, decision 7. MBESS
+  (`ci.reliability(interval.type = "adf")`) is not installed and was not used. (3) *Appendix F*:
+  $\hat V_{\operatorname{vec}(C)}$ built from $d_{ij,n}$ in base R with the weights of appendix G
+  (as corrected, §12 decision 6) and eq. H16: $10^{-11}$ relative (observed: $10^{-14}$). The
+  value of the Jacobian as printed in eqs. G4–G9 is stored too, and a test asserts that it is
+  not what flexpyctt returns. (4) *In the tests, without R*: eqs. 23–24 written out as printed
+  ($10^{-11}$), and the general $e_n$ with $\Gamma$ from finite differences of $g(C)$
+  ($10^{-7}$). (5) *Simulation* (in the tests; one factor, six items, loadings 0.5–0.8, $N=500$,
+  600 replications, population values from $N=400{,}000$): the mean standard error over the
+  standard deviation of the estimates is 0.981–0.992 for the four coefficients with 0 / 1 items
+  and 0.968–0.975 with four categories (0.961–1.025 over the twelve item-level coefficients of
+  both); the coverage of the 95% interval is 93.5–95.3% (item level: 93.3–95.7%). The test
+  requires a ratio within 10% of 1 and a coverage of 92–98%. (6) *The paper's own numbers*: it
+  reports no worked example of a standard error, only the simulation of Table 7 (scaled bias
+  $-4.4$% to $-3.7$% at $N=100$ and within $\pm1.5$% from $N=500$; coverage 93.2–96.2% except
+  $\lambda_2$ at $N=100$, 91.5%), with which (5) is in line; the frequencies of its Table 2 are
+  one of the data sets. Not verified: the author's code, as said above; behaviour with many
+  items and few respondents; coverage near the boundary (the paper reports undercoverage
+  there).
 
 ## 11. Conditional standard error of measurement (`conditional_sem()`, `CSEMResult`; V58)
 
@@ -696,7 +733,7 @@ for ordered items, and cutting would hide the width). **Left out**: the compound
 (strong true score) model, bootstrap CSEM, CSEM for scale scores, binned tables and plots.
 **Validation (V58)**: see §10.
 
-## 12. Lower bounds to reliability (`split_half()`, `guttman_lambda()`, `revelle_beta()`; V63, V64)
+## 12. Lower bounds to reliability (`split_half()`, `guttman_lambda()`, `revelle_beta()`, `reliability_standard_errors()`; V63, V64, V65)
 
 In `reliability.py`. §9 left split-half and Guttman's $\lambda$ out, as the issue of that time
 did; they are added at the owner's request (2026-12-31). Both work from the item covariance
@@ -735,7 +772,8 @@ not above $10^{-10}$ times the largest, it is NaN with a `NotPositiveDefiniteWar
 uses a generalized inverse). (6) The docstring warns that the maximized $\lambda_4$ is biased
 upward in samples (ten Berge & Sočan, 2004). **Left out**: hierarchical $\omega$ (it needs an
 oblique rotation and the Schmid–Leiman transformation, and `efa()` has no rotations yet), the
-greatest lower bound, ten Berge's $\mu$, $\lambda_5'$ and confidence intervals.
+greatest lower bound, ten Berge's $\mu$, $\lambda_5'$ and standard errors of $\lambda_4$–$\lambda_6$
+(those of $\lambda_1$–$\lambda_3$ are in `reliability_standard_errors()`, below).
 **Validation (V63)**: see §10.
 
 **`revelle_beta()`** (`RevelleBetaResult`; added at the owner's request, 2026-12-31): Revelle's
@@ -795,3 +833,85 @@ also carries the two means (`between_correlation`, `mean_correlation`). **Left o
 hierarchy of splits and its dendrogram (blox `hcsvd()`, `hc.beta()` without `splits`), other
 linkages, $\beta$ on the covariance matrix, and the same search for $\lambda_4$ (it does not
 carry over: Bauer, 2026, §2.5). **Validation (V64)**: see §10.
+
+**`reliability_standard_errors()`** (`ReliabilitySEResult`; added at the owner's request,
+2026-12-31): analytic standard errors and Wald intervals after van der Ark (2025) for
+$\lambda_1$, $\lambda_2$, $\alpha=\lambda_3$ and the Spearman–Brown coefficient of one split, and
+for each item the item–rest correlation and alpha without the item. *Sampling model*: the
+frequencies $\mathbf n$ of the observed response patterns are multinomial and nothing else is
+assumed. For $\hat\theta=g(\mathbf n)$ with Jacobian $G$ the delta method gives
+$\widehat{\operatorname{Var}}(\hat\theta)=G\bigl(D(\mathbf n)-\mathbf n\mathbf n^\top/N\bigr)G^\top$
+(eq. 11). *Per-respondent form*: the derivative of the unbiased covariance $C_{ij}$ with respect
+to the frequency of a pattern is $d_{ij}=[(x_i-\bar x_i)(x_j-\bar x_j)-C_{ij}]/(N-1)$ (eqs. 15,
+B9), so for a coefficient $g(C)$ with $\Gamma=\partial g/\partial C$ and centred scores
+$\mathbf z_n$,
+
+$$\widehat{\mathrm{SE}}(\hat\theta)=\sqrt{\sum_ne_n^2-\frac1N\Bigl(\sum_ne_n\Bigr)^2},\qquad
+e_n=\sum_{i,j}\Gamma_{ij}d_{ij,n}=\frac{\mathbf z_n^\top\Gamma\,\mathbf z_n-\operatorname{tr}(\Gamma C)}{N-1},$$
+
+which is $\gamma^\top\hat V_{\operatorname{vec}(C)}\gamma$ with the $J^2\times J^2$ matrix of
+appendix F, without forming it ($O(NJ^2)$ instead of $O(NJ^4)$). The four coefficients do not
+change when $C$ is multiplied by a constant, so $\operatorname{tr}(\Gamma C)=0$ and the second
+term vanishes (eq. 12); the code keeps it, as it costs nothing. With $t=\operatorname{tr}C$,
+$\sigma_X^2=\mathbf 1^\top C\mathbf 1$, $C^*$ the matrix $C$ with a zero diagonal and
+$q=\sqrt{\tfrac{k}{k-1}\sum_{i\ne j}c_{ij}^2}$,
+
+$$\Gamma_{\lambda_1}=\frac{t}{\sigma_X^4}\mathbf 1\mathbf 1^\top-\frac{1}{\sigma_X^2}I,\qquad
+\Gamma_{\alpha}=\frac{k}{k-1}\Gamma_{\lambda_1},\qquad
+\Gamma_{\lambda_2}=\Gamma_{\lambda_1}+\frac{k}{k-1}\frac{C^*}{q\,\sigma_X^2}-\frac{q}{\sigma_X^4}\mathbf 1\mathbf 1^\top,$$
+
+and for two scores $A$, $B$ with correlation $r$ (the halves, or an item and its rest score)
+
+$$e_n^{(r)}=\frac{1}{N-1}\Bigl(\frac{a_nb_n}{S_AS_B}-\frac{r\,a_n^2}{2S_A^2}-\frac{r\,b_n^2}{2S_B^2}\Bigr),
+\qquad e_n^{(\rho_{SB})}=\frac{2}{(1+r)^2}e_n^{(r)}.$$
+
+$\Gamma_{\lambda_2}$ is eq. H16 ($W_1=\tfrac{k}{k-1}/(q\sigma_X^2)$, $W_2=1/\sigma_X^2$,
+$W_3=-\lambda_2/\sigma_X^2$); $e_n^{(r)}$ is eq. 23 with $K/C_{XY}$ written as $1/(S_XS_Y)$, and
+the factor $2/(1+r)^2$ is $\rho/K-\rho/(1+K)$ of eq. 24. **Decisions**: (1) *A new function*, so
+that no existing result changes: `table` has one row per coefficient (`lambda1`, `lambda2`,
+`alpha`, `spearman_brown`) and the columns `estimate`, `se`, `lower`, `upper`; `item_rest` and
+`alpha_if_deleted` have one row per item and the same columns. The estimates are those of
+`guttman_lambda()`, `coefficient_alpha()`, `split_half()` and `item_analysis()` on complete data
+(tested to $10^{-12}$); `first_half` means what it means in `split_half()`. (2) *Feldt's interval
+stays* in `coefficient_alpha()`. It assumes the ANOVA model behind alpha with normal scores; this
+one assumes neither. In van der Ark's simulations (Table 7) the Wald interval was close to the
+nominal 95% from $N=500$ while Feldt's covered 96–97%. Both are reported by their own function,
+and the docstrings and the guide say how they differ. (3) *Complete rows only*: the derivation is
+for the frequencies of complete response patterns, so `missing` accepts only `"listwise"` (the
+default here, while the other functions default to `"pairwise"`) and `"pairwise"` raises;
+applying the formulas to pairwise-complete covariances would have no justification. `n_obs` is
+the number of complete rows. (4) *Boundary of the parameter space*, the same rule everywhere: a
+standard error that is 0 or not defined is reported as such (0 or NaN, with the interval
+collapsed or NaN) with one `FlexpycttWarning` that names the coefficients; an input for which a
+coefficient itself is not defined (an item, a half or the total without variance) raises
+`SpecificationError`, as in the other functions. The SE is 0 when the estimate cannot vary under
+the estimated distribution (halves that correlate 1: "by definition" in the paper); values below
+$10^{-10}$ are set to 0. It is NaN where the coefficient is not differentiable: $r_{AB}=-1$
+(there $\rho_{SB}$ is NaN too, where `split_half()` can return a huge number produced by
+rounding), $\lambda_2$ when every covariance between items is 0 (the square root at 0), and a
+rest score without variance. (5) *A covariance of 0 needs no special case*: the paper replaces
+$C_{XY}$ by $C_{XY}+\varepsilon$ in eq. 23; the form above is the limit of that device (tested
+with $\varepsilon=10^{-9}$). (6) *The Jacobian of $\lambda_1$ printed in appendix G is not used.*
+Eqs. G4–G9 and eq. 25 give $[\sum_jS_j^2\,\mathbf 1^\top-(\sum_jS_j^2)^2/S_X^2\,\mathbf e^\top]$;
+following the paper's own chain rule (eqs. 4–5) through gives
+$[\sum_jS_j^2/S_X^4\,\mathbf 1^\top-1/S_X^2\,\mathbf e^\top]$, which is $\Gamma_{\lambda_1}$ above
+(eq. G4 multiplies by $A_1\mathbf g_0$ where eq. 4 divides). The printed form is not invariant to
+the scale of the items and gives, for example, 8.84 instead of 0.0187 on the first V65 data set;
+the numerical two-step procedure and lavaan confirm $\Gamma_{\lambda_1}$ (§10). Eq. 26 prints
+$K_3^2$ for $W_3^2$. (7) *The result is the asymptotically distribution-free (ADF) standard
+error*: with $\Gamma$ evaluated at $C$, $\sum_ne_n^2=\boldsymbol\delta^\top\hat\Gamma_{\mathrm{ADF}}
+\boldsymbol\delta/N$ exactly, where $\hat\Gamma_{\mathrm{ADF}}$ is Browne's fourth-moment matrix
+with divisor $N$, so for alpha it is the estimator of Maydeu-Olivares, Coffman & Hartmann (2007),
+with no $N/(N-1)$ factor between the two. (8) *The Wald interval is not cut off at 1* (or at any
+other bound): cutting would hide its width, and the bound of a coefficient given the data format
+is not known. The docstring says that coverage falls short near the boundary and in small
+samples. (9) *Scores need not be integers*; with scores that are nearly all distinct the formula
+is still the ADF one, and it costs the same. **Left out**: the standard errors of means,
+variances, standard deviations, covariances and correlations between items (in the paper, but
+not reliability coefficients), of the item–total correlation and of $\lambda_1$, $\lambda_2$ and
+the split-half coefficient with an item deleted; the covariance matrix between coefficients;
+the Flanagan–Rulon coefficient of a split (not in the paper); $\lambda_4$, $\lambda_5$,
+$\lambda_6$ and Revelle's $\beta$ (they take a maximum or minimum over the data, so the
+regularity conditions of the delta method fail: the paper leaves them out, and so do we);
+intervals on a transformed scale and bootstrap intervals. **Validation (V65)**: see §10; the
+comparison with the author's code on the Open Science Framework has not been made.
