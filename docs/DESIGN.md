@@ -554,6 +554,7 @@ own.
 | V66 | Bayesian estimation of $\alpha$, $\lambda_2$, $\lambda_6$ and $\omega$ (Pfadt et al., 2022): the posterior scale matrix and degrees of freedom, the posterior distribution of the coefficients of the covariance matrix, the full conditional distributions and the output of the sampler for $\omega$, HPD and equal-tailed intervals, split-$\hat R$ and the effective sample size (simulated normal items: 6 items, $N=200$; simulated items with 5 categories: 5 items, $N=60$, and its first 30 rows; also with other priors); the Cavalini example of the paper from its printed covariance matrix ($N=828$); simulations of large-sample agreement and of coverage | base R (`rWishart()`, the formulas of the paper written out, a sampler for $\omega$ written from eqs. 10–13); coda 0.19-4.1 `HPDinterval()`, `effectiveSize()`; lavaan 0.7.2 `cfa()`; Bayesrel 0.8.0 `strel()` (99,000 draws per case; with LaplacesDemon 16.1.8); the numbers printed in the paper | — |
 | V67 | Ordinal logistic-regression DIF: the proportional-odds models $M_0$, $M_1$, $M_2$ of every item (thresholds, coefficients, standard errors, covariance, log-likelihood), likelihood-ratio and Wald statistics for both / uniform / non-uniform DIF, Nagelkerke and McKelvey–Zavoina $\Delta R^2$, purification (one to three steps, Holm / BH, another $\alpha$), user anchors, an external matching variable (simulated graded responses, 8 items: 3 categories with $N=700+350$; 4 categories scored 1, 2, 4, 7 with $N=600+600$; 5 categories without DIF, $N=450+250$; 5 categories with four DIF items, $N=800+500$) | ordinal 2025.12.29 `clm()`; MASS 7.3.65 `polr()`; VGAM 1.1.14 `vglm(cumulative(parallel = TRUE, reverse = TRUE))`, `R2latvar()`; DescTools `PseudoR2()`; difR 6.1.0 `difPolyLogistic()` | — |
 | V68 | Additions to the conditional standard error of measurement: Lord's compound binomial (strong true score) model ($k$, the CSEM at every score, the two-term distribution); the bootstrap over items without and with strata (20,000 replications); the CSEM, overall SEM and reliability of scale scores by the binomial procedure and by the slope (Feldt–Qualls approximation) with $C$ = 1, 2, 3 and the default, for a linear, a curved, a rounded and an S-shaped conversion; simulated 12-item 0 / 1 data ($N=400$) and 8-item 0–3 data ($N=300$) | betafunctions 2.0.0 `Lords.k()`, `dcBinom()`; base R written from the formulas (enumeration of the two-term distribution with $k$ as the root of its defining condition; the closed-form limit of the bootstrap and a stratified bootstrap; enumeration of the binomial distribution mapped through the conversion; the slope); csemTools 0.2.1 `csemBoots()`, `scaleCSEM(method = "approx")`; `csemStrong()` only to record that it differs | — |
+| V69 | ten Berge and Zegers' $\mu_0$–$\mu_3$, psych's $\lambda_5'$ and the greatest lower bound with its unique variances: simulated data (4 and 6 continuous items with unequal variances, 8 items with 5 categories, 12 binary items, 10 and 20 items with 4 categories and two factors, the 8 items with 5% missing responses, listwise and pairwise) and five covariance matrices (psych's four subtests, one factor, one factor with a dominant loading, compound symmetry, a negative covariance); the same $\mu$ and $\lambda_5'$ on standardized items | psych 2.6.5 `tenberge()`, `guttman()` (correlation matrix); for the glb psych `glb.algebraic()` with Rcsdp 0.1.57.6, the dual semidefinite programme minimized by BFGS in base R, closed forms, and `glb.fa()` loosely | — |
 
 Notes on each case:
 
@@ -958,6 +959,55 @@ Notes on each case:
   compared with the conversion over the observed range. `scaleCSEM(method = "polym")` needs
   the package scam and is not compared (the polynomial version is not implemented).
   The 67 tests take about 1 second.
+- **ten Berge's mu, lambda 5' and the greatest lower bound (V69)**:
+  `validation/r/ctt_reliability_glb_reference.R` (psych 2.6.5; about 4 seconds) writes
+  `tests/reference/v69_reliability_glb.json`; `tests/test_reliability_glb.py` compares.
+  (1) **$\mu_r$**: `tenberge()` is given the covariance matrix (it takes the matrix as it is,
+  unlike `guttman()`, which turns it into a correlation matrix), also the pairwise-complete
+  one; $\mu_0$–$\mu_3$ agree to $10^{-12}$ (observed: $10^{-15}$) on the seven data sets, and
+  on standardized items with the `tenberge` element of `guttman()`. `mu0` and `mu1` equal
+  `coefficient_alpha()` and `guttman_lambda().lambda2`, and a test shows that the innermost
+  power of $\mu_3$ is $c^8$: with $c^6$ the value differs from psych's by more than $10^{-4}$.
+  (2) **$\lambda_5'$**: `guttman()$lambda.5p` on standardized items and the formula in base R
+  on the covariance matrix, to $10^{-12}$ (observed: $10^{-15}$). The formula was established
+  from psych's output, not from its help page (garbled) or its source (not read). Tests record
+  that it is not a lower bound: 1.5, 1.138 and 1.039 for two, three and four identical items,
+  and 0.687 against a glb of 0.637 on the four continuous items. **Decided by the owner**
+  (2026-12-31): the coefficient stays in `GuttmanResult`, documented as not a bound.
+  (3) **The glb: `psych::glb.algebraic()`.** It solves the same programme with Rcsdp (the
+  CSDP solver). Rcsdp 0.1.57.6 (CRAN, a binary; it depends on nothing outside base R) is not in
+  the system library: it was installed with the owner's approval (2026-12-31) into the private
+  library `~/.local/share/flexpyctt/rlib`, so regenerating the reference needs
+  `R_LIBS=~/.local/share/flexpyctt/rlib Rscript ...`; without it the script writes
+  `rcsdp: null`, keeps every other value and the 13 comparisons are skipped (do not commit such
+  a JSON). On the seven data sets, the pairwise-complete matrix and the five matrices (status
+  0 in every case) the glb agrees to $10^{-7}$ (observed: $6\times10^{-11}$ to
+  $2.8\times10^{-9}$) and the unique variances to $2\times10^{-5}$ times the mean item
+  variance (observed: $2\times10^{-10}$ to $4.4\times10^{-6}$). The differences are CSDP's:
+  flexpyctt's value is always the larger one, and it is within its own gap ($10^{-10}$) above
+  the exact glb, so Rcsdp's glb is below the exact value by up to $3\times10^{-9}$ (a sum of
+  unique variances slightly beyond the feasible maximum), which is the accuracy such a solver
+  stops at. (a) *The dual programme solved in
+  base R by another algorithm*: $\min\langle C,Z\rangle$ over $Z=YY^\top$ with rows of length
+  $\sqrt{1+s_j^2}$, by BFGS (`optim`, analytic gradient, six starts), and the unique variances
+  from complementary slackness, $u_j=(CZ)_{jj}/z_{jj}$. A dual value can only be above the
+  maximum and flexpyctt's primal value only below, so the two bracket it: the glb agrees to
+  $10^{-9}$ (observed: at most $1.3\times10^{-11}$, flexpyctt above R as its gap allows), and
+  the unique variances to $10^{-6}$ (observed: $10^{-10}$ to $3\times10^{-7}$); this reference
+  is tighter than Rcsdp's. (b) *Closed forms*: psych's example
+  of four subtests has the integer solution $\mathbf u=(162,1,43,44)$, glb $=716/966$; one
+  factor gives the unique variances and $\omega$ when no loading exceeds the sum of the others,
+  and $u_j=c_{jj}+\sum_{i\ne j}e_ie_jc_{ij}$ with $\mathbf e=(1,-1,\dots,-1)$ when one does;
+  compound symmetry gives alpha; two items in four configurations (including a negative
+  covariance, glb 0, and a Heywood case); an item uncorrelated with the rest; a repeated item
+  against the Schur complement solved separately. (c) *The certificate and the inequalities*:
+  on every data set and on 40 random matrices the gap is at most $10^{-10}$, the solution is
+  feasible, and the glb is not below $\lambda_1$–$\lambda_6$ and $\mu_0$–$\mu_6$ and not above
+  1. (d) `glb.fa()` is within 0.04 on the data sets with 8 or more items; on the four items it
+  gives 0.758 against 0.637 (an ultra-Heywood solution above the bound itself), so it is not a
+  reference. No published worked example was used: the matrices of Bentler & Woodward (1980)
+  and ten Berge & Sočan (2004) were not looked up; the four subtests are the example of psych's
+  help page, which prints no result. The 89 tests take about 3 seconds.
 
 ## 11. Conditional standard error of measurement (`conditional_sem()`, `CSEMResult`; V58, V68)
 
@@ -1144,7 +1194,7 @@ consistency); the stratified scale-score procedure of Brennan & Lee (1999); the 
 (derivative) version of the Feldt–Qualls method; bootstrap CSEM of scale scores; binned
 tables and plots. **Validation (V68)**: see §10.
 
-## 12. Lower bounds to reliability (`split_half()`, `guttman_lambda()`, `revelle_beta()`, `reliability_standard_errors()`, `bayesian_reliability()`; V63, V64, V65, V66)
+## 12. Lower bounds to reliability (`split_half()`, `guttman_lambda()`, `revelle_beta()`, `reliability_standard_errors()`, `bayesian_reliability()`, `tenberge_mu()`, `greatest_lower_bound()`; V63, V64, V65, V66, V69)
 
 In `reliability.py`. §9 left split-half and Guttman's $\lambda$ out, as the issue of that time
 did; they are added at the owner's request (2026-12-31). Both work from the item covariance
@@ -1182,9 +1232,10 @@ items by default (`check.keys`); here a reverse-keyed item must be rescored by t
 not above $10^{-10}$ times the largest, it is NaN with a `NotPositiveDefiniteWarning` (psych
 uses a generalized inverse). (6) The docstring warns that the maximized $\lambda_4$ is biased
 upward in samples (ten Berge & Sočan, 2004). **Left out**: hierarchical $\omega$ (it needs an
-oblique rotation and the Schmid–Leiman transformation, and `efa()` has no rotations yet), the
-greatest lower bound, ten Berge's $\mu$, $\lambda_5'$ and standard errors of $\lambda_4$–$\lambda_6$
-(those of $\lambda_1$–$\lambda_3$ are in `reliability_standard_errors()`, below).
+oblique rotation and the Schmid–Leiman transformation, and `efa()` has no rotations yet) and
+standard errors of $\lambda_4$–$\lambda_6$ (those of $\lambda_1$–$\lambda_3$ are in
+`reliability_standard_errors()`, below). The greatest lower bound, ten Berge's $\mu$ and
+$\lambda_5'$, left out at first, are at the end of this section (V69).
 **Validation (V63)**: see §10.
 
 **`revelle_beta()`** (`RevelleBetaResult`; added at the owner's request, 2026-12-31): Revelle's
@@ -1448,3 +1499,140 @@ $\lambda$s and Revelle's $\beta$; the coefficients with an item deleted; the pos
 predictive check of the one-factor model and the draws of the loadings and residual variances;
 the prior distribution of the coefficients; frequentist bootstrap intervals; $\omega$ from
 categorical models. **Validation (V66)**: see §10.
+
+**`tenberge_mu()`, $\lambda_5'$ and `greatest_lower_bound()`** (`TenBergeMuResult`,
+`GuttmanResult.lambda5_prime`, `GreatestLowerBoundResult`; added at the owner's request,
+2026-12-31; they were in the "left out" list above until then). All three work from the item
+covariance matrix $C$ of `guttman_lambda()`.
+
+*ten Berge & Zegers' (1978) series.* With $J$ items and $p_h=\sum_{i\ne j}c_{ij}^{2^h}$,
+
+$$\mu_r=\frac{1}{\sigma_X^2}\Bigl(p_0+\bigl(p_1+\bigl(p_2+\dots+\bigl(p_{r-1}+
+\bigl(\tfrac{J}{J-1}p_r\bigr)^{1/2}\bigr)^{1/2}\dots\bigr)^{1/2}\bigr)^{1/2}\Bigr),\qquad r=0,1,2,\dots,$$
+
+so $\mu_0=\tfrac{J}{J-1}p_0/\sigma_X^2=\alpha$, $\mu_1=\lambda_2$ and
+$\mu_0\le\mu_1\le\mu_2\le\dots$, each a lower bound to the reliability. The exponent is $2^h$
+(1, 2, 4, 8, …), not $2h$: every step applies $t_it_j\ge c_{ij}^2$ to the squares of the
+previous step ($t_j$ the true variance of item $j$), which is how the bound is derived, and
+psych's `tenberge()` agrees with $2^h$ and not with $2h$ at $\mu_3$ (§10). **Decisions**:
+(1) *A new function*, `tenberge_mu(data, *, max_order=3, missing="pairwise")`, returning
+`TenBergeMuResult` with `mu` (a Series indexed `mu0` … `mu<max_order>`), `n_items` and `n_obs`;
+`max_order=3` is what psych reports, and the series hardly moves after $\mu_2$. (2) *No
+overflow for a large order*: with $m=\max_{i\ne j}\lvert c_{ij}\rvert$ and
+$q_h=\sum_{i\ne j}(c_{ij}/m)^{2^h}$, $s_r=(\tfrac{J}{J-1}q_r)^{1/2}$ and
+$s_h=(q_h+s_{h+1})^{1/2}$ give $\mu_r=(p_0+m\,s_1)/\sigma_X^2$, the same number without powers
+of $c_{ij}$ beyond the range of a float. When every covariance is 0, $\mu_r=0$. (3) The missing
+rule and the checks are those of `guttman_lambda()`; `mu0` and `mu1` equal its `lambda3` and
+`lambda2` (tested to $10^{-12}$).
+
+*$\lambda_5'$.* Guttman's $\lambda_5=\lambda_1+2\sqrt{\bar C_2}/\sigma_X^2$ with
+$\bar C_2=\max_j\sum_{i\ne j}c_{ij}^2$ is better than $\lambda_2$ when one item has large
+covariances with the others and those have small ones among themselves, and falls below
+$\lambda_2$ otherwise. psych's `guttman()` reports next to it
+
+$$\lambda_5'=\lambda_1+\frac{J}{J-1}\,\frac{2\sqrt{\bar C_2}}{\sigma_X^2}$$
+
+(`lambda.5p`; its help page: "a better estimate would be analogous to the correction used in
+$\lambda_3$", with a formula that is garbled there; the form above is what the function
+returns, established from its output, §10). We found no source other than psych's
+documentation (Revelle); it is not in Guttman (1945). **It is not a lower bound to
+reliability**: Guttman's proof gives $\sum_jt_j\ge2\sqrt{\bar C_2}$ and nothing licenses the
+factor $J/(J-1)$. For $J$ parallel items with reliability 1 ($c_{ij}=c$ for all $i,j$) it is
+$(J-1)/J+2/(J\sqrt{J-1})$: 1.5 for two items, 1.138 for three, 1.039 for four, 1 for five. It
+can exceed the greatest lower bound in real data too (§10). **Decisions**: (1) it is the field
+`lambda5_prime` of `GuttmanResult`, added at the end with a default (NaN), so that code that
+builds or unpacks a `GuttmanResult` positionally keeps working; `guttman_lambda()` fills it.
+It belongs with $\lambda_5$, from whose ingredients it is made, and a function of its own for
+one number would be out of proportion. (2) The property `lambdas` keeps its six entries: it is
+"Guttman's six bounds", and $\lambda_5'$ is neither Guttman's nor a bound. (3) The docstring
+and the reference say that it is psych's coefficient and not a lower bound, with the example
+above. The owner decided to keep it (2026-12-31).
+
+*The greatest lower bound.* The reliability of the total is $1-\sum_j\theta_j/\sigma_X^2$ for
+the unknown error variances $\theta_j$. Classical test theory says only that the errors are
+uncorrelated, so $C-\operatorname{diag}(\boldsymbol\theta)$, the covariance matrix of the true
+scores, is positive semidefinite, and that $\theta_j\ge0$. The smallest reliability compatible
+with $C$ is therefore (Jackson & Agunwamba, 1977; Woodhouse & Jackson, 1977; Bentler &
+Woodward, 1980; ten Berge, Snijders & Zegers, 1981)
+
+$$\mathrm{glb}=1-\frac{1}{\sigma_X^2}\max_{\mathbf u}\Bigl\{\sum_ju_j:\ C-\operatorname{diag}(\mathbf u)\succeq0,\ \mathbf u\ge\mathbf 0\Bigr\},$$
+
+constrained minimum-trace factor analysis; $u_j\le c_{jj}$ follows from the first constraint.
+Every other lower bound that uses only $C$ ($\lambda_1$–$\lambda_6$, $\mu_r$) is at most the
+glb. It is a semidefinite programme, and NumPy and SciPy have no solver for one.
+**Algorithm** (ours, from the theory of barrier methods; Nesterov & Nemirovskii, 1994; Boyd &
+Vandenberghe, 2004, ch. 11): with $d_j=\sqrt{c_{jj}}$, $R=D^{-1}CD^{-1}$, $u_j=c_{jj}w_j$ and
+$a_j=c_{jj}$ the problem is $\max\mathbf a^\top\mathbf w$ subject to
+$M(\mathbf w)=R-\operatorname{diag}(\mathbf w)\succeq0$, $\mathbf w\ge0$, and for $\mu>0$ the
+function
+
+$$f_\mu(\mathbf w)=\mathbf a^\top\mathbf w+\mu\log\det M(\mathbf w)+\mu\sum_j\log w_j$$
+
+is concave on the interior, with gradient $g_j=a_j-\mu(M^{-1})_{jj}+\mu/w_j$ and Hessian
+$-H$, $H=\mu\,(M^{-1}\circ M^{-1})+\mu\operatorname{diag}(w_j^{-2})$ ($\circ$ the element-wise
+product). From $\mathbf w=\tfrac12\lambda_{\min}(R)\mathbf 1$ and $\mu=\max_ja_j$, Newton steps
+$\Delta=H^{-1}\mathbf g$ are taken with step length $t$ halved from 1 (or from the largest
+value that keeps $\mathbf w>0$) until $f_\mu$ has increased enough (Armijo, $10^{-4}$) and
+$M$ has a Cholesky factor, but never below $1/(1+\delta)$, $\delta^2=\mathbf g^\top\Delta/\mu$
+the Newton decrement, the step that is feasible and increases $f_\mu$ for a self-concordant
+barrier; when $\delta^2<1/4$ the barrier parameter is multiplied by 0.2.
+**Certificate.** The dual problem is $\min\langle R,Z\rangle$ over $Z\succeq0$ with
+$z_{jj}\ge a_j$, and for any feasible $\mathbf w$ and $Z$,
+$\langle R,Z\rangle-\mathbf a^\top\mathbf w=\langle M,Z\rangle+\sum_jw_j(z_{jj}-a_j)\ge0$. At
+every iterate with $\delta<1$ a dual point is built from the Newton step,
+$Z=\mu M^{-1}(M+\operatorname{diag}\Delta)M^{-1}$, formed as a Gram matrix so that it is
+positive semidefinite whatever the rounding, and its diagonal is raised to $a_j$ where it is
+below; this $Z$ is feasible by construction, so
+$\mathrm{gap}=(\langle R,Z\rangle-\mathbf a^\top\mathbf w)/\sigma_X^2$, evaluated directly, is
+a proven bound: the true glb lies in $[\mathrm{glb}-\mathrm{gap},\ \mathrm{glb}]$ for the
+reported $\mathrm{glb}=1-\sum_ju_j/\sigma_X^2$. On the central path the gap is
+$2J\mu/\sigma_X^2$. The iteration stops when the gap is at most `tolerance` (default
+$10^{-10}$). The result carries `glb`, `unique_variances` ($\mathbf u$, a Series), `gap`,
+`min_eigenvalue` (the smallest eigenvalue of $C-\operatorname{diag}(\mathbf u)$; the iterate is
+interior, so it is positive up to rounding), `converged`, `n_iter`, `n_items`, `n_obs`. A
+`ConvergenceWarning` is raised when `max_iter` (default 500 Newton steps; 40 to 130 are
+needed) is reached or a step fails first; the result then still holds a feasible $\mathbf u$
+and its gap. Strong duality holds because the dual has an interior point ($Z=2\operatorname{diag}
+(\mathbf a)$), so the gap can be driven to 0.
+**Decisions**: (1) *A new function*, `greatest_lower_bound(data, *, missing="listwise",
+tolerance=1e-10, max_iter=500)`. (2) *Scaling by the standard deviations* changes nothing in
+the problem and makes the iteration indifferent to the units of the items. (3) *Boundary
+solutions are solutions*: $u_j\to0$ (an item whose variance is all true variance, a Heywood
+case of minimum-trace factor analysis) and $u_j\to c_{jj}$ (an item uncorrelated with the
+others) are reached as limits of interior points, to within the tolerance; no warning, because
+in samples such solutions are the rule rather than the exception. (4) *Singular $C$*
+(linearly dependent items, or no more respondents than items): if $C\mathbf x=\mathbf 0$ then
+$\mathbf x^\top(C-\operatorname{diag}\mathbf u)\mathbf x=-\sum_ju_jx_j^2\ge0$ forces $u_j=0$ for
+every $j$ with $x_j\ne0$. With $T$ the items in the support of the null space and $S$ the
+others, the constraint with $\mathbf u_T=\mathbf 0$ is
+$R_{SS}-R_{ST}R_{TT}^{+}R_{TS}-\operatorname{diag}(\mathbf w_S)\succeq0$ (generalized Schur
+complement), a problem of the same form with a positive definite matrix, which is solved as
+above. Eigenvalues of $R$ at or below $10^{-13}$ times the largest count as 0 and an item is in
+the support when its diagonal entry of the projector on the null space exceeds $10^{-8}$; a
+`NotPositiveDefiniteWarning` says that $C$ is singular. The threshold is at the level of
+rounding on purpose: the solution is not continuous at a singular $C$ (if item 6 is item 1
+plus noise of standard deviation $\varepsilon$, the sample covariances of that noise with the
+other items shape the solution however small $\varepsilon$ is), so a nearly singular matrix is
+solved as it stands. The barrier method reaches the tolerance down to a smallest eigenvalue of
+about $10^{-9}$ times the largest; between that and $10^{-13}$ it may stop short and warn, and
+for a matrix that is singular to rounding but not exactly, `min_eigenvalue` shows what the
+exact treatment of the dependency costs (down to about $-10^{-8}$). With no more respondents than items
+every $u_j$ is 0 and the glb is 1, the extreme case of its sampling bias. (5) *Missing data*:
+`"listwise"` by default, unlike `guttman_lambda()`, because the problem is only defined for a
+positive semidefinite $C$; `"pairwise"` is accepted and raises `SpecificationError` when the
+pairwise-complete matrix has an eigenvalue below $-10^{-8}$ times the largest (of $R$). No
+smoothing: it would change the answer silently. (6) *Negative covariances* need no special
+case; the glb of two items with a negative covariance is 0. (7) *Sampling bias*: the sample
+glb overestimates the population glb, the more so with many items and few respondents
+(Shapiro & ten Berge, 2000; ten Berge & Sočan, 2004, who advise samples of the order of a
+thousand unless the items are few); the docstring, the reference and the guide say so. No
+bias correction is implemented (below). (8) `tests` reach the matrix-level solver through the
+private `_glb_from_covariance()`; the public function takes data, like the rest of the module.
+**Left out**: hierarchical $\omega$ (as above); standard errors and intervals of $\mu_r$ for
+$r\ge2$, $\lambda_5'$ and the glb; a bias-corrected glb (e.g. Li & Bentler, 2011, and the asymptotic
+bias of Shapiro & ten Berge, 2000; none could be validated here); the glb inside `bayesian_reliability()`
+(one programme per draw is now affordable, about 2 ms for 10 items, but Bayesrel was not
+available to check it against); bounds on $\mathbf u$ other than $[0,c_{jj}]$ (psych's
+`LoBounds`, `UpBounds`); weights for the items; the rank of $C-\operatorname{diag}(\mathbf u)$
+and ten Berge & Sočan's test of unidimensionality; the glb from a covariance matrix given by
+the caller. **Validation (V69)**: see §10.

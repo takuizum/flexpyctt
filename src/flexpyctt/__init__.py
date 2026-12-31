@@ -52,15 +52,19 @@ from flexpyctt.measurement_error import CSEMResult, conditional_sem
 from flexpyctt.reliability import (
     BayesianReliabilityPrior,
     BayesianReliabilityResult,
+    GreatestLowerBoundResult,
     GuttmanResult,
     ReliabilitySEResult,
     RevelleBetaResult,
     SplitHalfResult,
+    TenBergeMuResult,
     bayesian_reliability,
+    greatest_lower_bound,
     guttman_lambda,
     reliability_standard_errors,
     revelle_beta,
     split_half,
+    tenberge_mu,
 )
 
 try:
@@ -81,6 +85,7 @@ __all__ = [
     "EFAResult",
     "EmpiricalKaiserResult",
     "ExploratoryDetectResult",
+    "GreatestLowerBoundResult",
     "GuttmanResult",
     "HullResult",
     "MAPResult",
@@ -90,6 +95,7 @@ __all__ = [
     "ReliabilitySEResult",
     "RevelleBetaResult",
     "SplitHalfResult",
+    "TenBergeMuResult",
     "__version__",
     "bayesian_reliability",
     "coefficient_alpha",
@@ -105,6 +111,7 @@ __all__ = [
     "errors",
     "exploratory_detect",
     "generalized_mantel_haenszel",
+    "greatest_lower_bound",
     "guttman_lambda",
     "hull",
     "item_analysis",
@@ -121,5 +128,6 @@ __all__ = [
     "split_half",
     "standardization",
     "standardized_mean_difference",
+    "tenberge_mu",
     "velicer_map",
 ]

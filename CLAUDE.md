@@ -13,14 +13,14 @@
 | `flexpyirt` | takuizum/flexpyirt | flexpyctt に依存し（`flexpyctt>=0.X,<0.(X+1)`）、flexpyctt の公開名を再公開する |
 | `flexpyequate` | takuizum/flexpyequate | 独立（どちらからも依存しない） |
 
-- 設計は `docs/DESIGN.md`（各道具の数式・決定・照合ケース V24、V25、V27〜V30、V46、V47、V58〜V68）。作業の前に読み、迷ったら
+- 設計は `docs/DESIGN.md`（各道具の数式・決定・照合ケース V24、V25、V27〜V30、V46、V47、V58〜V69）。作業の前に読み、迷ったら
   先にそこで決めてからコードを書く。文書の中の「flexpyirt §…」は flexpyirt の `docs/dev/DESIGN.md` を指す
   （もとの計画 §16.8、JAX 版ポリコリック §16.9、分割の決定 §16.18・§16.24）。
 - 利用者向けのドキュメントも flexpyirt のサイト（<https://takuizum.github.io/flexpyirt/>）にある。
 
 ## 最優先の原則
 
-1. **正しさ > 速さ > 機能の多さ。** 各機能は R（lavaan・psych・ltm・polycor・EFAtools・EFA.dimensions・sirt・difR・csemTools・betafunctions・mirt・deltaPlotR・blox・coda・Bayesrel・ordinal・MASS・VGAM）と
+1. **正しさ > 速さ > 機能の多さ。** 各機能は R（lavaan・psych・ltm・polycor・EFAtools・EFA.dimensions・sirt・difR・csemTools・betafunctions・mirt・deltaPlotR・blox・coda・Bayesrel・Rcsdp・ordinal・MASS・VGAM）と
    数値照合するテストが通るまで「完成」としない。R の焼き直しではなく数式から実装し、R は検証の参照値としてのみ使う。
 2. **機能を水増ししない。** 未検証の機能を README に載せない。
 3. **JAX も flexpyirt も import しない。** 乱数は `rng`（`numpy.random.Generator` または整数のシード）で受け取る。
