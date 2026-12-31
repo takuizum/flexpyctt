@@ -11,7 +11,18 @@ Functions that draw random numbers take `rng` (an integer seed or a `numpy.rando
 [flexpyirt](https://takuizum.github.io/flexpyirt/) re-exports the names listed here under the same names, except `polychoric`:
 `flexpyirt.polychoric` is a JAX implementation of the same estimator.
 
-- [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult), [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult), [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult), [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`bayesian_reliability`](#bayesian_reliability), [`BayesianReliabilityResult`](#bayesianreliabilityresult), [`BayesianReliabilityPrior`](#bayesianreliabilityprior), [`tenberge_mu`](#tenberge_mu), [`TenBergeMuResult`](#tenbergemuresult), [`greatest_lower_bound`](#greatest_lower_bound), [`GreatestLowerBoundResult`](#greatestlowerboundresult), [`distractor_analysis`](#distractor_analysis), [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`ordinal_logistic_dif`](#ordinal_logistic_dif), [`DIFResult`](#difresult), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult), [`flexpyctt.errors`](#flexpyctterrors)
+Results are immutable dataclasses named `...Result`. Read their attributes, `print()` one for a
+one-line description, or call `result.summary(digits=4)` for a plain-text summary: the single
+values first, then the tables, with `digits` decimal places. `score_responses`, `item_analysis`
+and `distractor_analysis` return a DataFrame.
+
+- **Correlations**: [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult)
+- **Number of dimensions**: [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult)
+- **Classical item analysis**: [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`distractor_analysis`](#distractor_analysis)
+- **Reliability**: [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`tenberge_mu`](#tenberge_mu), [`TenBergeMuResult`](#tenbergemuresult), [`greatest_lower_bound`](#greatest_lower_bound), [`GreatestLowerBoundResult`](#greatestlowerboundresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`bayesian_reliability`](#bayesian_reliability), [`BayesianReliabilityResult`](#bayesianreliabilityresult), [`BayesianReliabilityPrior`](#bayesianreliabilityprior)
+- **Conditional standard error of measurement**: [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult)
+- **Differential item functioning (observed scores)**: [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`ordinal_logistic_dif`](#ordinal_logistic_dif), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`DIFResult`](#difresult), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult)
+- **Exceptions and warnings**: [`flexpyctt.errors`](#flexpyctterrors)
 
 ---
 
@@ -303,11 +314,9 @@ evidence of a second dimension, a large $p$ only weak evidence for unidimensiona
 
 ## Classical item analysis
 
-Import: `from flexpyctt import item_analysis, ...`. Model-free item statistics,
-reliability coefficients, the conditional standard error of measurement and option analysis
-(guide sections [5](guide.md#5-classical-item-analysis) and
-[6](guide.md#6-reliability-bounds-and-the-conditional-standard-error)).
-Missing responses are NaN.
+Import: `from flexpyctt import item_analysis, ...`. Model-free item statistics, coefficient alpha
+and omega, and option analysis ([guide section 5](guide.md#5-classical-item-analysis)). Missing
+responses are NaN.
 
 ### `score_responses`
 
@@ -404,6 +413,29 @@ three items. Hierarchical omega is not provided.
 | `correlation` | DataFrame | The correlation matrix the factor was fitted to (items as scored) |
 | `reversed_items` | tuple of str | Items with a negative loading, reversed before computing `omega` |
 
+### `distractor_analysis`
+
+```text
+distractor_analysis(data, *, key, n_groups=3) -> DataFrame
+```
+
+Option analysis of multiple-choice responses. Responses are scored with `key` (missing scores 0)
+to give the total score $T$. One row per item and option (observed options and the key):
+`item`, `option`, `is_key`, `n`, `proportion` (of the item's respondents), `point_biserial`
+(choosing the option against the rest score $T - x_j$), `mean_score` (mean $T$ of those who chose
+it) and `proportion_group_1` ... `proportion_group_<n_groups>`: the proportion choosing it in
+total-score groups from low to high, cut at the quantiles of $T$ as R's
+`cut(T, quantile(T, 0:G / G), include.lowest = TRUE)` (ties stay in one group). Raises
+`SpecificationError` when the quantiles are not distinct (use fewer groups).
+
+## Reliability
+
+Import: `from flexpyctt import split_half, ...`. Coefficients for the reliability of the total
+score beyond alpha and omega: split-half coefficients and lower bounds, with their standard errors
+and a Bayesian estimate
+([guide section 6](guide.md#6-reliability-bounds-and-the-conditional-standard-error)). Missing
+responses are NaN; `missing` says which respondents a function uses.
+
 ### `split_half`
 
 ```text
@@ -476,6 +508,97 @@ the [greatest lower bound](#greatest_lower_bound). It is reported because psych 
 | `n_splits`, `exhaustive` | int, bool | Splits examined, and whether they are all the distinct splits |
 | `n_items`, `n_obs` | int | Items and respondents used |
 | `lambda5_prime` | float | psych's $\lambda_5'$; not a lower bound, and not in `lambdas` |
+
+### `tenberge_mu`
+
+```text
+tenberge_mu(data, *, max_order=3, missing="pairwise") -> TenBergeMuResult
+```
+
+ten Berge and Zegers' (1978) series of lower bounds to the reliability of the total score. With
+$k$ items, the item covariance matrix $C$, $\sigma_X^2=\mathbf 1^\top C\mathbf 1$ and
+$p_h=\sum_{i\ne j}c_{ij}^{2^h}$,
+
+$$\mu_r=\frac{1}{\sigma_X^2}\Bigl(p_0+\bigl(p_1+\bigl(p_2+\dots+\bigl(p_{r-1}+
+\bigl(\tfrac{k}{k-1}p_r\bigr)^{1/2}\bigr)^{1/2}\dots\bigr)^{1/2}\bigr)^{1/2}\Bigr).$$
+
+$\mu_0$ is coefficient alpha, $\mu_1$ is Guttman's $\lambda_2$, and
+$\mu_0\le\mu_1\le\mu_2\le\dots$; none exceeds the
+[greatest lower bound](#greatest_lower_bound). The series gains little after $\mu_2$.
+
+| Argument | Default | Description |
+|---|---|---|
+| `max_order` | `3` | The largest $r$; the result holds $\mu_0,\dots,\mu_r$ |
+| `missing` | `"pairwise"` | `"pairwise"` or `"listwise"` |
+
+psych: `tenberge()` ($\mu_0$ to $\mu_3$).
+
+### `TenBergeMuResult`
+
+| Attribute | Type | Description |
+|---|---|---|
+| `mu` | Series | $\mu_0,\dots,\mu_r$, indexed `mu0` … `mu<r>` |
+| `n_items`, `n_obs` | int | Items and respondents used |
+
+### `greatest_lower_bound`
+
+```text
+greatest_lower_bound(data, *, missing="listwise", tolerance=1e-10,
+                     max_iter=500) -> GreatestLowerBoundResult
+```
+
+The greatest lower bound (glb) to the reliability of the total score. The reliability is
+$1-\sum_j\theta_j/\sigma_X^2$ for the unknown error variances $\theta_j$, and classical test
+theory restricts them only by $\theta_j\ge0$ and by a positive semidefinite covariance matrix
+of the true scores, $C-\operatorname{diag}(\boldsymbol\theta)$. The smallest reliability
+compatible with the item covariance matrix $C$ is therefore
+
+$$\mathrm{glb}=1-\frac{1}{\sigma_X^2}\max_{\mathbf u}\Bigl\{\sum_ju_j:\ C-\operatorname{diag}(\mathbf u)\succeq0,\ \mathbf u\ge\mathbf 0\Bigr\}$$
+
+(Jackson & Agunwamba, 1977; Bentler & Woodward, 1980; ten Berge, Snijders & Zegers, 1981):
+constrained minimum-trace factor analysis. No lower bound computed from $C$ alone
+($\lambda_1$–$\lambda_6$, alpha, $\mu_r$) is larger.
+
+| Argument | Default | Description |
+|---|---|---|
+| `missing` | `"listwise"` | `"listwise"`, or `"pairwise"` when the pairwise-complete covariance matrix is positive semidefinite (otherwise `SpecificationError`) |
+| `tolerance` | `1e-10` | Largest `gap` at which the iteration stops |
+| `max_iter` | `500` | Largest number of Newton steps |
+
+- **How it is solved.** The problem is a semidefinite programme. It is solved by a barrier
+  method: Newton steps on
+  $\sum_ju_j+\mu\log\det(C-\operatorname{diag}\mathbf u)+\mu\sum_j\log u_j$ for decreasing
+  $\mu$, on the items scaled to unit variance. Every iterate satisfies the constraints, and
+  each comes with a feasible point of the dual programme, whose value is an upper limit for
+  $\sum_ju_j$. `gap` is the distance between the two divided by $\sigma_X^2$, so the exact glb
+  lies between `glb - gap` and `glb`.
+- **Sampling bias.** The glb of a sample overestimates the glb of the population, because the
+  maximization capitalizes on chance. The bias grows with the number of items and shrinks
+  slowly with the number of respondents (Shapiro & ten Berge, 2000; ten Berge & Sočan, 2004);
+  with no more respondents than items the glb is 1. No bias correction is applied.
+- **Boundary solutions.** A unique variance near 0 (an item whose variance is all true
+  variance) or equal to the item's variance (an item uncorrelated with the others) is a
+  solution like any other and raises no warning.
+- **Singular covariance matrix.** With linearly dependent items the unique variances of the
+  items in a dependency are 0, the others are found from the rest of the problem, and a
+  `NotPositiveDefiniteWarning` is raised. A `ConvergenceWarning` is raised when `gap` did not
+  reach `tolerance`; the result then still holds a feasible solution and its gap.
+- **How it was checked.** Against psych's `glb.algebraic()`, which solves the same programme
+  with the R package Rcsdp, against a solution of the dual programme by another algorithm
+  written in base R, and against closed forms and the other bounds. psych's `glb.fa()` is an
+  approximation by factor analysis and gives other values.
+
+### `GreatestLowerBoundResult`
+
+| Attribute | Type | Description |
+|---|---|---|
+| `glb` | float | The greatest lower bound, $1-\sum_ju_j/\sigma_X^2$; the exact value is in `[glb - gap, glb]` |
+| `unique_variances` | Series | $\mathbf u$, one value per item: the largest error variances compatible with $C$ |
+| `gap` | float | Duality gap over $\sigma_X^2$: a proven limit on how far `glb` is above the exact value |
+| `min_eigenvalue` | float | Smallest eigenvalue of $C-\operatorname{diag}(\mathbf u)$ (0 or above, up to rounding) |
+| `converged` | bool | Whether `gap` reached `tolerance` |
+| `n_iter` | int | Newton steps taken |
+| `n_items`, `n_obs` | int | Items and respondents used |
 
 ### `revelle_beta`
 
@@ -736,111 +859,11 @@ those of Pfadt et al. (2022). The priors are on the scale of the item scores.
 | `residual_shape`, `residual_rate` | $\alpha_0$, $\beta_0$ | Gamma prior of the residual precisions $\psi_j^{-1}$ |
 | `loading_mean`, `loading_scale` | $\lambda_0$, $h_0$ | Normal prior of the loadings, $N(\lambda_0, \psi_j h_0)$. A mean other than 0 removes the symmetry between the two signs of the factor: the posterior of omega can then have two modes, and a chain stays in the one it starts near |
 
-### `tenberge_mu`
+## Conditional standard error of measurement
 
-```text
-tenberge_mu(data, *, max_order=3, missing="pairwise") -> TenBergeMuResult
-```
-
-ten Berge and Zegers' (1978) series of lower bounds to the reliability of the total score. With
-$k$ items, the item covariance matrix $C$, $\sigma_X^2=\mathbf 1^\top C\mathbf 1$ and
-$p_h=\sum_{i\ne j}c_{ij}^{2^h}$,
-
-$$\mu_r=\frac{1}{\sigma_X^2}\Bigl(p_0+\bigl(p_1+\bigl(p_2+\dots+\bigl(p_{r-1}+
-\bigl(\tfrac{k}{k-1}p_r\bigr)^{1/2}\bigr)^{1/2}\dots\bigr)^{1/2}\bigr)^{1/2}\Bigr).$$
-
-$\mu_0$ is coefficient alpha, $\mu_1$ is Guttman's $\lambda_2$, and
-$\mu_0\le\mu_1\le\mu_2\le\dots$; none exceeds the
-[greatest lower bound](#greatest_lower_bound). The series gains little after $\mu_2$.
-
-| Argument | Default | Description |
-|---|---|---|
-| `max_order` | `3` | The largest $r$; the result holds $\mu_0,\dots,\mu_r$ |
-| `missing` | `"pairwise"` | `"pairwise"` or `"listwise"` |
-
-psych: `tenberge()` ($\mu_0$ to $\mu_3$).
-
-### `TenBergeMuResult`
-
-| Attribute | Type | Description |
-|---|---|---|
-| `mu` | Series | $\mu_0,\dots,\mu_r$, indexed `mu0` … `mu<r>` |
-| `n_items`, `n_obs` | int | Items and respondents used |
-
-### `greatest_lower_bound`
-
-```text
-greatest_lower_bound(data, *, missing="listwise", tolerance=1e-10,
-                     max_iter=500) -> GreatestLowerBoundResult
-```
-
-The greatest lower bound (glb) to the reliability of the total score. The reliability is
-$1-\sum_j\theta_j/\sigma_X^2$ for the unknown error variances $\theta_j$, and classical test
-theory restricts them only by $\theta_j\ge0$ and by a positive semidefinite covariance matrix
-of the true scores, $C-\operatorname{diag}(\boldsymbol\theta)$. The smallest reliability
-compatible with the item covariance matrix $C$ is therefore
-
-$$\mathrm{glb}=1-\frac{1}{\sigma_X^2}\max_{\mathbf u}\Bigl\{\sum_ju_j:\ C-\operatorname{diag}(\mathbf u)\succeq0,\ \mathbf u\ge\mathbf 0\Bigr\}$$
-
-(Jackson & Agunwamba, 1977; Bentler & Woodward, 1980; ten Berge, Snijders & Zegers, 1981):
-constrained minimum-trace factor analysis. No lower bound computed from $C$ alone
-($\lambda_1$–$\lambda_6$, alpha, $\mu_r$) is larger.
-
-| Argument | Default | Description |
-|---|---|---|
-| `missing` | `"listwise"` | `"listwise"`, or `"pairwise"` when the pairwise-complete covariance matrix is positive semidefinite (otherwise `SpecificationError`) |
-| `tolerance` | `1e-10` | Largest `gap` at which the iteration stops |
-| `max_iter` | `500` | Largest number of Newton steps |
-
-- **How it is solved.** The problem is a semidefinite programme. It is solved by a barrier
-  method: Newton steps on
-  $\sum_ju_j+\mu\log\det(C-\operatorname{diag}\mathbf u)+\mu\sum_j\log u_j$ for decreasing
-  $\mu$, on the items scaled to unit variance. Every iterate satisfies the constraints, and
-  each comes with a feasible point of the dual programme, whose value is an upper limit for
-  $\sum_ju_j$. `gap` is the distance between the two divided by $\sigma_X^2$, so the exact glb
-  lies between `glb - gap` and `glb`.
-- **Sampling bias.** The glb of a sample overestimates the glb of the population, because the
-  maximization capitalizes on chance. The bias grows with the number of items and shrinks
-  slowly with the number of respondents (Shapiro & ten Berge, 2000; ten Berge & Sočan, 2004);
-  with no more respondents than items the glb is 1. No bias correction is applied.
-- **Boundary solutions.** A unique variance near 0 (an item whose variance is all true
-  variance) or equal to the item's variance (an item uncorrelated with the others) is a
-  solution like any other and raises no warning.
-- **Singular covariance matrix.** With linearly dependent items the unique variances of the
-  items in a dependency are 0, the others are found from the rest of the problem, and a
-  `NotPositiveDefiniteWarning` is raised. A `ConvergenceWarning` is raised when `gap` did not
-  reach `tolerance`; the result then still holds a feasible solution and its gap.
-- **How it was checked.** Against psych's `glb.algebraic()`, which solves the same programme
-  with the R package Rcsdp, against a solution of the dual programme by another algorithm
-  written in base R, and against closed forms and the other bounds. psych's `glb.fa()` is an
-  approximation by factor analysis and gives other values.
-
-### `GreatestLowerBoundResult`
-
-| Attribute | Type | Description |
-|---|---|---|
-| `glb` | float | The greatest lower bound, $1-\sum_ju_j/\sigma_X^2$; the exact value is in `[glb - gap, glb]` |
-| `unique_variances` | Series | $\mathbf u$, one value per item: the largest error variances compatible with $C$ |
-| `gap` | float | Duality gap over $\sigma_X^2$: a proven limit on how far `glb` is above the exact value |
-| `min_eigenvalue` | float | Smallest eigenvalue of $C-\operatorname{diag}(\mathbf u)$ (0 or above, up to rounding) |
-| `converged` | bool | Whether `gap` reached `tolerance` |
-| `n_iter` | int | Newton steps taken |
-| `n_items`, `n_obs` | int | Items and respondents used |
-
-### `distractor_analysis`
-
-```text
-distractor_analysis(data, *, key, n_groups=3) -> DataFrame
-```
-
-Option analysis of multiple-choice responses. Responses are scored with `key` (missing scores 0)
-to give the total score $T$. One row per item and option (observed options and the key):
-`item`, `option`, `is_key`, `n`, `proportion` (of the item's respondents), `point_biserial`
-(choosing the option against the rest score $T - x_j$), `mean_score` (mean $T$ of those who chose
-it) and `proportion_group_1` ... `proportion_group_<n_groups>`: the proportion choosing it in
-total-score groups from low to high, cut at the quantiles of $T$ as R's
-`cut(T, quantile(T, 0:G / G), include.lowest = TRUE)` (ties stay in one group). Raises
-`SpecificationError` when the quantiles are not distinct (use fewer groups).
+Import: `from flexpyctt import conditional_sem`. The standard error of measurement at each total
+score, and at each scale score
+([guide section 6](guide.md#6-reliability-bounds-and-the-conditional-standard-error)).
 
 ### `conditional_sem`
 
