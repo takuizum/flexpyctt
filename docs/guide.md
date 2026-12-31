@@ -185,7 +185,13 @@ Alpha is one of several lower bounds to the reliability of the total score, and 
 standard error of measurement hides that the error differs from score to score.
 
 ```python
-from flexpyctt import conditional_sem, guttman_lambda, revelle_beta, split_half
+from flexpyctt import (
+    conditional_sem,
+    guttman_lambda,
+    reliability_standard_errors,
+    revelle_beta,
+    split_half,
+)
 
 half = split_half(df)
 print(round(half.correlation, 3), round(half.spearman_brown, 3), round(half.guttman, 3))
@@ -194,6 +200,9 @@ print(bounds.lambdas.round(3))
 print(round(bounds.min_split_half, 3), round(bounds.mean_split_half, 3), bounds.max_split)
 worst = revelle_beta(df)
 print(round(worst.beta, 3), worst.split, worst.exhaustive)
+errors = reliability_standard_errors(df)
+print(errors.table.round(3))
+print(errors.item_rest.round(3).tail(2))
 
 csem = conditional_sem(df, method="keats", confidence_level=0.95)
 print(csem.table.round(3))
@@ -223,6 +232,21 @@ print(round(csem.sem, 3), round(csem.reliability, 3))
   correlations, so reverse-keyed items need not be rescored. Up to 24 items every split is
   examined and beta is exact (`exhaustive` is `True`); beyond that the HC-SVD search of Bauer
   (2026) is used, and the value is then an upper bound of beta, usually equal or close to it.
+- `reliability_standard_errors()` adds a standard error and a confidence interval to
+  `lambda1`, `lambda2`, alpha and the Spearman–Brown coefficient of the split (`table`), and to
+  each item's item–rest correlation (`item_rest`) and alpha without the item
+  (`alpha_if_deleted`). Here alpha is 0.761 with a standard error of 0.009 and a 95% interval of
+  0.744 to 0.777: with another sample of 1,500 respondents alpha would typically differ by
+  about 0.01, so a difference in the third decimal between two forms means nothing, and the
+  item–rest correlation of `q12`, 0.313, has an interval of 0.270 to 0.356. The standard errors
+  (van der Ark, 2025) assume only that respondents are a random sample; they do not assume
+  normal scores or the ANOVA model behind Feldt's interval in `coefficient_alpha()`, which is
+  0.742 to 0.778 here. The interval is the estimate plus or minus $z$ standard errors, which is
+  accurate in large samples: with around 100 respondents, or a coefficient close to 1, it
+  covers less often than its level, and it is not cut off at 1. Only complete rows are used.
+  `lambda4`, `lambda5`, `lambda6` and beta get no standard error: each takes a maximum or
+  minimum over the data (the best split, the item with the largest covariances, the worst
+  split), and the method does not apply to such coefficients.
 - `conditional_sem()` gives the standard error of measurement at each total score. `"lord"`
   (the default) is the binomial error for 0 / 1 items; `"keats"` rescales it so that its average
   agrees with a reliability coefficient (alpha unless `reliability` is given); `"anova"`,

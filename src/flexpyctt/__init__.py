@@ -50,9 +50,11 @@ from flexpyctt.item_analysis import (
 from flexpyctt.measurement_error import CSEMResult, conditional_sem
 from flexpyctt.reliability import (
     GuttmanResult,
+    ReliabilitySEResult,
     RevelleBetaResult,
     SplitHalfResult,
     guttman_lambda,
+    reliability_standard_errors,
     revelle_beta,
     split_half,
 )
@@ -79,6 +81,7 @@ __all__ = [
     "OmegaResult",
     "ParallelAnalysisResult",
     "PolychoricResult",
+    "ReliabilitySEResult",
     "RevelleBetaResult",
     "SplitHalfResult",
     "__version__",
@@ -103,6 +106,7 @@ __all__ = [
     "mantel_haenszel",
     "parallel_analysis",
     "polychoric",
+    "reliability_standard_errors",
     "revelle_beta",
     "score_responses",
     "sibtest",

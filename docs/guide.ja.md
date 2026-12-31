@@ -164,7 +164,13 @@ print(options[options["item"] == items[0]].round(3))
 違うことが見えなくなる。
 
 ```python
-from flexpyctt import conditional_sem, guttman_lambda, revelle_beta, split_half
+from flexpyctt import (
+    conditional_sem,
+    guttman_lambda,
+    reliability_standard_errors,
+    revelle_beta,
+    split_half,
+)
 
 half = split_half(df)
 print(round(half.correlation, 3), round(half.spearman_brown, 3), round(half.guttman, 3))
@@ -173,6 +179,9 @@ print(bounds.lambdas.round(3))
 print(round(bounds.min_split_half, 3), round(bounds.mean_split_half, 3), bounds.max_split)
 worst = revelle_beta(df)
 print(round(worst.beta, 3), worst.split, worst.exhaustive)
+errors = reliability_standard_errors(df)
+print(errors.table.round(3))
+print(errors.item_rest.round(3).tail(2))
 
 csem = conditional_sem(df, method="keats", confidence_level=0.95)
 print(csem.table.round(3))
@@ -197,6 +206,16 @@ print(round(csem.sem, 3), round(csem.reliability, 3))
   相関の絶対値をとるので逆転項目を採点し直さなくてよい。24 項目まではすべての分け方を調べるので β は厳密である
   （`exhaustive` が `True`）。それを超えると Bauer (2026) の HC-SVD の探索を使い、値は β の上界になる（たいていは
   β に等しいか近い）。
+- `reliability_standard_errors()` は、`lambda1`、`lambda2`、α、その分け方での Spearman–Brown の係数（`table`）と、
+  項目ごとの項目–残り相関（`item_rest`）、その項目を除いたときの α（`alpha_if_deleted`）に、標準誤差と信頼区間を
+  付ける。ここでは α は 0.761、標準誤差は 0.009、95% 区間は 0.744 から 0.777 である。1,500 人の別の標本なら α は
+  ふつう 0.01 ほど違うので、2 つの版の α の小数第 3 位の違いには意味がない。`q12` の項目–残り相関 0.313 の区間は
+  0.270 から 0.356 である。この標準誤差（van der Ark, 2025）は、回答者が無作為標本であることだけを仮定する。
+  得点の正規性も、`coefficient_alpha()` の Feldt の区間（ここでは 0.742 から 0.778）の背後にある分散分析モデルも
+  仮定しない。区間は推定値 ± $z$ × 標準誤差で、標本が大きいときに正確である。回答者が 100 人ほどのときや係数が
+  1 に近いときは、被覆率が名目の水準に届かない。区間は 1 で切らない。完全な行だけを使う。`lambda4`、`lambda5`、
+  `lambda6`、β には標準誤差が付かない。どれもデータについての最大や最小（最良の分け方、共分散の最も大きい項目、
+  最悪の分け方）をとるので、この方法が使えない。
 - `conditional_sem()` は合計得点ごとの測定標準誤差を返す。`"lord"`（既定）は 0 / 1 項目の二項誤差。`"keats"` は
   その平均が信頼性係数（`reliability` を与えなければ α）と合うように尺度を直す。`"anova"`、`"feldt_qualls"`、
   `"mollenkopf"`、`"thorndike"` は項目間、またはテストの部分（`parts`）の間の分散から求め、順序のある項目にも使える。

@@ -9,7 +9,7 @@ flexpyctt の公開 API（`from flexpyctt import ...` で使えるものすべ�
 `numpy.random.Generator`）を受け取る。[flexpyirt](https://takuizum.github.io/flexpyirt/ja/) はここにある名前を同じ名前で再公開する。ただし
 `polychoric` は別で、`flexpyirt.polychoric` は同じ推定量の JAX による実装である。
 
-- [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult), [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult), [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult), [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`distractor_analysis`](#distractor_analysis), [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`DIFResult`](#difresult), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult), [`flexpyctt.errors`](#flexpyctterrors)
+- [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult), [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult), [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult), [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`distractor_analysis`](#distractor_analysis), [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`DIFResult`](#difresult), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult), [`flexpyctt.errors`](#flexpyctterrors)
 
 ---
 
@@ -475,6 +475,72 @@ blox: `bd.approx()` と `hc.beta()`。
 | `mean_correlation` | float | 相関行列の全要素（対角の 1 を含む）の絶対値の平均 |
 | `n_splits`, `exhaustive` | int, bool | 評価した分け方の数（HC-SVD では候補の数で、重複を含む）と、それが分け方のすべてかどうか |
 | `n_items`, `n_obs` | int | 項目数と、使った回答者数 |
+
+### `reliability_standard_errors`
+
+```text
+reliability_standard_errors(data, *, first_half=None, missing="listwise",
+                            confidence_level=0.95) -> ReliabilitySEResult
+```
+
+分布によらない標準誤差と Wald の信頼区間（van der Ark, 2025）。対象は Guttman の $\lambda_1$ と $\lambda_2$、α 係数
+（$\lambda_3$）、Spearman–Brown の折半係数と、項目ごとの項目–残り相関、その項目を除いたときの α。観測された回答
+パターンの度数 $\mathbf n$ が多項分布に従うことだけを仮定する。係数 $\hat\theta = g(\mathbf n)$ のヤコビ行列を $G$
+とすると、デルタ法により $\widehat{\operatorname{Var}}(\hat\theta) = G\,(D(\mathbf n) - \mathbf n \mathbf n^\top / N)\,
+G^\top$ となる。回答者ごとに書くと、$\mathbf z_n$ を中心化した項目得点、$C$ を共分散行列、
+$\Gamma = \partial g / \partial C$ として
+
+$$\widehat{\mathrm{SE}}(\hat\theta) = \sqrt{\sum_n e_n^2 - \frac{1}{N} \Bigl(\sum_n e_n\Bigr)^2},
+\qquad e_n = \frac{\mathbf z_n^\top \Gamma\, \mathbf z_n - \operatorname{tr}(\Gamma C)}{N - 1}.$$
+
+項目数を $k$、$t = \operatorname{tr} C$、$\sigma_X^2 = \mathbf 1^\top C \mathbf 1$、$C^*$ を $C$ の対角を 0 にした行列、
+$q = \sqrt{\tfrac{k}{k-1} \sum_{i \ne j} c_{ij}^2}$ として
+
+$$\Gamma_{\lambda_1} = \frac{t}{\sigma_X^4} \mathbf 1 \mathbf 1^\top - \frac{1}{\sigma_X^2} I, \qquad
+\Gamma_{\alpha} = \frac{k}{k-1} \Gamma_{\lambda_1}, \qquad
+\Gamma_{\lambda_2} = \Gamma_{\lambda_1} + \frac{k}{k-1} \frac{C^*}{q\, \sigma_X^2}
+- \frac{q}{\sigma_X^4} \mathbf 1 \mathbf 1^\top,$$
+
+相関 $r$ の 2 つの得点 $A$、$B$（2 つの半分、または項目とほかの項目の合計）については
+
+$$e_n^{(r)} = \frac{1}{N-1} \Bigl(\frac{a_n b_n}{S_A S_B} - \frac{r\, a_n^2}{2 S_A^2}
+- \frac{r\, b_n^2}{2 S_B^2}\Bigr), \qquad e_n^{(\rho_{SB})} = \frac{2}{(1 + r)^2}\, e_n^{(r)},
+\qquad \rho_{SB} = \frac{2r}{1 + r}.$$
+
+区間は $\hat\theta \pm z_{1-\gamma/2}\, \widehat{\mathrm{SE}}$ で、1 で切らない。推定値は、完全データでは
+[`guttman_lambda`](#guttman_lambda)、[`coefficient_alpha`](#coefficient_alpha)、[`split_half`](#split_half)、
+[`item_analysis`](#item_analysis) の値に等しい。
+
+- `first_half`: 折半係数の第 1 の半分の項目。`split_half()` と同じ（既定は奇数番目と偶数番目）。
+- `missing`: `"listwise"` だけ。標準誤差は完全な回答パターンの度数について導かれているので、不完全な行は除き、
+  `"pairwise"` は例外になる。
+- `coefficient_alpha()` の **Feldt の区間**は、α の背後にある分散分析モデルと得点の正規性を仮定する。この区間は
+  どちらも仮定しない。α については、標準誤差は Maydeu-Olivares, Coffman & Hartmann (2007) の漸近的に分布に
+  よらない標準誤差である。
+- どちらも大標本での結果である。回答者が少ないときや、パラメータ空間の境界の近く（係数が 1 に近い、項目の分散が
+  ほとんどない）では、Wald の区間の被覆率は名目の水準に届かない。
+- 標準誤差が 0（推定値が変動しえない。たとえば 2 つの半分の相関が 1）か定義できない（NaN: 2 つの半分の相関が
+  $-1$、項目間の共分散がすべて 0 のときの $\lambda_2$、分散のない残りの得点）ときは、そのまま返して
+  `FlexpycttWarning` を出す。
+- $\lambda_4$、$\lambda_5$、$\lambda_6$、Revelle の β には標準誤差がない。データについての最大や最小をとるので、
+  デルタ法が使えない。
+
+項目が 2 つ未満、分散のない項目・半分の得点・合計得点、完全な行が 2 つ未満、`first_half` が項目の真部分集合で
+ない、`missing` が `"listwise"` 以外、`confidence_level` が (0, 1) の外のときは `SpecificationError`。
+
+論文の 2 段階の手続きを数値微分のヤコビ行列で行ったもの（numDeriv）と、飽和モデルで係数を定義パラメータとした
+ときの lavaan の頑健な標準誤差とで照合している。著者自身のコードとは照合していない。
+
+### `ReliabilitySEResult`
+
+| 属性 | 型 | 説明 |
+|---|---|---|
+| `table` | DataFrame | 係数ごとに 1 行（`lambda1`、`lambda2`、`alpha`、`spearman_brown`）: `estimate`、`se`、`lower`、`upper` |
+| `item_rest` | DataFrame | 項目ごとに 1 行、列は同じ: 項目とほかの項目の合計との相関 |
+| `alpha_if_deleted` | DataFrame | 項目ごとに 1 行、列は同じ: ほかの項目の α（2 項目のときは NaN） |
+| `halves` | tuple of list[str] | `spearman_brown` のもとになった 2 つの半分の項目 |
+| `confidence_level` | float | 区間の水準 |
+| `n_items`, `n_obs` | int | 項目数と、使った回答者数（完全な行） |
 
 ### `distractor_analysis`
 
