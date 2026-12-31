@@ -12,13 +12,15 @@ from __future__ import annotations
 import warnings
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import ClassVar, Literal
 
 import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
 from flexpyctt import _comparison_data, _detect, _dimtest, _efa
+from flexpyctt._result import ResultMixin
+from flexpyctt._validation import as_generator
 from flexpyctt.correlation import (
     PolychoricResult,
     _coerce_ordinal,
@@ -55,8 +57,11 @@ __all__ = [
 ]
 
 EigenType = Literal["pca", "smc"]
+"""Eigenvalues compared in :func:`parallel_analysis`: of the full or the reduced matrix."""
 ReferenceKind = Literal["permutation", "normal"]
+"""Reference data of :func:`parallel_analysis`."""
 CorrelationKind = Literal["polychoric", "pearson"]
+"""Correlations of :func:`parallel_analysis`."""
 
 _EIGEN_TYPES: tuple[str, ...] = ("pca", "smc")
 _REFERENCES: tuple[str, ...] = ("permutation", "normal")
@@ -64,17 +69,6 @@ _CORRELATIONS: tuple[str, ...] = ("polychoric", "pearson")
 
 
 # ----------------------------------------------------------------------------- helpers
-def _as_generator(rng: np.random.Generator | int) -> np.random.Generator:
-    """Return ``rng`` itself, or a new generator seeded with the integer ``rng``."""
-    if isinstance(rng, np.random.Generator):
-        return rng
-    if isinstance(rng, (int, np.integer)) and not isinstance(rng, bool) and rng >= 0:
-        return np.random.default_rng(int(rng))
-    raise SpecificationError(
-        f"rng must be a numpy.random.Generator or a non-negative integer seed, got {rng!r}."
-    )
-
-
 def _as_correlation(
     correlation: pd.DataFrame | np.ndarray | PolychoricResult,
 ) -> tuple[list[str], np.ndarray]:
@@ -128,7 +122,7 @@ def _count_leading(observed: np.ndarray, reference: np.ndarray) -> int:
 
 # ----------------------------------------------------------------------------- EKC
 @dataclass(frozen=True)
-class EmpiricalKaiserResult:
+class EmpiricalKaiserResult(ResultMixin):
     """Result of :func:`empirical_kaiser`.
 
     Attributes
@@ -189,6 +183,12 @@ def empirical_kaiser(
     Returns
     -------
     EmpiricalKaiserResult
+
+    Raises
+    ------
+    SpecificationError
+        ``correlation`` is not a finite symmetric matrix with a unit diagonal and at least
+        three variables, or ``n_obs`` is missing for a plain matrix or not a positive integer.
     """
     _, mat = _as_correlation(correlation)
     n = _default_n_obs(correlation, n_obs)
@@ -207,7 +207,7 @@ def empirical_kaiser(
 
 # ----------------------------------------------------------------------------- MAP
 @dataclass(frozen=True)
-class MAPResult:
+class MAPResult(ResultMixin):
     r"""Result of :func:`velicer_map`.
 
     Attributes
@@ -258,6 +258,12 @@ def velicer_map(
     Returns
     -------
     MAPResult
+
+    Raises
+    ------
+    SpecificationError
+        ``correlation`` is not a finite symmetric matrix with a unit diagonal and at least
+        three variables, or ``power`` is neither 2 nor 4.
     """
     if power not in (2, 4):
         raise SpecificationError(f"power must be 2 or 4, got {power!r}.")
@@ -280,7 +286,7 @@ def velicer_map(
 
 # ----------------------------------------------------------------------------- parallel analysis
 @dataclass(frozen=True)
-class ParallelAnalysisResult:
+class ParallelAnalysisResult(ResultMixin):
     """Result of :func:`parallel_analysis`.
 
     Attributes
@@ -306,6 +312,17 @@ class ParallelAnalysisResult:
         Permutation replications whose correlations could not be estimated (see Notes of
         :func:`parallel_analysis`); they are excluded.
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "n_factors",
+        "correlation_kind",
+        "eigen_type",
+        "reference_kind",
+        "quantile",
+        "n_skipped",
+        "observed",
+        "reference",
+    )
 
     n_factors: int
     observed: np.ndarray
@@ -472,7 +489,7 @@ def parallel_analysis(
         )
     if quantile is not None and not (0.0 < float(quantile) < 1.0):
         raise SpecificationError(f"quantile must be in (0, 1) or None, got {quantile!r}.")
-    generator = _as_generator(rng)
+    generator = as_generator(rng, required=True)
     names, values = _coerce_ordinal(data)
     n_obs, p = values.shape
     if p < 3:
@@ -557,7 +574,7 @@ def _index_frame(indices: dict[str, tuple[float, float]]) -> pd.DataFrame:
 
 
 @dataclass(frozen=True)
-class DetectResult:
+class DetectResult(ResultMixin):
     """Result of :func:`detect`.
 
     Attributes
@@ -573,6 +590,12 @@ class DetectResult:
     n_obs : int
         Number of respondents.
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "n_obs",
+        "indices",
+        "clusters",
+    )
 
     indices: pd.DataFrame
     conditional_covariance: pd.DataFrame
@@ -662,7 +685,7 @@ def detect(
 
 
 @dataclass(frozen=True)
-class ExploratoryDetectResult:
+class ExploratoryDetectResult(ResultMixin):
     """Result of :func:`exploratory_detect`.
 
     Attributes
@@ -678,6 +701,11 @@ class ExploratoryDetectResult:
     estimation_rows, validation_rows : numpy.ndarray
         Row positions of the two halves.
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "n_clusters",
+        "table",
+    )
 
     table: pd.DataFrame
     clusters: dict[int, pd.Series]
@@ -736,7 +764,7 @@ def exploratory_detect(
     est: np.ndarray
     if estimation_rows is None:
         assert rng is not None
-        perm = _as_generator(rng).permutation(n_obs)
+        perm = as_generator(rng, required=True).permutation(n_obs)
         est = np.sort(perm[: n_obs // 2])
     else:
         est = np.unique(np.asarray(estimation_rows, dtype=np.int64))
@@ -777,13 +805,15 @@ def exploratory_detect(
 
 # ----------------------------------------------------------------------------- EFA and Hull
 EFAMethod = Literal["uls", "ml"]
+"""Estimators of :func:`efa` and :func:`hull`."""
 HullFitIndex = Literal["caf", "cfi", "rmsea"]
+"""Fit indices of :func:`hull`."""
 _EFA_METHODS: tuple[str, ...] = ("uls", "ml")
 _HULL_FIT: tuple[str, ...] = ("caf", "cfi", "rmsea")
 
 
 @dataclass(frozen=True)
-class EFAResult:
+class EFAResult(ResultMixin):
     r"""Result of :func:`efa`.
 
     Attributes
@@ -914,7 +944,7 @@ def _warn_efa(sol: _efa.FactorSolution, k: int) -> None:
 
 
 @dataclass(frozen=True)
-class HullResult:
+class HullResult(ResultMixin):
     """Result of :func:`hull`.
 
     Attributes
@@ -1022,7 +1052,9 @@ def hull(
         if rng is None:
             raise SpecificationError("Pass max_factors= or rng= for parallel analysis.")
         assert n is not None
-        reps = _normal_reference(_as_generator(rng), n, p, int(n_replications), "smc", chunk=500)
+        reps = _normal_reference(
+            as_generator(rng, required=True), n, p, int(n_replications), "smc", chunk=500
+        )
         n_pa = _count_leading(_eigenvalues(mat, "smc"), reps.mean(axis=0))
         j = min(n_pa + 1, cap)
         j = max(j, min(3, cap))
@@ -1083,7 +1115,7 @@ def hull(
 
 # ----------------------------------------------------------------------------- comparison data
 @dataclass(frozen=True)
-class ComparisonDataResult:
+class ComparisonDataResult(ResultMixin):
     """Result of :func:`comparison_data`.
 
     Attributes
@@ -1101,6 +1133,13 @@ class ComparisonDataResult:
     max_factors : int
         Largest number of factors that could be tested.
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "n_factors",
+        "max_factors",
+        "p_values",
+        "population_rmse",
+    )
 
     n_factors: int
     rmse: pd.DataFrame
@@ -1156,7 +1195,7 @@ def comparison_data(
     SpecificationError
         Missing responses, a constant variable, too few variables, or invalid options.
     """
-    generator = _as_generator(rng)
+    generator = as_generator(rng, required=True)
     _, values = _coerce_ordinal(data)
     if np.isnan(values).any():
         raise SpecificationError("comparison_data() needs complete data.")
@@ -1222,7 +1261,7 @@ def comparison_data(
 
 # ----------------------------------------------------------------------------- DIMTEST
 @dataclass(frozen=True)
-class DimtestResult:
+class DimtestResult(ResultMixin):
     r"""Result of :func:`dimtest`.
 
     Attributes
@@ -1243,6 +1282,15 @@ class DimtestResult:
     training_rows, test_rows : numpy.ndarray
         Row positions used to select the AT (empty when ``assessment_items`` is given) and to test.
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "statistic",
+        "p_value",
+        "t_l",
+        "n_groups",
+        "assessment_items",
+        "partitioning_items",
+    )
 
     statistic: float
     p_value: float
@@ -1338,7 +1386,7 @@ def dimtest(
         Non-binary or incomplete data, fewer than 4 items, invalid options, or no usable
         PT-score group.
     """
-    generator = _as_generator(rng)
+    generator = as_generator(rng, required=True)
     names, values = _coerce_ordinal(data)
     if np.isnan(values).any() or not np.isin(values, (0.0, 1.0)).all():
         raise SpecificationError("dimtest() needs complete binary (0/1) responses.")

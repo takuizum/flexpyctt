@@ -7,6 +7,17 @@ flexpyctt は、推定済みの IRT モデルを使わない項目・テスト�
 ある。IRT モデルの推定と、推定済みのモデルを使う分析（局所依存、モデルに基づく平行分析、次元性のレポートなど）は
 [flexpyirt](https://takuizum.github.io/flexpyirt/ja/) で行う。
 
+このページのコードは、上から順に 1 つのスクリプトとして動く。後の節は、前の節のデータと import を使う。
+
+1. [準備](#1-準備)
+2. [ポリコリック相関](#2-ポリコリック相関)
+3. [次元数](#3-次元数)
+4. [DETECT と DIMTEST](#4-detect-と-dimtest)
+5. [古典的項目分析](#5-古典的項目分析)
+6. [信頼性の下界と条件付き測定標準誤差](#6-信頼性の下界と条件付き測定標準誤差)
+7. [観測得点による DIF](#7-観測得点による-dif)
+8. [エラーと警告](#8-エラーと警告)
+
 ## 1. 準備
 
 データは、1 行が回答者 1 人、1 列が 1 項目の DataFrame（または配列）で渡す。反応は順序のあるカテゴリのコードで、欠測は
@@ -133,6 +144,7 @@ scores = score_responses(raw, key=key)
 print(item_analysis(scores).round(3).head())
 alpha = coefficient_alpha(scores)
 print(round(alpha.alpha, 3), np.round(alpha.confidence_interval, 3))
+print(alpha.summary(digits=3))
 print(round(coefficient_omega(scores, correlation="polychoric").omega, 3))
 options = distractor_analysis(raw, key=key)
 print(options[options["item"] == items[0]].round(3))
@@ -147,6 +159,8 @@ print(options[options["item"] == items[0]].round(3))
   `correlation="polyserial"` にすると、2 段階推定による多分系列相関（0 / 1 項目では双列相関）を返す。
 - `coefficient_alpha()` は 0 / 1 項目では KR-20 になる。標準化 α、Feldt の信頼区間、各項目を除いたときの α
   （`alpha.if_deleted`）も返す。
+- どの結果オブジェクトも、そのまま表示できる。`print(alpha)` は 1 行の説明を、`alpha.summary()` は単一の値と
+  それに続く表を、小数 `digits` 桁で返す。属性には同じ数値が丸めずに入っている。
 - `coefficient_omega()` は項目間相関に 1 因子モデルを（ULS で）当てはめ、ω total を返す。
   psych の `omega()` と同じく、負の負荷量の項目は反転する（警告を出し、`reversed_items` に挙げる）。報告する合計が
   採点したままの項目を使うなら、その項目は自分で逆転採点しておく。
@@ -163,16 +177,15 @@ print(options[options["item"] == items[0]].round(3))
 α は合計得点の信頼性に対するいくつかの下界の 1 つである。また、測定標準誤差を 1 つの値で表すと、誤差が得点によって
 違うことが見えなくなる。
 
+### 折半係数と下界
+
 ```python
 from flexpyctt import (
-    bayesian_reliability,
-    conditional_sem,
     greatest_lower_bound,
     guttman_lambda,
-    reliability_standard_errors,
     revelle_beta,
     split_half,
-    tenberge_mu,
+    ten_berge_mu,
 )
 
 half = split_half(df)
@@ -180,32 +193,13 @@ print(round(half.correlation, 3), round(half.spearman_brown, 3), round(half.gutt
 bounds = guttman_lambda(df)
 print(bounds.lambdas.round(3))
 print(round(bounds.min_split_half, 3), round(bounds.mean_split_half, 3), bounds.max_split)
-series = tenberge_mu(df)
+series = ten_berge_mu(df)
 print(series.mu.round(3))
 greatest = greatest_lower_bound(df)
 print(round(greatest.glb, 3), greatest.converged, greatest.gap < 1e-10)
 print(greatest.unique_variances.round(3).head(3))
 worst = revelle_beta(df)
 print(round(worst.beta, 3), worst.split, worst.exhaustive)
-errors = reliability_standard_errors(df)
-print(errors.table.round(3))
-print(errors.item_rest.round(3).tail(2))
-posterior = bayesian_reliability(df, rng=1)
-print(posterior.table.round(3))
-print(round(posterior.probability("alpha", lower=0.75), 3))
-
-csem = conditional_sem(df, method="keats", confidence_level=0.95)
-print(csem.table.round(3))
-print(round(csem.sem, 3), round(csem.reliability, 3))
-
-strong = conditional_sem(df, method="compound_binomial")
-boot = conditional_sem(df, method="bootstrap", n_boot=500, rng=1)
-print(round(strong.lord_k, 3), round(strong.sem, 3), round(boot.sem, 3))
-
-conversion = [round(20 + 40 * (x / 12) ** 0.5) for x in range(13)]
-scaled = conditional_sem(df, scale=conversion)
-print(scaled.table.round(3))
-print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
 ```
 
 - `split_half()` は項目を 2 つに分け（既定は奇数番目と偶数番目。`first_half` でほかの分け方を指定できる）、半分ずつの
@@ -216,7 +210,7 @@ print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
   入る。最大の分け方は標本の偶然に乗るので、項目が多く回答者が少ないと信頼性を過大に推定することがある。
   `mean_split_half`、`min_split_half` と並べて読む。20 項目を超えると分け方を無作為に選び（`rng`）、`exhaustive` が
   `False` になる。`lambda5_prime` は psych が `lambda5` の隣に返す係数で、下界ではなく、信頼性を超えることがある。
-- `tenberge_mu()` は ten Berge と Zegers の下界の系列を返す。`mu0` は α、`mu1` は `lambda2` で、その先は共分散の
+- `ten_berge_mu()` は ten Berge と Zegers の下界の系列を返す。`mu0` は α、`mu1` は `lambda2` で、その先は共分散の
   より高いべき乗を使い、前の段を下回らない。ここでは 0.761、0.763、0.764、0.764 で、`mu2` より先は小数第 3 位が
   動かない。たいていこうなる。
 - `greatest_lower_bound()` は最大下界（glb）を返す。誤差が互いに無相関であることだけを仮定したときに、共分散行列と
@@ -237,6 +231,20 @@ print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
   相関の絶対値をとるので逆転項目を採点し直さなくてよい。24 項目まではすべての分け方を調べるので β は厳密である
   （`exhaustive` が `True`）。それを超えると Bauer (2026) の HC-SVD の探索を使い、値は β の上界になる（たいていは
   β に等しいか近い）。
+
+### 標準誤差とベイズ推定
+
+```python
+from flexpyctt import bayesian_reliability, reliability_standard_errors
+
+errors = reliability_standard_errors(df)
+print(errors.table.round(3))
+print(errors.item_rest.round(3).tail(2))
+posterior = bayesian_reliability(df, rng=1)
+print(posterior.table.round(3))
+print(round(posterior.probability("alpha", lower=0.75), 3))
+```
+
 - `reliability_standard_errors()` は、`lambda1`、`lambda2`、α、その分け方での Spearman–Brown の係数（`table`）と、
   項目ごとの項目–残り相関（`item_rest`）、その項目を除いたときの α（`alpha_if_deleted`）に、標準誤差と信頼区間を
   付ける。ここでは α は 0.761、標準誤差は 0.009、95% 区間は 0.744 から 0.777 である。1,500 人の別の標本なら α は
@@ -261,6 +269,26 @@ print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
   1 に近ければ連鎖どうしが一致しており、`mcse` は平均のモンテカルロ誤差である。ここでの ω は、採点したままの
   項目についての 1 因子モデルの ω であり、標準化した項目についての `coefficient_omega()` の ω とは別の量である。
   完全な行だけを使う。
+
+### 条件付き測定標準誤差
+
+```python
+from flexpyctt import conditional_sem
+
+csem = conditional_sem(df, method="keats", confidence_level=0.95)
+print(csem.table.round(3))
+print(round(csem.sem, 3), round(csem.reliability, 3))
+
+strong = conditional_sem(df, method="compound_binomial")
+boot = conditional_sem(df, method="bootstrap", n_replications=500, rng=1)
+print(round(strong.lord_k, 3), round(strong.sem, 3), round(boot.sem, 3))
+
+conversion = [round(20 + 40 * (x / 12) ** 0.5) for x in range(13)]
+scaled = conditional_sem(df, scale=conversion)
+print(scaled.table.round(3))
+print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
+```
+
 - `conditional_sem()` は合計得点ごとの測定標準誤差を返す。`"lord"`（既定）は 0 / 1 項目の二項誤差。`"keats"` は
   その平均が信頼性係数（`reliability` を与えなければ α）と合うように尺度を直す。`"anova"`、`"feldt_qualls"`、
   `"mollenkopf"`、`"thorndike"` は項目間、またはテストの部分（`parts`）の間の分散から求め、順序のある項目にも使える。
@@ -268,7 +296,7 @@ print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
 - `confidence_level` を与えると、得点 ± $z$ × CSEM の `lower` と `upper` が加わる。帯は尺度の端で打ち切らない。
   `csem.sem` は、条件付きの値を平均した全体の測定標準誤差。
 - `"compound_binomial"` は Lord の強真の得点モデル。項目の困難度が違ってよく、そのぶん誤差は二項誤差の
-  $1-2k/J$ 倍に小さくなる（`lord_k` が $k$）。`"bootstrap"` は項目を `n_boot` 回再抽出し、各回答者の合計得点の
+  $1-2k/J$ 倍に小さくなる（`lord_k` が $k$）。`"bootstrap"` は項目を `n_replications` 回再抽出し、各回答者の合計得点の
   分散をとる。`strata` を与えると項目の集合（内容領域、項目形式）の中で再抽出し、`rng` で結果を再現できる。
   0 / 1 項目で層がなければ `"lord"` と同じ量を推定するので、使いどころは層があるときと順序のある項目である。
 - `scale` に素点から尺度得点への変換を与えると、表に `scale` と `scale_csem` が加わり、尺度得点についての
@@ -352,9 +380,9 @@ print(uni.table.loc[uni.table["flagged"], ["item", "group_coefficient", "group_c
 同じ問いを別の面から見る道具が、ほかに 4 つある。
 
 ```python
-from flexpyctt import delta_plot, sibtest, standardization
+from flexpyctt import delta_plot, sibtest, standardization_dif
 
-std = standardization(dif_df, group=dif_group, focal="focal", purify=True)
+std = standardization_dif(dif_df, group=dif_group, focal="focal", purify=True)
 print(std.table.loc[std.table["flagged"], ["item", "std_p_dif", "delta", "effect_size_class"]])
 sib = sibtest(dif_df, group=dif_group, focal="focal", purify=True, p_adjust="holm")
 print(sib.table.loc[sib.table["flagged"], ["item", "beta", "se", "adj_p"]].round(3))
@@ -363,7 +391,7 @@ print(plot.table.loc[plot.table["flagged"], ["item", "delta_reference", "delta_f
 print(round(plot.intercept, 3), round(plot.slope, 3), round(plot.threshold, 3))
 ```
 
-- `standardization()`（0 / 1 項目）は記述的な指標を返す。`std_p_dif` は、焦点群の回答者と、同じ得点の参照群の回答者との
+- `standardization_dif()`（0 / 1 項目）は記述的な指標を返す。`std_p_dif` は、焦点群の回答者と、同じ得点の参照群の回答者との
   正答率の差で、割合の尺度で表す（ここでは q03 と q07 が −0.16）。検定はなく、$|\text{STD P-DIF}|$ が `threshold`
   （0.1）を超えた項目を検出する。分類は 0.05 未満が A、0.1 以上が C。`standardized_mean_difference()` は順序のある
   項目での同じ指標で、標準誤差と $z$ 検定がつく。

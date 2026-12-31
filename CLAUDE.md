@@ -45,6 +45,13 @@
 - 数式を実装した関数には、docstring に対応する式（LaTeX）と出典（著者・年）を書く。
 - 例外は `flexpyctt.errors` に定義した具体的なクラスで投げる。
 - 命名は PEP 8 に従い、R の引数名を持ち込まない（CONTRIBUTING.md「命名」）。
+- API の形は flexpyirt に合わせる（詳細は CONTRIBUTING.md「API の規約」。新しい関数を足す前に読む）。
+  - 関数名は計算するものの名詞。最初の引数（`data` か `correlation`）だけ位置引数で、あとは keyword-only。
+  - 共通の引数は同じ名前を使う: `missing`、`rng`（`_validation.as_generator()` を通す）、`alpha`（有意水準）、
+    `confidence_level`、`n_replications`、`max_iter`、`tol`、`method`。選択肢は `Literal` と `CapWords` の別名。
+  - 結果は frozen なデータクラス `<Name>Result` で、`_result.ResultMixin`（`summary()` と 1 行の `str()`）を継承する。
+    主な表は `table`、件数は `n_items`・`n_obs`。新しいフィールドは最後に既定値つきで足す。表 1 つなら DataFrame を返す。
+  - 公開関数を足したら、`docs/reference.md`・`docs/features.md`・`docs/guide.md` の英日すべてに書く。
 
 ## 開発フロー（CONTRIBUTING.md）
 

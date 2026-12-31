@@ -9,7 +9,17 @@ flexpyctt の公開 API（`from flexpyctt import ...` で使えるものすべ�
 `numpy.random.Generator`）を受け取る。[flexpyirt](https://takuizum.github.io/flexpyirt/ja/) はここにある名前を同じ名前で再公開する。ただし
 `polychoric` は別で、`flexpyirt.polychoric` は同じ推定量の JAX による実装である。
 
-- [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult), [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult), [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult), [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`bayesian_reliability`](#bayesian_reliability), [`BayesianReliabilityResult`](#bayesianreliabilityresult), [`BayesianReliabilityPrior`](#bayesianreliabilityprior), [`tenberge_mu`](#tenberge_mu), [`TenBergeMuResult`](#tenbergemuresult), [`greatest_lower_bound`](#greatest_lower_bound), [`GreatestLowerBoundResult`](#greatestlowerboundresult), [`distractor_analysis`](#distractor_analysis), [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`ordinal_logistic_dif`](#ordinal_logistic_dif), [`DIFResult`](#difresult), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult), [`flexpyctt.errors`](#flexpyctterrors)
+結果は `...Result` という名前の変更不可のデータクラスである。属性を読むか、`print()` で 1 行の説明を出すか、
+`result.summary(digits=4)` でテキストの要約を得る。要約は単一の値、表の順に並び、小数は `digits` 桁である。
+`score_responses`、`item_analysis`、`distractor_analysis` は DataFrame を返す。
+
+- **相関**: [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult)
+- **次元数**: [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult)
+- **古典的項目分析**: [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`distractor_analysis`](#distractor_analysis)
+- **信頼性**: [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`ten_berge_mu`](#ten_berge_mu), [`TenBergeMuResult`](#tenbergemuresult), [`greatest_lower_bound`](#greatest_lower_bound), [`GreatestLowerBoundResult`](#greatestlowerboundresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`bayesian_reliability`](#bayesian_reliability), [`BayesianReliabilityResult`](#bayesianreliabilityresult), [`BayesianReliabilityPrior`](#bayesianreliabilityprior)
+- **条件付き測定標準誤差**: [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult)
+- **観測得点による特異項目機能（DIF）**: [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`ordinal_logistic_dif`](#ordinal_logistic_dif), [`standardization_dif`](#standardization_dif), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`DIFResult`](#difresult), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult)
+- **例外と警告**: [`flexpyctt.errors`](#flexpyctterrors)
 
 ---
 
@@ -281,7 +291,7 @@ dimtest(data, *, rng, assessment_items=None, training_fraction=1/3, n_bootstrap=
 
 ## 古典的項目分析
 
-インポート: `from flexpyctt import item_analysis, ...`。モデルを使わない項目統計量、信頼性係数、
+インポート: `from flexpyctt import item_analysis, ...`。モデルを使わない項目統計量、α 係数と ω 係数、
 選択肢の分析（[ガイド 5 節](guide.ja.md#5-古典的項目分析)）。欠測は NaN。
 
 ### `score_responses`
@@ -370,6 +380,25 @@ $s_j=\operatorname{sign}(\lambda_j)$ として $\omega_t=1-\sum_j(1-\lambda_j^2)
 | `correlation` | DataFrame | 因子を当てはめた相関行列（採点したままの項目） |
 | `reversed_items` | tuple of str | 負の負荷量を持ち、`omega` の計算前に反転した項目 |
 
+### `distractor_analysis`
+
+```text
+distractor_analysis(data, *, key, n_groups=3) -> DataFrame
+```
+
+多肢選択の回答の選択肢分析。`key` で採点し（無回答は 0 点）、合計得点 $T$ を求める。項目と選択肢（観測された
+選択肢と正答）の組ごとに 1 行: `item`、`option`、`is_key`、`n`、`proportion`（その項目に答えた人のうちの割合）、
+`point_biserial`（その選択肢を選んだかどうかと残りの合計 $T - x_j$ との点双列相関）、`mean_score`（選んだ人の
+$T$ の平均）、`proportion_group_1` … `proportion_group_<n_groups>`（得点の低い群から高い群へ、各群で選んだ割合）。
+群は $T$ の分位点で、R の `cut(T, quantile(T, 0:G / G), include.lowest = TRUE)` と同じく区切る（同点は同じ群に
+入る）。分位点が重なると `SpecificationError`（群の数を減らす）。
+
+## 信頼性
+
+インポート: `from flexpyctt import split_half, ...`。α と ω 以外の、合計得点の信頼性の係数。折半係数と
+下界、その標準誤差、ベイズ推定（[ガイド 6 節](guide.ja.md#6-信頼性の下界と条件付き測定標準誤差)）。欠測は NaN で、どの回答者を使うかは
+`missing` で決まる。
+
 ### `split_half`
 
 ```text
@@ -437,6 +466,88 @@ $\lambda_5'=\lambda_1+\tfrac{k}{k-1}\,2\sqrt{\max_j\sum_{i\ne j}c_{ij}^2}/\sigma
 | `n_splits`, `exhaustive` | int, bool | 調べた分け方の数と、それが異なる分け方のすべてかどうか |
 | `n_items`, `n_obs` | int | 項目数と、使った回答者数 |
 | `lambda5_prime` | float | psych の $\lambda_5'$。下界ではなく、`lambdas` にも入らない |
+
+### `ten_berge_mu`
+
+```text
+ten_berge_mu(data, *, max_order=3, missing="pairwise") -> TenBergeMuResult
+```
+
+合計得点の信頼性に対する ten Berge & Zegers (1978) の下界の系列。$k$ 項目、項目の共分散行列 $C$、
+$\sigma_X^2=\mathbf 1^\top C\mathbf 1$、$p_h=\sum_{i\ne j}c_{ij}^{2^h}$ として
+
+$$\mu_r=\frac{1}{\sigma_X^2}\Bigl(p_0+\bigl(p_1+\bigl(p_2+\dots+\bigl(p_{r-1}+
+\bigl(\tfrac{k}{k-1}p_r\bigr)^{1/2}\bigr)^{1/2}\dots\bigr)^{1/2}\bigr)^{1/2}\Bigr)$$
+
+である。$\mu_0$ は α 係数、$\mu_1$ は Guttman の $\lambda_2$ で、$\mu_0\le\mu_1\le\mu_2\le\dots$ が成り立つ。
+どれも[最大下界](#greatest_lower_bound)を超えない。系列は $\mu_2$ より先ではほとんど増えない。
+
+| 引数 | 既定値 | 説明 |
+|---|---|---|
+| `max_order` | `3` | 最大の $r$。結果は $\mu_0,\dots,\mu_r$ をもつ |
+| `missing` | `"pairwise"` | `"pairwise"` または `"listwise"` |
+
+psych: `tenberge()`（$\mu_0$ から $\mu_3$ まで）。
+
+### `TenBergeMuResult`
+
+| 属性 | 型 | 説明 |
+|---|---|---|
+| `mu` | Series | $\mu_0,\dots,\mu_r$。添字は `mu0` … `mu<r>` |
+| `n_items`, `n_obs` | int | 使った項目数と回答者数 |
+
+### `greatest_lower_bound`
+
+```text
+greatest_lower_bound(data, *, missing="listwise", tol=1e-10,
+                     max_iter=500) -> GreatestLowerBoundResult
+```
+
+合計得点の信頼性に対する最大下界（glb）。信頼性は、未知の誤差分散 $\theta_j$ によって
+$1-\sum_j\theta_j/\sigma_X^2$ と書ける。古典的テスト理論が $\theta_j$ に課すのは、$\theta_j\ge0$ と、真の得点の
+共分散行列 $C-\operatorname{diag}(\boldsymbol\theta)$ が半正定値であることだけである。したがって、項目の
+共分散行列 $C$ と両立する最小の信頼性は
+
+$$\mathrm{glb}=1-\frac{1}{\sigma_X^2}\max_{\mathbf u}\Bigl\{\sum_ju_j:\ C-\operatorname{diag}(\mathbf u)\succeq0,\ \mathbf u\ge\mathbf 0\Bigr\}$$
+
+になる（Jackson & Agunwamba, 1977; Bentler & Woodward, 1980; ten Berge, Snijders & Zegers, 1981）。制約つきの
+最小トレース因子分析である。$C$ だけから計算する下界（$\lambda_1$〜$\lambda_6$、α、$\mu_r$）は、どれもこれを
+超えない。
+
+| 引数 | 既定値 | 説明 |
+|---|---|---|
+| `missing` | `"listwise"` | `"listwise"`。対ごとの共分散行列が半正定値なら `"pairwise"` も使える（そうでなければ `SpecificationError`） |
+| `tol` | `1e-10` | 反復を止める `gap` の上限 |
+| `max_iter` | `500` | ニュートンの反復の上限 |
+
+- **解き方。** この問題は半正定値計画である。障壁法で解く。分散が 1 になるように尺度を変えた項目について、
+  $\sum_ju_j+\mu\log\det(C-\operatorname{diag}\mathbf u)+\mu\sum_j\log u_j$ をニュートン法で大きくし、$\mu$ を
+  小さくしていく。反復点はいつも制約を満たし、反復点ごとに双対問題の実行可能な点が得られる。その値は
+  $\sum_ju_j$ の上限になる。`gap` は両者の差を $\sigma_X^2$ で割ったもので、厳密な glb は `glb - gap` と `glb` の
+  間にある。
+- **標本での偏り。** 標本の glb は母集団の glb を過大に推定する。最大化が標本の偶然に乗るからである。偏りは項目が
+  多いほど大きく、回答者が増えてもゆっくりとしか小さくならない（Shapiro & ten Berge, 2000; ten Berge & Sočan,
+  2004）。回答者数が項目数以下なら glb は 1 になる。偏りの補正はしない。
+- **境界の解。** 独自分散が 0 に近い（分散がすべて真の分散である項目）、または項目の分散に等しい（ほかの項目と
+  無相関の項目）解も、ほかの解と同じ解であり、警告は出さない。
+- **特異な共分散行列。** 項目が線形従属のとき、従属に入る項目の独自分散は 0 になり、残りは問題の残りの部分から
+  求める。`NotPositiveDefiniteWarning` が出る。`gap` が `tol` に達しなかったときは `ConvergenceWarning` が
+  出る。そのときも結果は実行可能な解とその gap をもつ。
+- **照合の方法。** 同じ計画を R パッケージ Rcsdp で解く psych の `glb.algebraic()`、base R で書いた別の
+  アルゴリズムによる双対問題の解、閉じた式、ほかの下界と比べた。psych の `glb.fa()` は因子分析による近似で、
+  別の値になる。
+
+### `GreatestLowerBoundResult`
+
+| 属性 | 型 | 説明 |
+|---|---|---|
+| `glb` | float | 最大下界 $1-\sum_ju_j/\sigma_X^2$。厳密な値は `[glb - gap, glb]` にある |
+| `unique_variances` | Series | $\mathbf u$。項目ごとに 1 つ。$C$ と両立する最大の誤差分散 |
+| `gap` | float | 双対ギャップを $\sigma_X^2$ で割ったもの。`glb` が厳密な値をどれだけ上回りうるかの、証明された上限 |
+| `min_eigenvalue` | float | $C-\operatorname{diag}(\mathbf u)$ の最小固有値（丸め誤差を除いて 0 以上） |
+| `converged` | bool | `gap` が `tol` に達したかどうか |
+| `n_iter` | int | ニュートンの反復の回数 |
+| `n_items`, `n_obs` | int | 使った項目数と回答者数 |
 
 ### `revelle_beta`
 
@@ -668,107 +779,17 @@ BayesianReliabilityPrior(covariance_scale=1e-10, covariance_df=None, mean=0.0,
 | `residual_shape`, `residual_rate` | $\alpha_0$, $\beta_0$ | 残差の精度 $\psi_j^{-1}$ のガンマ事前分布 |
 | `loading_mean`, `loading_scale` | $\lambda_0$, $h_0$ | 負荷量の正規事前分布 $N(\lambda_0, \psi_j h_0)$。平均を 0 以外にすると因子の符号についての対称性がなくなる。そのとき ω の事後分布は峰を 2 つ持つことがあり、連鎖は初期値に近い峰にとどまる |
 
-### `tenberge_mu`
+## 条件付き測定標準誤差
 
-```text
-tenberge_mu(data, *, max_order=3, missing="pairwise") -> TenBergeMuResult
-```
-
-合計得点の信頼性に対する ten Berge & Zegers (1978) の下界の系列。$k$ 項目、項目の共分散行列 $C$、
-$\sigma_X^2=\mathbf 1^\top C\mathbf 1$、$p_h=\sum_{i\ne j}c_{ij}^{2^h}$ として
-
-$$\mu_r=\frac{1}{\sigma_X^2}\Bigl(p_0+\bigl(p_1+\bigl(p_2+\dots+\bigl(p_{r-1}+
-\bigl(\tfrac{k}{k-1}p_r\bigr)^{1/2}\bigr)^{1/2}\dots\bigr)^{1/2}\bigr)^{1/2}\Bigr)$$
-
-である。$\mu_0$ は α 係数、$\mu_1$ は Guttman の $\lambda_2$ で、$\mu_0\le\mu_1\le\mu_2\le\dots$ が成り立つ。
-どれも[最大下界](#greatest_lower_bound)を超えない。系列は $\mu_2$ より先ではほとんど増えない。
-
-| 引数 | 既定値 | 説明 |
-|---|---|---|
-| `max_order` | `3` | 最大の $r$。結果は $\mu_0,\dots,\mu_r$ をもつ |
-| `missing` | `"pairwise"` | `"pairwise"` または `"listwise"` |
-
-psych: `tenberge()`（$\mu_0$ から $\mu_3$ まで）。
-
-### `TenBergeMuResult`
-
-| 属性 | 型 | 説明 |
-|---|---|---|
-| `mu` | Series | $\mu_0,\dots,\mu_r$。添字は `mu0` … `mu<r>` |
-| `n_items`, `n_obs` | int | 使った項目数と回答者数 |
-
-### `greatest_lower_bound`
-
-```text
-greatest_lower_bound(data, *, missing="listwise", tolerance=1e-10,
-                     max_iter=500) -> GreatestLowerBoundResult
-```
-
-合計得点の信頼性に対する最大下界（glb）。信頼性は、未知の誤差分散 $\theta_j$ によって
-$1-\sum_j\theta_j/\sigma_X^2$ と書ける。古典的テスト理論が $\theta_j$ に課すのは、$\theta_j\ge0$ と、真の得点の
-共分散行列 $C-\operatorname{diag}(\boldsymbol\theta)$ が半正定値であることだけである。したがって、項目の
-共分散行列 $C$ と両立する最小の信頼性は
-
-$$\mathrm{glb}=1-\frac{1}{\sigma_X^2}\max_{\mathbf u}\Bigl\{\sum_ju_j:\ C-\operatorname{diag}(\mathbf u)\succeq0,\ \mathbf u\ge\mathbf 0\Bigr\}$$
-
-になる（Jackson & Agunwamba, 1977; Bentler & Woodward, 1980; ten Berge, Snijders & Zegers, 1981）。制約つきの
-最小トレース因子分析である。$C$ だけから計算する下界（$\lambda_1$〜$\lambda_6$、α、$\mu_r$）は、どれもこれを
-超えない。
-
-| 引数 | 既定値 | 説明 |
-|---|---|---|
-| `missing` | `"listwise"` | `"listwise"`。対ごとの共分散行列が半正定値なら `"pairwise"` も使える（そうでなければ `SpecificationError`） |
-| `tolerance` | `1e-10` | 反復を止める `gap` の上限 |
-| `max_iter` | `500` | ニュートンの反復の上限 |
-
-- **解き方。** この問題は半正定値計画である。障壁法で解く。分散が 1 になるように尺度を変えた項目について、
-  $\sum_ju_j+\mu\log\det(C-\operatorname{diag}\mathbf u)+\mu\sum_j\log u_j$ をニュートン法で大きくし、$\mu$ を
-  小さくしていく。反復点はいつも制約を満たし、反復点ごとに双対問題の実行可能な点が得られる。その値は
-  $\sum_ju_j$ の上限になる。`gap` は両者の差を $\sigma_X^2$ で割ったもので、厳密な glb は `glb - gap` と `glb` の
-  間にある。
-- **標本での偏り。** 標本の glb は母集団の glb を過大に推定する。最大化が標本の偶然に乗るからである。偏りは項目が
-  多いほど大きく、回答者が増えてもゆっくりとしか小さくならない（Shapiro & ten Berge, 2000; ten Berge & Sočan,
-  2004）。回答者数が項目数以下なら glb は 1 になる。偏りの補正はしない。
-- **境界の解。** 独自分散が 0 に近い（分散がすべて真の分散である項目）、または項目の分散に等しい（ほかの項目と
-  無相関の項目）解も、ほかの解と同じ解であり、警告は出さない。
-- **特異な共分散行列。** 項目が線形従属のとき、従属に入る項目の独自分散は 0 になり、残りは問題の残りの部分から
-  求める。`NotPositiveDefiniteWarning` が出る。`gap` が `tolerance` に達しなかったときは `ConvergenceWarning` が
-  出る。そのときも結果は実行可能な解とその gap をもつ。
-- **照合の方法。** 同じ計画を R パッケージ Rcsdp で解く psych の `glb.algebraic()`、base R で書いた別の
-  アルゴリズムによる双対問題の解、閉じた式、ほかの下界と比べた。psych の `glb.fa()` は因子分析による近似で、
-  別の値になる。
-
-### `GreatestLowerBoundResult`
-
-| 属性 | 型 | 説明 |
-|---|---|---|
-| `glb` | float | 最大下界 $1-\sum_ju_j/\sigma_X^2$。厳密な値は `[glb - gap, glb]` にある |
-| `unique_variances` | Series | $\mathbf u$。項目ごとに 1 つ。$C$ と両立する最大の誤差分散 |
-| `gap` | float | 双対ギャップを $\sigma_X^2$ で割ったもの。`glb` が厳密な値をどれだけ上回りうるかの、証明された上限 |
-| `min_eigenvalue` | float | $C-\operatorname{diag}(\mathbf u)$ の最小固有値（丸め誤差を除いて 0 以上） |
-| `converged` | bool | `gap` が `tolerance` に達したかどうか |
-| `n_iter` | int | ニュートンの反復の回数 |
-| `n_items`, `n_obs` | int | 使った項目数と回答者数 |
-
-### `distractor_analysis`
-
-```text
-distractor_analysis(data, *, key, n_groups=3) -> DataFrame
-```
-
-多肢選択の回答の選択肢分析。`key` で採点し（無回答は 0 点）、合計得点 $T$ を求める。項目と選択肢（観測された
-選択肢と正答）の組ごとに 1 行: `item`、`option`、`is_key`、`n`、`proportion`（その項目に答えた人のうちの割合）、
-`point_biserial`（その選択肢を選んだかどうかと残りの合計 $T - x_j$ との点双列相関）、`mean_score`（選んだ人の
-$T$ の平均）、`proportion_group_1` … `proportion_group_<n_groups>`（得点の低い群から高い群へ、各群で選んだ割合）。
-群は $T$ の分位点で、R の `cut(T, quantile(T, 0:G / G), include.lowest = TRUE)` と同じく区切る（同点は同じ群に
-入る）。分位点が重なると `SpecificationError`（群の数を減らす）。
+インポート: `from flexpyctt import conditional_sem`。合計得点ごと、および尺度得点ごとの測定の標準誤差
+（[ガイド 6 節](guide.ja.md#6-信頼性の下界と条件付き測定標準誤差)）。
 
 ### `conditional_sem`
 
 ```text
 conditional_sem(data, *, method="lord", parts=None, degree=2, reliability=None,
-                confidence_level=None, strata=None, n_boot=1000, rng=None, scale=None,
-                scale_method=None, half_width=None) -> CSEMResult
+                confidence_level=None, strata=None, n_replications=1000, rng=None,
+                scale=None, scale_method=None, half_width=None) -> CSEMResult
 ```
 
 $J$ 項目の合計得点 $x$ ごとの条件付き測定標準誤差（CSEM）: $\mathrm{CSEM}(x)=\sqrt{\hat\sigma^2_{E\mid x}}$。
@@ -783,7 +804,7 @@ $J$ 項目の合計得点 $x$ ごとの条件付き測定標準誤差（CSEM）:
 | `"feldt_qualls"` | $k$ 個の部分得点による $\frac{k}{k-1}\sum_i[(X_{pi}-\bar X_{\cdot i})-(\bar X_{p\cdot}-\bar X_{\cdot\cdot})]^2$ の、合計が $x$ の回答者での平均（Feldt & Qualls, 1996） | 任意 |
 | `"mollenkopf"` | 同じ個人ごとの推定値を、合計得点の `degree` 次の多項式に回帰する。負の当てはめ値は 0 にする（Mollenkopf, 1949） | 任意 |
 | `"thorndike"` | 合計が $x$ の回答者の中での、2 つの折半テストの差の分散（Thorndike, 1951） | 任意 |
-| `"bootstrap"` | 項目を `n_boot` 回再抽出（`strata` を与えれば各層の中で）したときの合計得点の分散に、$J_h$ 項目の層ごとに $J_h/(J_h-1)$ を掛けたものの、合計が $x$ の回答者での平均。`n_boot` を増やすと回答者の項目得点の分散 $\sum_hJ_hs^2_{ph}$ に近づく。0 / 1 項目で層がなければ Lord の値（Colton, Gao & Kolen, 1997。Brennan, 1998） | 任意 |
+| `"bootstrap"` | 項目を `n_replications` 回再抽出（`strata` を与えれば各層の中で）したときの合計得点の分散に、$J_h$ 項目の層ごとに $J_h/(J_h-1)$ を掛けたものの、合計が $x$ の回答者での平均。`n_replications` を増やすと回答者の項目得点の分散 $\sum_hJ_hs^2_{ph}$ に近づく。0 / 1 項目で層がなければ Lord の値（Colton, Gao & Kolen, 1997。Brennan, 1998） | 任意 |
 
 `scale`（素点から尺度得点への変換 $s(x)$）を与えると、表に尺度得点の CSEM も入る。
 
@@ -801,7 +822,7 @@ $J$ 項目の合計得点 $x$ ごとの条件付き測定標準誤差（CSEM）:
 | `reliability` | `None` | `"keats"`: $\rho_{XX'}$（[0, 1)） |
 | `confidence_level` | `None` | 表に信頼帯 $x\pm z\,\mathrm{CSEM}(x)$ を `lower`・`upper` として加える（得点範囲の端で打ち切らない） |
 | `strata` | `None` | `"bootstrap"`: 項目を再抽出する各層の項目（名前または 0 始まりの位置）。すべての項目がちょうど 1 つの層に入り、各層は 2 項目以上。層の長さは違ってよい。既定では全体が 1 つの層 |
-| `n_boot` | `1000` | `"bootstrap"`: 反復の回数（2 以上） |
+| `n_replications` | `1000` | `"bootstrap"`: 反復の回数（2 以上） |
 | `rng` | `None` | `"bootstrap"`: `numpy.random.Generator` か整数のシード。同じシードなら同じ結果 |
 | `scale` | `None` | 素点から尺度得点への変換。素点から尺度得点へのマッピングか Series、または素点 0, 1, … の尺度得点として読む列。素点は連続した整数で、表のすべての得点を含むこと。変換は非線形でも丸めてあってもよい |
 | `scale_method` | `None` | `"binomial"` か `"slope"`（上の表）。既定は `method="lord"` のとき `"binomial"`（このときだけ使える）、ほかは `"slope"` |
@@ -825,7 +846,7 @@ $k$ とは別の補正を計算する）。$k$ は、合計得点の分散の分
 | `coefficients` | ndarray または None | `"mollenkopf"`: 多項式の係数（定数項から） |
 | `confidence_level` | float または None | 信頼帯の水準（指定したとき） |
 | `lord_k` | float または None | `"compound_binomial"`: Lord の $k$ |
-| `n_boot` | int または None | `"bootstrap"`: 反復の回数 |
+| `n_replications` | int または None | `"bootstrap"`: 反復の回数 |
 | `scale_method` | str または None | `scale` を与えたとき: `"binomial"` か `"slope"` |
 | `scale_sem` | float または None | `scale` を与えたとき: 推定値のある得点にわたる $\sqrt{\sum_x n_x\mathrm{CSEM}_S(x)^2/\sum_x n_x}$ |
 | `scale_reliability` | float または None | `scale` を与えたとき: $1-\mathrm{scale\_sem}^2/\sigma_S^2$。$\sigma_S^2$ は回答者の尺度得点の分散（分母 $N$）。尺度得点がばらつかなければ NaN |
@@ -836,7 +857,7 @@ $k$ とは別の補正を計算する）。$k$ は、合計得点の分散の分
 観測得点でそろえ（マッチング）、マッチング得点の値ごとに群を比べる。推定済みの多母集団モデルによる DIF の検定は
 flexpyirt の [`FitResult.dif`](https://takuizum.github.io/flexpyirt/ja/reference/#fitresult) を参照。
 
-関数に共通の引数（`standardization` と `sibtest` は違いを各項目に示す）:
+関数に共通の引数（`standardization_dif` と `sibtest` は違いを各項目に示す）:
 
 | 引数 | 既定値 | 説明 |
 |---|---|---|
@@ -969,10 +990,10 @@ Jodoin & Gierl（0.035、0.07。0 / 1 項目について導かれたもの）の
 違いは 2 つ: difR の Wald 統計量は期待情報行列を使う。difR の `deltaR2` はここの 2 つの $R^2$ のどちらとも別の
 量である。
 
-### `standardization`
+### `standardization_dif`
 
 ```text
-standardization(data, *, group, focal, items=None, anchor_items=None, matching=None,
+standardization_dif(data, *, group, focal, items=None, anchor_items=None, matching=None,
                 purify=False, max_iter=10, weights="focal", threshold=0.1) -> DIFResult
 ```
 
@@ -1005,7 +1026,7 @@ $\operatorname{Var}(\mathrm{SMD})=\sum_kw_k^2(1/n_{Fk}+1/n_{Rk})^2\operatorname{
 $\operatorname{Var}(F_k)$ は `mantel` が使う焦点群の得点和の分散。`z` は $\mathrm{SMD}/SE$ で、`p` は両側の正規
 確率。`effect_size` は SMD を全回答者での項目の標準偏差で割ったもので、効果量だけによる分類は絶対値が 0.17 以下で
 A、0.25 以下で B、それを超えると C（Zwick, Thayer & Mazzeo, 1997）。0 / 1 項目では SMD は焦点群の重みによる
-`standardization` の `std_p_dif` に等しい。
+`standardization_dif` の `std_p_dif` に等しい。
 
 `table` の列: `item`, `smd`, `se`, `z`, `effect_size`, `effect_size_class`, `p`, `adj_p`, `flagged`。
 
@@ -1040,11 +1061,11 @@ $\hat V_k$ は 2 群の平均、$\hat M_{gk}$ は隣り合う得点の間の傾�
 
 | 属性 | 型 | 説明 |
 |---|---|---|
-| `table` | DataFrame | 検定した項目ごとに 1 行（列は上の各関数を参照）。`flagged` は `adj_p < alpha`（`standardization` では `threshold` を超えたか） |
+| `table` | DataFrame | 検定した項目ごとに 1 行（列は上の各関数を参照）。`flagged` は `adj_p < alpha`（`standardization_dif` では `threshold` を超えたか） |
 | `flagged_items` | list[str] | `table` で検出された項目 |
 | `anchor_items` | list[str] | 最後の段階でマッチング得点を作った項目（`matching` を使ったときは空） |
 | `n_iter`, `converged` | int, bool | 純化の反復回数と、検出された項目の組が繰り返したか（しなければ `ConvergenceWarning`） |
-| `flag_history` | DataFrame | 各段階で検出された項目（補正前の $p<$ `alpha`。`standardization` では `threshold` を超えたか）。0 行目が最初の検定 |
+| `flag_history` | DataFrame | 各段階で検出された項目（補正前の $p<$ `alpha`。`standardization_dif` では `threshold` を超えたか）。0 行目が最初の検定 |
 | `method` | str | `"mantel_haenszel"`, `"mantel"`, `"generalized_mantel_haenszel"`, `"logistic"`, `"ordinal_logistic"`, `"standardization"`, `"standardized_mean_difference"`, `"sibtest"` |
 
 ### `delta_plot`

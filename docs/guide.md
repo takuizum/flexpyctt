@@ -8,6 +8,18 @@ return values are listed in the [API reference](reference.md). Fitting IRT model
 that use a fitted model (local dependence, model-based parallel analysis, the dimensionality
 report and so on), are in [flexpyirt](https://takuizum.github.io/flexpyirt/).
 
+The code on this page runs from top to bottom as one script: later sections use the data and the
+imports of earlier ones.
+
+1. [Setup](#1-setup)
+2. [Polychoric correlations](#2-polychoric-correlations)
+3. [Number of dimensions](#3-number-of-dimensions)
+4. [DETECT and DIMTEST](#4-detect-and-dimtest)
+5. [Classical item analysis](#5-classical-item-analysis)
+6. [Reliability bounds and the conditional standard error](#6-reliability-bounds-and-the-conditional-standard-error)
+7. [Observed-score DIF](#7-observed-score-dif)
+8. [Errors and warnings](#8-errors-and-warnings)
+
 ## 1. Setup
 
 Pass a DataFrame (or array) with one row per respondent and one column per item. Responses are
@@ -151,6 +163,7 @@ scores = score_responses(raw, key=key)
 print(item_analysis(scores).round(3).head())
 alpha = coefficient_alpha(scores)
 print(round(alpha.alpha, 3), np.round(alpha.confidence_interval, 3))
+print(alpha.summary(digits=3))
 print(round(coefficient_omega(scores, correlation="polychoric").omega, 3))
 options = distractor_analysis(raw, key=key)
 print(options[options["item"] == items[0]].round(3))
@@ -167,6 +180,9 @@ print(options[options["item"] == items[0]].round(3))
   correlations instead, by the two-step estimator.
 - `coefficient_alpha()` is KR-20 for 0 / 1 items. It also gives standardized alpha, Feldt's
   confidence interval and alpha with each item left out (`alpha.if_deleted`).
+- Every result object prints itself: `print(alpha)` gives one line, and `alpha.summary()` the
+  single values followed by the tables, with `digits` decimal places. The attributes hold the
+  same numbers at full precision.
 - `coefficient_omega()` fits one factor (ULS) to the item correlations and reports omega total.
   Like psych's `omega()`, it reverses items that load negatively, with a warning and the items in
   `reversed_items`; reverse-score such items yourself if the total you report keeps them as scored.
@@ -184,16 +200,15 @@ print(options[options["item"] == items[0]].round(3))
 Alpha is one of several lower bounds to the reliability of the total score, and a single
 standard error of measurement hides that the error differs from score to score.
 
+### Split-half coefficients and lower bounds
+
 ```python
 from flexpyctt import (
-    bayesian_reliability,
-    conditional_sem,
     greatest_lower_bound,
     guttman_lambda,
-    reliability_standard_errors,
     revelle_beta,
     split_half,
-    tenberge_mu,
+    ten_berge_mu,
 )
 
 half = split_half(df)
@@ -201,32 +216,13 @@ print(round(half.correlation, 3), round(half.spearman_brown, 3), round(half.gutt
 bounds = guttman_lambda(df)
 print(bounds.lambdas.round(3))
 print(round(bounds.min_split_half, 3), round(bounds.mean_split_half, 3), bounds.max_split)
-series = tenberge_mu(df)
+series = ten_berge_mu(df)
 print(series.mu.round(3))
 greatest = greatest_lower_bound(df)
 print(round(greatest.glb, 3), greatest.converged, greatest.gap < 1e-10)
 print(greatest.unique_variances.round(3).head(3))
 worst = revelle_beta(df)
 print(round(worst.beta, 3), worst.split, worst.exhaustive)
-errors = reliability_standard_errors(df)
-print(errors.table.round(3))
-print(errors.item_rest.round(3).tail(2))
-posterior = bayesian_reliability(df, rng=1)
-print(posterior.table.round(3))
-print(round(posterior.probability("alpha", lower=0.75), 3))
-
-csem = conditional_sem(df, method="keats", confidence_level=0.95)
-print(csem.table.round(3))
-print(round(csem.sem, 3), round(csem.reliability, 3))
-
-strong = conditional_sem(df, method="compound_binomial")
-boot = conditional_sem(df, method="bootstrap", n_boot=500, rng=1)
-print(round(strong.lord_k, 3), round(strong.sem, 3), round(boot.sem, 3))
-
-conversion = [round(20 + 40 * (x / 12) ** 0.5) for x in range(13)]
-scaled = conditional_sem(df, scale=conversion)
-print(scaled.table.round(3))
-print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
 ```
 
 - `split_half()` splits the items in two (by default odd against even positions; `first_half`
@@ -240,7 +236,7 @@ print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
   reliability, so read it next to `mean_split_half` and `min_split_half`. Beyond 20 items the
   splits are sampled (`rng`) and `exhaustive` is `False`. `lambda5_prime` is a coefficient that
   psych reports next to `lambda5`; it is not a lower bound and can exceed the reliability.
-- `tenberge_mu()` gives ten Berge and Zegers' series of lower bounds: `mu0` is alpha, `mu1` is
+- `ten_berge_mu()` gives ten Berge and Zegers' series of lower bounds: `mu0` is alpha, `mu1` is
   `lambda2`, and every further step uses higher powers of the covariances and is never below
   the step before. Here the series is 0.761, 0.763, 0.764, 0.764: after `mu2` the third decimal
   no longer moves, which is the usual picture.
@@ -268,6 +264,20 @@ print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
   correlations, so reverse-keyed items need not be rescored. Up to 24 items every split is
   examined and beta is exact (`exhaustive` is `True`); beyond that the HC-SVD search of Bauer
   (2026) is used, and the value is then an upper bound of beta, usually equal or close to it.
+
+### Standard errors and Bayesian estimation
+
+```python
+from flexpyctt import bayesian_reliability, reliability_standard_errors
+
+errors = reliability_standard_errors(df)
+print(errors.table.round(3))
+print(errors.item_rest.round(3).tail(2))
+posterior = bayesian_reliability(df, rng=1)
+print(posterior.table.round(3))
+print(round(posterior.probability("alpha", lower=0.75), 3))
+```
+
 - `reliability_standard_errors()` adds a standard error and a confidence interval to
   `lambda1`, `lambda2`, alpha and the Spearman–Brown coefficient of the split (`table`), and to
   each item's item–rest correlation (`item_rest`) and alpha without the item
@@ -302,6 +312,26 @@ print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
   that the chains agree and `mcse` is the Monte Carlo error of the mean. Omega here is that of
   a one-factor model for the items as scored, not the omega of `coefficient_omega()`, which is
   for the standardized items. Only complete rows are used.
+
+### Conditional standard error of measurement
+
+```python
+from flexpyctt import conditional_sem
+
+csem = conditional_sem(df, method="keats", confidence_level=0.95)
+print(csem.table.round(3))
+print(round(csem.sem, 3), round(csem.reliability, 3))
+
+strong = conditional_sem(df, method="compound_binomial")
+boot = conditional_sem(df, method="bootstrap", n_replications=500, rng=1)
+print(round(strong.lord_k, 3), round(strong.sem, 3), round(boot.sem, 3))
+
+conversion = [round(20 + 40 * (x / 12) ** 0.5) for x in range(13)]
+scaled = conditional_sem(df, scale=conversion)
+print(scaled.table.round(3))
+print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
+```
+
 - `conditional_sem()` gives the standard error of measurement at each total score. `"lord"`
   (the default) is the binomial error for 0 / 1 items; `"keats"` rescales it so that its average
   agrees with a reliability coefficient (alpha unless `reliability` is given); `"anova"`,
@@ -313,7 +343,7 @@ print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
   conditional values average to.
 - `"compound_binomial"` is Lord's strong true score model: the items may differ in difficulty,
   which makes the error smaller than the binomial one by the factor $1-2k/J$ (`lord_k` is
-  $k$). `"bootstrap"` resamples the items `n_boot` times and takes the variance of each
+  $k$). `"bootstrap"` resamples the items `n_replications` times and takes the variance of each
   respondent's total; `strata` resamples within sets of items (content areas, item formats),
   and `rng` makes the result reproducible. For 0 / 1 items without strata it estimates the
   same quantity as `"lord"`, so its use is with strata and with ordered items.
@@ -407,9 +437,9 @@ print(uni.table.loc[uni.table["flagged"], ["item", "group_coefficient", "group_c
 Four more tools look at the same question from other sides.
 
 ```python
-from flexpyctt import delta_plot, sibtest, standardization
+from flexpyctt import delta_plot, sibtest, standardization_dif
 
-std = standardization(dif_df, group=dif_group, focal="focal", purify=True)
+std = standardization_dif(dif_df, group=dif_group, focal="focal", purify=True)
 print(std.table.loc[std.table["flagged"], ["item", "std_p_dif", "delta", "effect_size_class"]])
 sib = sibtest(dif_df, group=dif_group, focal="focal", purify=True, p_adjust="holm")
 print(sib.table.loc[sib.table["flagged"], ["item", "beta", "se", "adj_p"]].round(3))
@@ -418,7 +448,7 @@ print(plot.table.loc[plot.table["flagged"], ["item", "delta_reference", "delta_f
 print(round(plot.intercept, 3), round(plot.slope, 3), round(plot.threshold, 3))
 ```
 
-- `standardization()` (0 / 1 items) is descriptive: `std_p_dif` is the difference in proportion
+- `standardization_dif()` (0 / 1 items) is descriptive: `std_p_dif` is the difference in proportion
   correct between the focal respondents and reference respondents with the same scores, on the
   proportion scale (here −0.16 for q03 and q07). It has no test: an item is flagged when
   $|\text{STD P-DIF}|$ exceeds `threshold` (0.1), and the classes are A below 0.05 and C from 0.1.

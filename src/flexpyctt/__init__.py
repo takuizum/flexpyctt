@@ -16,7 +16,7 @@ from flexpyctt.dif import (
     mantel_haenszel,
     ordinal_logistic_dif,
     sibtest,
-    standardization,
+    standardization_dif,
     standardized_mean_difference,
 )
 from flexpyctt.dimensionality import (
@@ -64,7 +64,7 @@ from flexpyctt.reliability import (
     reliability_standard_errors,
     revelle_beta,
     split_half,
-    tenberge_mu,
+    ten_berge_mu,
 )
 
 try:
@@ -126,8 +126,8 @@ __all__ = [
     "score_responses",
     "sibtest",
     "split_half",
-    "standardization",
+    "standardization_dif",
     "standardized_mean_difference",
-    "tenberge_mu",
+    "ten_berge_mu",
     "velicer_map",
 ]

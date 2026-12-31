@@ -3,7 +3,7 @@
 :func:`mantel_haenszel` (0 / 1 items, two groups), :func:`mantel` (ordered polytomous items, two
 groups), :func:`generalized_mantel_haenszel` (several focal groups, or nominal categories),
 :func:`logistic_dif` (0 / 1 items, uniform and non-uniform DIF; for ordered items,
-:func:`ordinal_logistic_dif`) and :func:`standardization`
+:func:`ordinal_logistic_dif`) and :func:`standardization_dif`
 (0 / 1 items, the standardized difference in proportions correct; for ordered items,
 :func:`standardized_mean_difference`). Respondents are matched on
 the total score of the anchor items, the studied item included, or on an external matching
@@ -21,13 +21,14 @@ from __future__ import annotations
 import warnings
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import ClassVar, Literal
 
 import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
 from flexpyctt import _dif
+from flexpyctt._result import ResultMixin
 from flexpyctt.errors import ConvergenceWarning, FlexpycttWarning, SpecificationError
 
 __all__ = [
@@ -40,12 +41,14 @@ __all__ = [
     "mantel_haenszel",
     "ordinal_logistic_dif",
     "sibtest",
-    "standardization",
+    "standardization_dif",
     "standardized_mean_difference",
 ]
 
 PAdjust = Literal["holm", "BH", "none"]
+"""Adjustments of the p-values over the tested items (``p_adjust``)."""
 GroupLabels = pd.Series | np.ndarray | Sequence[object]
+"""What ``group`` accepts: one label per respondent."""
 
 #: Effect-size thresholds of the logistic-regression classes (on Delta R^2).
 ZUMBO_THOMAS = (0.13, 0.26)
@@ -53,14 +56,14 @@ JODOIN_GIERL = (0.035, 0.07)
 
 
 @dataclass(frozen=True)
-class DIFResult:
+class DIFResult(ResultMixin):
     """Result of an observed-score DIF analysis.
 
     Attributes
     ----------
     table : pandas.DataFrame
         One row per studied item: ``item``, the statistic and effect sizes of the method,
-        ``p``, ``adj_p`` and ``flagged`` (``adj_p < alpha``). :func:`standardization` has no
+        ``p``, ``adj_p`` and ``flagged`` (``adj_p < alpha``). :func:`standardization_dif` has no
         test: its table has no ``p`` and ``adj_p``, and ``flagged`` is the effect size beyond
         its threshold.
     anchor_items : list of str
@@ -73,7 +76,7 @@ class DIFResult:
         Whether purification ended with a repeated flagged set (always ``True`` without
         purification).
     flag_history : pandas.DataFrame
-        Items flagged (unadjusted ``p < alpha``; :func:`standardization`: beyond the
+        Items flagged (unadjusted ``p < alpha``; :func:`standardization_dif`: beyond the
         threshold) at each step, one row per step (``0`` is the
         test on the initial anchors), one column per studied item.
     method : str
@@ -81,6 +84,15 @@ class DIFResult:
         ``"logistic"``, ``"ordinal_logistic"``, ``"standardization"``,
         ``"standardized_mean_difference"`` or ``"sibtest"``.
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "method",
+        "n_iter",
+        "converged",
+        "anchor_items",
+        "flagged_items",
+        "table",
+    )
 
     table: pd.DataFrame
     anchor_items: list[str]
@@ -233,6 +245,7 @@ def _require_binary(prep: _Prepared, what: str) -> None:
 
 
 Statistic = Callable[[np.ndarray], dict[str, np.ndarray]]
+"""A DIF statistic: from the anchor mask to named per-item arrays (private use)."""
 
 
 def _run(
@@ -549,6 +562,12 @@ def mantel(
         ``table`` columns: ``item``, ``chi2``, ``df``, ``cumulative_odds_ratio``,
         ``log_cumulative_odds_ratio``, ``log_cumulative_odds_ratio_se``, ``p``, ``adj_p``,
         ``flagged``.
+
+    Raises
+    ------
+    SpecificationError
+        Missing responses, non-numeric scores, an unknown item or focal label, or inconsistent
+        options.
     """
     prep = _prepare(
         data,
@@ -641,6 +660,11 @@ def generalized_mantel_haenszel(
     -------
     DIFResult
         ``table`` columns: ``item``, ``chi2``, ``df``, ``p``, ``adj_p``, ``flagged``.
+
+    Raises
+    ------
+    SpecificationError
+        Missing responses, an unknown item or focal label, or inconsistent options.
     """
     if isinstance(focal, (str, bytes)) or not isinstance(focal, Sequence | np.ndarray | pd.Series):
         raise SpecificationError("focal must be a sequence of focal-group labels.")
@@ -758,6 +782,12 @@ def logistic_dif(
         ``interaction_coefficient``, ``interaction_coefficient_se`` (coefficients of :math:`G`
         and :math:`SG` in the larger model; NaN when it has no such term), ``p``, ``adj_p``,
         ``flagged``.
+
+    Raises
+    ------
+    SpecificationError
+        Missing responses, studied items not 0 / 1, an unknown item or focal label, or
+        inconsistent options.
 
     Warns
     -----
@@ -940,6 +970,12 @@ def ordinal_logistic_dif(
         term), ``p``, ``adj_p``, ``flagged``. An item with a single observed score has NaN
         statistics.
 
+    Raises
+    ------
+    SpecificationError
+        Missing responses, non-numeric scores, an unknown item or focal label, or inconsistent
+        options.
+
     Warns
     -----
     ConvergenceWarning
@@ -1072,7 +1108,7 @@ def ordinal_logistic_dif(
 # ---------------------------------------------------------------------------------------------
 
 
-def standardization(
+def standardization_dif(
     data: pd.DataFrame | np.ndarray,
     *,
     group: GroupLabels,
@@ -1183,9 +1219,9 @@ def standardization(
         max_iter=max_iter,
         p_adjust="none",
         alpha=0.05,
-        what="standardization()",
+        what="standardization_dif()",
     )
-    _require_binary(prep, "standardization()")
+    _require_binary(prep, "standardization_dif()")
 
     def statistic(anchors: np.ndarray) -> dict[str, np.ndarray]:
         rows = [
@@ -1262,7 +1298,7 @@ def standardized_mean_difference(
     respondents, with classes **A** (:math:`\lvert\mathrm{SMD}/s_x\rvert\le0.17`), **B**
     (:math:`\le0.25`) and **C** (Zwick, Thayer & Mazzeo, 1997); the ETS rule also asks for a
     significant Mantel test before B or C, which is the ``flagged`` column of :func:`mantel`.
-    For 0 / 1 items SMD is STD P-DIF with the focal weights (:func:`standardization`).
+    For 0 / 1 items SMD is STD P-DIF with the focal weights (:func:`standardization_dif`).
 
     Parameters
     ----------
@@ -1536,7 +1572,7 @@ def sibtest(
 
 
 @dataclass(frozen=True)
-class DeltaPlotResult:
+class DeltaPlotResult(ResultMixin):
     """Result of :func:`delta_plot`.
 
     Attributes
@@ -1559,6 +1595,17 @@ class DeltaPlotResult:
     flag_history : pandas.DataFrame
         Items flagged at each step, one row per step (``0`` is the first fit).
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "intercept",
+        "slope",
+        "threshold",
+        "n_iter",
+        "converged",
+        "anchor_items",
+        "flagged_items",
+        "table",
+    )
 
     table: pd.DataFrame
     intercept: float

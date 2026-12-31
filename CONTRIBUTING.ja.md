@@ -101,13 +101,85 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pyt
 - 公開関数・クラスには型ヒントと NumPy スタイルの docstring を付ける。数式を実装した関数は、docstring に
   その式と出典を書く。
 
+## API の規約
+
+flexpyctt は、公開名を再公開している [flexpyirt](https://github.com/takuizum/flexpyirt) と、flexpydcm の
+規約に合わせる。2 つが違うところは flexpyirt に合わせる（`digits` を取る `summary()` と、それとは別の 1 行の
+`str()`。フィールドは `Attributes` 節に書く）。新しい関数はここに書いたとおりにし、すでに名前のあるものに 2 つ目の
+綴りを足さない。
+
+**関数**
+
+- 関数名は計算するものの名詞にする（`polychoric`、`split_half`、`conditional_sem`）。データを変換する関数は
+  素直な動詞にする（`score_responses`）。`compute_`、`calc_`、`get_` を前に付けない。人名で知られた方法は
+  名前を略さない（`guttman_lambda`、`revelle_beta`、`mantel_haenszel`）。
+- 最初の引数は位置引数で、`data`（回答者 x 項目。DataFrame または 2 次元配列。欠測は NaN）か
+  `correlation`（相関行列または `PolychoricResult`）である。その後ろはすべてキーワード専用（`*`）にする。
+  妥当な既定値がないキーワード専用引数は、既定値なしでよい（`group`、`focal`、`key`）。
+- 複数の関数に共通する引数は、名前も意味も 1 つにする。
+
+  | 引数 | 意味 |
+  |---|---|
+  | `missing` | どの回答者を使うか。`"pairwise"` または `"listwise"`。片方しか扱えない関数も、この引数を取る |
+  | `rng` | `numpy.random.Generator` または整数のシード。`_validation.as_generator()` で生成器にする。結果が再現できるべき判断であるときは必須（既定値なし）、それ以外は既定で `None` |
+  | `alpha` | 有意水準 |
+  | `confidence_level`、`credible_level` | 信頼区間、信用区間の水準 |
+  | `n_replications` | シミュレーションまたは再抽出するデータセットの数 |
+  | `n_draws` | 事後標本の数 |
+  | `max_iter`、`tol` | 反復の上限と収束基準 |
+  | `method` | 推定量またはアルゴリズムの選択 |
+  | `correlation`（選択肢として） | 相関の種類。`"pearson"`、`"polychoric"` など |
+  | `items`、`anchor_items`、`group`、`focal`、`matching`、`purify`、`p_adjust` | DIF の関数の引数。新しい DIF の関数は `dif._prepare()` を通してこれらを受け取る |
+  | `n_factors`、`max_factors` | 因子数とその上限 |
+
+- 選択肢は `Literal` にし、モジュールレベルに `CapWords` の別名を置いて、その下に 1 行の文字列を書く
+  （`MissingRule = Literal["pairwise", "listwise"]`）。別名はパッケージから公開しない。enum は使わず、方法を
+  切り替える真偽値のフラグも作らない。
+- 引数やデータが不正なときは、計算を始める前に `SpecificationError` を投げる。メッセージは引数名と値を示す
+  完全な文にする（`f"alpha must be in (0, 1), got {alpha!r}."`。選択肢は
+  `f"Unknown method={method!r}; use 'a' or 'b'."`）。誤解を招きうる結果（収束しない、境界解、平滑化した行列）
+  には `flexpyctt.errors` の警告を `stacklevel=2` で出す。表の中の 1 つの量だけが定義できないときは NaN にし、
+  どういうときかを docstring に書く。
+
+**結果**
+
+- 表を 2 つ以上返す関数は、`<Name>Result` という名前の frozen なデータクラスを返す。このクラスは
+  `_result.ResultMixin` を継承し、`summary(*, digits=4) -> str` と 1 行の `str()` を持つ。大きなフィールドの
+  あるクラスは、要約に出すものを `_summary_fields` に並べる。結果が表 1 つの関数は DataFrame を返す。
+- 結果の主な DataFrame は `table` とする。共通するフィールドは同じ名前にする: `n_items`、`n_obs`、`converged`、
+  `n_iter`、`method`、`n_factors`。フィールドから導く値はプロパティにする（`DIFResult.flagged_items`）。
+  新しいフィールドは最後に足して既定値を付け、位置引数でクラスを作れるままにする。
+- 列名は小文字の `snake_case` にする: `item`、`estimate`、`se`、`lower`、`upper`、`chi2`、`df`、`p`、`adj_p`、
+  `flagged`。
+- 結果に作図のメソッドは持たせない。
+
+**docstring**
+
+- NumPy スタイル、英語で、次の順に書く: 1 行の要約。何を計算するか（数式は `.. math::` と行内の `:math:`、
+  出典は著者と年、同じものを計算する R の関数）。`Parameters`。`Returns`。`Raises`。`Warns`。`Notes`。
+  `References`。
+- 引数の行は `name : type, default X` または `name : type, optional` とし、選択肢は
+  `{"a", "b"}, default "a"` と書く。共通する引数は、どこでも同じ言葉で説明する。
+- 実行できる例は docstring ではなく `docs/guide.md` に書く。そこのコードはテストが実行する。
+
+**モジュール**
+
+- 公開モジュールは主題で名付ける（`correlation`、`dimensionality`、`item_analysis`、`reliability`、
+  `measurement_error`、`dif`、`errors`）。数値計算のカーネルと共通のヘルパーは非公開の `_name.py` に置き、
+  関数名に下線は付けない。どのモジュールにも docstring と `__all__` を書く。`flexpyctt/__init__.py` は
+  公開名を 1 つずつ明示的に import し、並べ替えた `__all__` を 1 つ持つ。
+
+**新しい公開関数に要るもの**: テストでの R との照合（`CLAUDE.md` の原則 1）。`docs/reference.md` の項目
+（シグネチャのブロック、説明、引数の表、**戻り値**、**例外**、**警告**）と、結果クラスの項目。
+`docs/features.md` の行。`docs/guide.md` での説明。これらすべてを英日の両方に。
+
 ## ドキュメント
 
 どの文書にも英語版（`*.md`）と日本語版（`*.ja.md`）があり、内容は同じである。片方を変えたら両方を直す。
 `README.md` / `README.ja.md` は PyPI のプロジェクトページにも表示されるので、リンクは絶対 URL にし、
 開発に関する情報は書かない。
 
-`docs/index.md`、`docs/guide.md`、`docs/reference.md`（と、それぞれの `.ja.md`）が、英日のドキュメントサイト
+`docs/index.md`、`docs/guide.md`、`docs/features.md`、`docs/reference.md`（と、それぞれの `.ja.md`）が、英日のドキュメントサイト
 （<https://takuizum.github.io/flexpyctt/>、日本語は `/ja/`。MkDocs、`mkdocs.yml`）になる。`main` からデプロイするので、
 サイトはリリース済みの状態を表示する。
 
@@ -122,6 +194,7 @@ uv run --group docs mkdocs build --strict  # CI と同じ検査（リンクや�
 - サイトのページどうしのリンクは相対リンクにする。`docs/index.md` は README のリンクを相対リンクにしたもので、
   2 つの内容をそろえておく。
 - `docs/index.md` と `docs/guide.md` の Python のブロックはテストで実行する（`tests/test_docs.py`）。英日でコードは
-  同じでなければならない。`docs/reference.md` には、すべての公開名の項目が要る。
+  同じでなければならない。`docs/reference.md` にはすべての公開名の項目が、`docs/features.md` にはすべての公開関数の
+  行が要る。
 - flexpyirt はこれらの関数を再公開し、自分のガイドとリファレンスでも説明している。関数の挙動や引数を変えたら、
   両方のサイトを直す。

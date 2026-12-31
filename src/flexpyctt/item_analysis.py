@@ -10,7 +10,7 @@ from __future__ import annotations
 import warnings
 from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import ClassVar, Literal
 
 import numpy as np
 import pandas as pd
@@ -19,6 +19,7 @@ from scipy.stats import f as f_distribution
 from scipy.stats import norm
 
 from flexpyctt import _efa
+from flexpyctt._result import ResultMixin
 from flexpyctt.correlation import polychoric, smooth_correlation
 from flexpyctt.dimensionality import _pearson, _warn_efa
 from flexpyctt.errors import (
@@ -39,9 +40,13 @@ __all__ = [
 ]
 
 MissingRule = Literal["pairwise", "listwise"]
+"""Rules for missing responses (``missing``): every available pair, or complete rows only."""
 ItemCorrelation = Literal["pearson", "polyserial"]
+"""Item–total correlations of :func:`item_analysis`."""
 OmegaCorrelation = Literal["pearson", "polychoric"]
+"""Correlations of :func:`coefficient_omega`."""
 ScoringMissing = Literal["incorrect", "keep"]
+"""What :func:`score_responses` does with a missing response."""
 
 _MISSING_RULES = ("pairwise", "listwise")
 _ITEM_CORRELATIONS = ("pearson", "polyserial")
@@ -49,6 +54,7 @@ _OMEGA_CORRELATIONS = ("pearson", "polychoric")
 _SCORING_MISSING = ("incorrect", "keep")
 
 KeyLike = Mapping[str, object] | pd.Series | Sequence[object] | np.ndarray
+"""What ``key`` accepts: the keyed option of each item, by name or in column order."""
 
 
 # --------------------------------------------------------------------------------------------
@@ -293,7 +299,7 @@ def score_responses(
 
 
 @dataclass(frozen=True)
-class AlphaResult:
+class AlphaResult(ResultMixin):
     r"""Result of :func:`coefficient_alpha`.
 
     Attributes
@@ -551,7 +557,7 @@ def item_analysis(
 
 
 @dataclass(frozen=True)
-class OmegaResult:
+class OmegaResult(ResultMixin):
     r"""Result of :func:`coefficient_omega`.
 
     Attributes
@@ -568,6 +574,13 @@ class OmegaResult:
     reversed_items : tuple of str
         Items with a negative loading, reversed before computing ``omega`` (empty if none).
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "omega",
+        "reversed_items",
+        "loadings",
+        "uniquenesses",
+    )
 
     omega: float
     loadings: pd.Series

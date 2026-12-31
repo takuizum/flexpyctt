@@ -335,7 +335,7 @@ decision 4 (standardization, STD P-DIF): not included, as in the scope list of f
 Ordinal logistic DIF, the second PR of flexpyirt#102, was added later as
 `ordinal_logistic_dif()` (V67, below).
 
-**Standardization (`standardization()`; V59).** Added after flexpyirt#102 at the owner's request
+**Standardization (`standardization_dif()`; V59).** Added after flexpyirt#102 at the owner's request
 (2026-12-30), which replaces decision (5) above. For 0 / 1 items and two groups,
 $\mathrm{STD\ P\text{-}DIF}=\sum_sK_s(P_{Fs}-P_{Rs})/\sum_sK_s$ over the matching scores where
 both groups occur, with $K_s$ the focal (default; Dorans & Kulick, 1986), reference or total
@@ -396,7 +396,7 @@ hypergeometric model. Given the scores in stratum $k$,
 $\bar x_{Fk}-\bar x_{Rk}=F_k(1/n_{Fk}+1/n_{Rk})-\sum_{i\in k}x_i/n_{Rk}$ is linear in the focal
 score sum $F_k$, so $\operatorname{Var}(\mathrm{SMD})=\sum_kw_k^2(1/n_{Fk}+1/n_{Rk})^2
 \operatorname{Var}(F_k)$ with the $\operatorname{Var}(F_k)$ of `mantel()`; their multinomial
-standard error, which they found too small, is not included. (2) Unlike `standardization()`,
+standard error, which they found too small, is not included. (2) Unlike `standardization_dif()`,
 the function has a test ($z=\mathrm{SMD}/SE$, two-sided normal), so it uses the common
 `p` / `adj_p` / `flagged` columns and p-value purification. (3) `effect_size` is
 $\mathrm{SMD}/s_x$ with $s_x$ the item's standard deviation over all respondents (divisor
@@ -418,7 +418,7 @@ coefficients in the larger model. **Decisions**: (1) **a new function, not an ex
 documented error into a result, and its arguments would have to carry `pseudo_r2`, which has
 no meaning for the binary function's published output. A second function leaves every existing
 result untouched and follows the pairs the module already has (`mantel_haenszel()` / `mantel()`,
-`standardization()` / `standardized_mean_difference()`). (2) **Same arguments and same table
+`standardization_dif()` / `standardized_mean_difference()`). (2) **Same arguments and same table
 columns as `logistic_dif()`** (`kind`, `test`, purification by `_run()`, `p_adjust`,
 `delta_r2`, the two classes, `group_coefficient`, `interaction_coefficient` and their standard
 errors), plus `pseudo_r2`; `method` is `"ordinal_logistic"`. With two categories the model is
@@ -1102,7 +1102,7 @@ exact. The two differ by a factor of order $1/N$. Its binomial-equivalent scores
 for ordered items (`score.type = "poly"`) are not implemented either: the model is for 0 / 1
 items.
 
-**Bootstrap.** For 0 / 1 and ordered items. In each of `n_boot` replications $J$ items are
+**Bootstrap.** For 0 / 1 and ordered items. In each of `n_replications` replications $J$ items are
 drawn with replacement, the same draw for every respondent (Colton, Gao & Kolen, 1997, who
 draw one set of prompts per replication), and the total $X^*_{pb}$ on the drawn items is
 computed. With `strata` (sets of items, e.g. content areas or item formats; every item in
@@ -1124,9 +1124,9 @@ items without strata this is Lord's $x(J-x)/(J-1)$, and with strata the stratifi
 error variance $\sum_hx_h(J_h-x_h)/(J_h-1)$ (Feldt, 1984). csemTools' `csemBoots()` and Colton
 et al. do not apply the factor; without strata their CSEM is $\sqrt{(J-1)/J}$ times this one.
 (b) The same draw for every respondent: the expectation of each respondent's variance is the
-same as with independent draws and the cost is one matrix product. (c) Arguments `n_boot`
+same as with independent draws and the cost is one matrix product. (c) Arguments `n_replications`
 (default 1000, at least 2), `rng` (a `numpy.random.Generator` or an integer seed; the same
-seed gives the same result) and `strata`; new field `n_boot`. (d) The scores listed are the
+seed gives the same result) and `strata`; new field `n_replications`. (d) The scores listed are the
 observed totals; a score with one respondent has an estimate (as `"feldt_qualls"`), where
 `csemBoots()` reports NA. (e) Because the limit is a closed form, the bootstrap is useful
 mainly for strata and as a check; the Monte Carlo error of $\hat\sigma^2_{E\mid p}$ is of
@@ -1194,7 +1194,7 @@ consistency); the stratified scale-score procedure of Brennan & Lee (1999); the 
 (derivative) version of the Feldt–Qualls method; bootstrap CSEM of scale scores; binned
 tables and plots. **Validation (V68)**: see §10.
 
-## 12. Lower bounds to reliability (`split_half()`, `guttman_lambda()`, `revelle_beta()`, `reliability_standard_errors()`, `bayesian_reliability()`, `tenberge_mu()`, `greatest_lower_bound()`; V63, V64, V65, V66, V69)
+## 12. Lower bounds to reliability (`split_half()`, `guttman_lambda()`, `revelle_beta()`, `reliability_standard_errors()`, `bayesian_reliability()`, `ten_berge_mu()`, `greatest_lower_bound()`; V63, V64, V65, V66, V69)
 
 In `reliability.py`. §9 left split-half and Guttman's $\lambda$ out, as the issue of that time
 did; they are added at the owner's request (2026-12-31). Both work from the item covariance
@@ -1500,7 +1500,7 @@ predictive check of the one-factor model and the draws of the loadings and resid
 the prior distribution of the coefficients; frequentist bootstrap intervals; $\omega$ from
 categorical models. **Validation (V66)**: see §10.
 
-**`tenberge_mu()`, $\lambda_5'$ and `greatest_lower_bound()`** (`TenBergeMuResult`,
+**`ten_berge_mu()`, $\lambda_5'$ and `greatest_lower_bound()`** (`TenBergeMuResult`,
 `GuttmanResult.lambda5_prime`, `GreatestLowerBoundResult`; added at the owner's request,
 2026-12-31; they were in the "left out" list above until then). All three work from the item
 covariance matrix $C$ of `guttman_lambda()`.
@@ -1515,7 +1515,7 @@ $\mu_0\le\mu_1\le\mu_2\le\dots$, each a lower bound to the reliability. The expo
 (1, 2, 4, 8, …), not $2h$: every step applies $t_it_j\ge c_{ij}^2$ to the squares of the
 previous step ($t_j$ the true variance of item $j$), which is how the bound is derived, and
 psych's `tenberge()` agrees with $2^h$ and not with $2h$ at $\mu_3$ (§10). **Decisions**:
-(1) *A new function*, `tenberge_mu(data, *, max_order=3, missing="pairwise")`, returning
+(1) *A new function*, `ten_berge_mu(data, *, max_order=3, missing="pairwise")`, returning
 `TenBergeMuResult` with `mu` (a Series indexed `mu0` … `mu<max_order>`), `n_items` and `n_obs`;
 `max_order=3` is what psych reports, and the series hardly moves after $\mu_2$. (2) *No
 overflow for a large order*: with $m=\max_{i\ne j}\lvert c_{ij}\rvert$ and
@@ -1586,7 +1586,7 @@ below; this $Z$ is feasible by construction, so
 $\mathrm{gap}=(\langle R,Z\rangle-\mathbf a^\top\mathbf w)/\sigma_X^2$, evaluated directly, is
 a proven bound: the true glb lies in $[\mathrm{glb}-\mathrm{gap},\ \mathrm{glb}]$ for the
 reported $\mathrm{glb}=1-\sum_ju_j/\sigma_X^2$. On the central path the gap is
-$2J\mu/\sigma_X^2$. The iteration stops when the gap is at most `tolerance` (default
+$2J\mu/\sigma_X^2$. The iteration stops when the gap is at most `tol` (default
 $10^{-10}$). The result carries `glb`, `unique_variances` ($\mathbf u$, a Series), `gap`,
 `min_eigenvalue` (the smallest eigenvalue of $C-\operatorname{diag}(\mathbf u)$; the iterate is
 interior, so it is positive up to rounding), `converged`, `n_iter`, `n_items`, `n_obs`. A
@@ -1595,7 +1595,7 @@ needed) is reached or a step fails first; the result then still holds a feasible
 and its gap. Strong duality holds because the dual has an interior point ($Z=2\operatorname{diag}
 (\mathbf a)$), so the gap can be driven to 0.
 **Decisions**: (1) *A new function*, `greatest_lower_bound(data, *, missing="listwise",
-tolerance=1e-10, max_iter=500)`. (2) *Scaling by the standard deviations* changes nothing in
+tol=1e-10, max_iter=500)`. (2) *Scaling by the standard deviations* changes nothing in
 the problem and makes the iteration indifferent to the units of the items. (3) *Boundary
 solutions are solutions*: $u_j\to0$ (an item whose variance is all true variance, a Heywood
 case of minimum-trace factor analysis) and $u_j\to c_{jj}$ (an item uncorrelated with the

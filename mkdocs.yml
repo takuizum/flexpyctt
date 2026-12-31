@@ -41,6 +41,7 @@ exclude_docs: |
 nav:
   - Home: index.md
   - User guide: guide.md
+  - Features: features.md
   - API reference: reference.md
 
 plugins:
@@ -64,6 +65,7 @@ plugins:
           nav_translations:
             Home: ホーム
             User guide: ユーザーガイド
+            Features: 機能一覧
             API reference: API リファレンス
 
 markdown_extensions:

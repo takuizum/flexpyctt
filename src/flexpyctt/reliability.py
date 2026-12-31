@@ -6,7 +6,7 @@ beta (:func:`revelle_beta`), the worst split-half coefficient over splits of any
 item correlation matrix, and distribution-free standard errors of lambda 1, lambda 2, alpha
 and the Spearman-Brown coefficient (:func:`reliability_standard_errors`), Bayesian
 estimation of alpha, lambda 2, lambda 6 and omega (:func:`bayesian_reliability`), ten Berge
-and Zegers' series of bounds (:func:`tenberge_mu`) and the greatest lower bound
+and Zegers' series of bounds (:func:`ten_berge_mu`) and the greatest lower bound
 (:func:`greatest_lower_bound`). Coefficients alpha and omega are in
 :mod:`flexpyctt.item_analysis`. NumPy / SciPy / pandas only.
 """
@@ -19,13 +19,15 @@ from contextlib import suppress
 from dataclasses import dataclass, replace
 from itertools import combinations
 from math import comb
-from typing import Literal
+from typing import ClassVar, Literal
 
 import numpy as np
 import pandas as pd
 from scipy.linalg import solve_triangular
 from scipy.special import ndtri
 
+from flexpyctt._result import ResultMixin
+from flexpyctt._validation import as_generator
 from flexpyctt.errors import (
     ConvergenceWarning,
     FlexpycttWarning,
@@ -55,10 +57,11 @@ __all__ = [
     "reliability_standard_errors",
     "revelle_beta",
     "split_half",
-    "tenberge_mu",
+    "ten_berge_mu",
 ]
 
 RevelleMethod = Literal["auto", "exhaustive", "hcsvd"]
+"""Searches of :func:`revelle_beta` for the worst split."""
 
 _REVELLE_METHODS = ("auto", "exhaustive", "hcsvd")
 _ENUMERATION_CHUNK = 1 << 15
@@ -68,7 +71,9 @@ _SE_COLUMNS = ["estimate", "se", "lower", "upper"]
 _SE_ZERO = 1e-10
 
 BayesianCoefficient = Literal["alpha", "lambda2", "lambda6", "omega"]
+"""Coefficients of :func:`bayesian_reliability`."""
 CredibleInterval = Literal["hpd", "equal_tailed"]
+"""Credible intervals of :func:`bayesian_reliability`."""
 
 _BAYES_COEFFICIENTS = ("alpha", "lambda2", "lambda6", "omega")
 _CREDIBLE_INTERVALS = ("hpd", "equal_tailed")
@@ -126,7 +131,7 @@ def _first_half_mask(names: list[str], first_half: Sequence[str] | None) -> np.n
 
 
 @dataclass(frozen=True)
-class SplitHalfResult:
+class SplitHalfResult(ResultMixin):
     r"""Result of :func:`split_half`.
 
     Attributes
@@ -239,7 +244,7 @@ def split_half(
 
 
 @dataclass(frozen=True)
-class GuttmanResult:
+class GuttmanResult(ResultMixin):
     r"""Result of :func:`guttman_lambda`.
 
     Attributes
@@ -310,7 +315,7 @@ def _half_indicators(
             index = np.array(list(combinations(range(n_items), half)), dtype=np.intp)
         exhaustive = True
     else:
-        generator = np.random.default_rng(rng)
+        generator = as_generator(rng)
         index = np.argsort(generator.random((max_splits, n_items)), axis=1)[:, :half]
         exhaustive = False
     indicators = np.zeros((index.shape[0], n_items))
@@ -376,7 +381,7 @@ def guttman_lambda(
     max_splits : int, default 100000
         Largest number of splits to examine.
     rng : numpy.random.Generator or int, optional
-        Random generator or seed, used only when the splits are sampled.
+        Random number generator, or an integer seed, used only when the splits are sampled.
 
     Returns
     -------
@@ -461,7 +466,7 @@ def guttman_lambda(
 
 
 @dataclass(frozen=True)
-class RevelleBetaResult:
+class RevelleBetaResult(ResultMixin):
     """Result of :func:`revelle_beta`.
 
     Attributes
@@ -749,7 +754,7 @@ def revelle_beta(
 
 
 @dataclass(frozen=True)
-class ReliabilitySEResult:
+class ReliabilitySEResult(ResultMixin):
     r"""Result of :func:`reliability_standard_errors`.
 
     Attributes
@@ -1090,7 +1095,7 @@ class BayesianReliabilityPrior:
 
 
 @dataclass(frozen=True)
-class BayesianReliabilityResult:
+class BayesianReliabilityResult(ResultMixin):
     r"""Result of :func:`bayesian_reliability`.
 
     Attributes
@@ -1122,6 +1127,19 @@ class BayesianReliabilityResult:
     n_obs : int
         Respondents used (complete rows).
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "credible_level",
+        "interval",
+        "n_chains",
+        "n_draws",
+        "n_burn_in",
+        "thin",
+        "n_items",
+        "n_obs",
+        "table",
+        "diagnostics",
+    )
 
     table: pd.DataFrame
     diagnostics: pd.DataFrame
@@ -1551,7 +1569,7 @@ def bayesian_reliability(
     prior : BayesianReliabilityPrior, optional
         Prior distributions. Default: those of Pfadt et al. (2022).
     rng : numpy.random.Generator or int, optional
-        Random generator or seed. The same seed gives the same draws.
+        Random number generator, or an integer seed. The same seed gives the same draws.
 
     Returns
     -------
@@ -1622,7 +1640,7 @@ def bayesian_reliability(
     assert resolved.covariance_df is not None
     posterior_scale = _posterior_scale(values, resolved)
     posterior_df = resolved.covariance_df + n
-    covariance_rng, factor_rng = np.random.default_rng(rng).spawn(2)
+    covariance_rng, factor_rng = as_generator(rng).spawn(2)
 
     size = n_chains * n_draws
     columns: dict[str, np.ndarray] = {}
@@ -1703,8 +1721,8 @@ def bayesian_reliability(
 
 
 @dataclass(frozen=True)
-class TenBergeMuResult:
-    r"""Result of :func:`tenberge_mu`.
+class TenBergeMuResult(ResultMixin):
+    r"""Result of :func:`ten_berge_mu`.
 
     Attributes
     ----------
@@ -1722,7 +1740,7 @@ class TenBergeMuResult:
     n_obs: int
 
 
-def tenberge_mu(
+def ten_berge_mu(
     data: pd.DataFrame | np.ndarray,
     *,
     max_order: int = 3,
@@ -1772,7 +1790,7 @@ def tenberge_mu(
     """
     if isinstance(max_order, bool) or int(max_order) != max_order or max_order < 0:
         raise SpecificationError(f"max_order must be a non-negative integer, got {max_order!r}.")
-    names, cov, n_obs = _covariance(data, missing, "tenberge_mu")
+    names, cov, n_obs = _covariance(data, missing, "ten_berge_mu")
     k = len(names)
     total = float(cov.sum())
     off = cov[~np.eye(k, dtype=bool)]
@@ -1800,7 +1818,7 @@ def tenberge_mu(
 
 
 @dataclass(frozen=True)
-class GreatestLowerBoundResult:
+class GreatestLowerBoundResult(ResultMixin):
     r"""Result of :func:`greatest_lower_bound`.
 
     Attributes
@@ -1819,7 +1837,7 @@ class GreatestLowerBoundResult:
         Smallest eigenvalue of :math:`C-\operatorname{diag}(\mathbf u)`, which is positive
         semidefinite (0 or above, up to rounding).
     converged : bool
-        Whether ``gap`` reached ``tolerance``.
+        Whether ``gap`` reached ``tol``.
     n_iter : int
         Newton steps taken.
     n_items : int
@@ -1859,7 +1877,7 @@ def _dual_value(
 
 
 def _max_diagonal_reduction(
-    matrix: np.ndarray, weights: np.ndarray, tolerance: float, max_iter: int
+    matrix: np.ndarray, weights: np.ndarray, tol: float, max_iter: int
 ) -> tuple[np.ndarray, float, bool, int]:
     r"""Solve the scaled programme of the greatest lower bound (DESIGN.md §12).
 
@@ -1868,7 +1886,7 @@ def _max_diagonal_reduction(
     definite :math:`R` (``matrix``) and positive :math:`\mathbf a` (``weights``) by a primal
     barrier method with Newton steps. Returns a strictly feasible :math:`\mathbf w`,
     the gap between the value of a feasible dual point and :math:`\mathbf a^\top\mathbf w`
-    (so the maximum is at most that far above), whether the gap reached ``tolerance`` and the
+    (so the maximum is at most that far above), whether the gap reached ``tol`` and the
     number of Newton steps.
     """
     size = matrix.shape[0]
@@ -1898,7 +1916,7 @@ def _max_diagonal_reduction(
         if decrement < 1.0:
             dual = _dual_value(matrix, weights, inverse_root, step, mu)
             gap = min(gap, dual - float(weights @ w))
-            if gap <= tolerance:
+            if gap <= tol:
                 return w, max(gap, 0.0), True, n_iter
         if decrement < _GLB_CENTRED:
             mu *= _GLB_SHRINK
@@ -1934,13 +1952,13 @@ def _max_diagonal_reduction(
 
 
 def _glb_from_covariance(
-    cov: np.ndarray, *, tolerance: float = 1e-10, max_iter: int = 500
+    cov: np.ndarray, *, tol: float = 1e-10, max_iter: int = 500
 ) -> tuple[np.ndarray, float, bool, int, bool]:
     r"""Find the unique variances of the greatest lower bound for a covariance matrix.
 
     The largest :math:`\sum_ju_j` with :math:`C-\operatorname{diag}(\mathbf u)\succeq0`,
     :math:`\mathbf u\ge0`. Returns :math:`\mathbf u`, the duality gap in the units of
-    :math:`C`, whether it reached ``tolerance`` times :math:`\mathbf 1^\top C\mathbf 1`, the
+    :math:`C`, whether it reached ``tol`` times :math:`\mathbf 1^\top C\mathbf 1`, the
     number of Newton steps and whether :math:`C` was singular. Raises
     :class:`SpecificationError` when :math:`C` has a negative eigenvalue.
     """
@@ -1983,7 +2001,7 @@ def _glb_from_covariance(
     if not kept.size:
         return unique, 0.0, True, 0, singular
     w, gap, converged, n_iter = _max_diagonal_reduction(
-        matrix, variances[kept], tolerance * total, max_iter
+        matrix, variances[kept], tol * total, max_iter
     )
     unique[kept] = variances[kept] * w
     return unique, gap, converged, n_iter, singular
@@ -1993,7 +2011,7 @@ def greatest_lower_bound(
     data: pd.DataFrame | np.ndarray,
     *,
     missing: MissingRule = "listwise",
-    tolerance: float = 1e-10,
+    tol: float = 1e-10,
     max_iter: int = 500,
 ) -> GreatestLowerBoundResult:
     r"""Greatest lower bound (glb) to the reliability of the total score.
@@ -2021,7 +2039,7 @@ def greatest_lower_bound(
     (:math:`\min\langle C,Z\rangle`, :math:`Z\succeq0`, :math:`z_{jj}\ge1`), so
     ``gap`` :math:`=(\langle C,Z\rangle-\sum_ju_j)/\sigma_X^2` is a proven bound: the exact glb
     is between ``glb - gap`` and ``glb``. The iteration stops when the gap is at most
-    ``tolerance``.
+    ``tol``.
 
     **Sampling bias.** The glb of a sample overestimates the glb of the population, because
     the maximization capitalizes on chance; the bias grows with the number of items and
@@ -2036,7 +2054,7 @@ def greatest_lower_bound(
     missing : {"listwise", "pairwise"}, default "listwise"
         ``"listwise"`` drops incomplete rows first. ``"pairwise"`` uses the pairwise-complete
         covariance matrix, which must be positive semidefinite.
-    tolerance : float, default 1e-10
+    tol : float, default 1e-10
         Largest ``gap`` at which the iteration stops.
     max_iter : int, default 500
         Largest number of Newton steps.
@@ -2050,12 +2068,12 @@ def greatest_lower_bound(
     SpecificationError
         Fewer than two items, an item without variance, a total score without variance, too few
         respondents, a pairwise-complete covariance matrix with a negative eigenvalue, or
-        ``tolerance`` or ``max_iter`` not positive.
+        ``tol`` or ``max_iter`` not positive.
 
     Warns
     -----
     ConvergenceWarning
-        If the gap did not reach ``tolerance``; the result still holds a feasible solution and
+        If the gap did not reach ``tol``; the result still holds a feasible solution and
         its gap.
     NotPositiveDefiniteWarning
         If the covariance matrix is singular (linearly dependent items, or no more respondents
@@ -2086,14 +2104,12 @@ def greatest_lower_bound(
     on a test composed of non-homogeneous items: II. A search procedure to locate the greatest
     lower bound. *Psychometrika, 42*(4), 579–591.
     """
-    if not tolerance > 0.0:
-        raise SpecificationError(f"tolerance must be positive, got {tolerance}.")
+    if not tol > 0.0:
+        raise SpecificationError(f"tol must be positive, got {tol}.")
     if max_iter < 1:
         raise SpecificationError(f"max_iter must be at least 1, got {max_iter}.")
     names, cov, n_obs = _covariance(data, missing, "greatest_lower_bound")
-    unique, gap, converged, n_iter, singular = _glb_from_covariance(
-        cov, tolerance=tolerance, max_iter=max_iter
-    )
+    unique, gap, converged, n_iter, singular = _glb_from_covariance(cov, tol=tol, max_iter=max_iter)
     total = float(cov.sum())
     if singular:
         warnings.warn(
@@ -2105,7 +2121,7 @@ def greatest_lower_bound(
     if not converged:
         warnings.warn(
             f"The greatest lower bound did not converge: the gap is {gap / total:.3g} after "
-            f"{n_iter} Newton steps (tolerance {tolerance:.3g}).",
+            f"{n_iter} Newton steps (tol {tol:.3g}).",
             ConvergenceWarning,
             stacklevel=2,
         )

@@ -272,7 +272,7 @@ $R^2$ は $N$ = 行数、$\Delta R^2$ = 大きいモデル − 小さいモデ�
 STD P-DIF）: flexpyirt#102 の範囲の一覧どおり含めない。順序ロジスティック回帰による DIF（flexpyirt#102 の 2 本目の PR）は、あとで
 `ordinal_logistic_dif()` として加えた（V67。下記）。
 
-**標準化法（`standardization()`。V59）。** flexpyirt#102 のあと、オーナーの依頼（2026-12-30）で追加した。上の
+**標準化法（`standardization_dif()`。V59）。** flexpyirt#102 のあと、オーナーの依頼（2026-12-30）で追加した。上の
 (5) はこれで置き換える。0 / 1 項目・2 群について、両群がいるマッチング得点にわたり
 $\mathrm{STD\ P\text{-}DIF}=\sum_sK_s(P_{Fs}-P_{Rs})/\sum_sK_s$。$K_s$ は焦点群（既定。Dorans & Kulick, 1986）、
 参照群、全体の人数。表には $P_F$、標準化した $P_R^{*}=\sum_sN_{Fs}P_{Rs}/\sum_sN_{Fs}$、そのオッズ比
@@ -319,7 +319,7 @@ $w_k=n_{Fk}/\sum_kn_{Fk}$。**決定**: (1) 標準誤差は Zwick & Thayer (1996
 よるもの。層 $k$ の得点を所与とすると
 $\bar x_{Fk}-\bar x_{Rk}=F_k(1/n_{Fk}+1/n_{Rk})-\sum_{i\in k}x_i/n_{Rk}$ は焦点群の得点和 $F_k$ の一次式なので、
 $\operatorname{Var}(\mathrm{SMD})=\sum_kw_k^2(1/n_{Fk}+1/n_{Rk})^2\operatorname{Var}(F_k)$（$\operatorname{Var}(F_k)$
-は `mantel()` と同じ）。彼らが小さすぎるとした多項モデルの標準誤差は含めない。(2) `standardization()` と違い検定が
+は `mantel()` と同じ）。彼らが小さすぎるとした多項モデルの標準誤差は含めない。(2) `standardization_dif()` と違い検定が
 ある（$z=\mathrm{SMD}/SE$、両側の正規確率）ので、共通の `p`・`adj_p`・`flagged` の列と p 値による純化を使う。
 (3) `effect_size` は $\mathrm{SMD}/s_x$（$s_x$ は全回答者での項目の標準偏差、分母 $N-1$）。分類 A / B / C は
 0.17 と 0.25 で区切り（Zwick, Thayer & Mazzeo, 1997）、有意性は織り込まない。ETS の規則は Mantel 検定が有意である
@@ -335,7 +335,7 @@ Wald 統計量で比べる。**決定**: (1) **`logistic_dif()` を広げず、�
 ない項目を `SpecificationError` で断っており、flexpyirt がそれを再公開している。ほかの得点を受け付けると、文書に
 書いたエラーが結果に変わる。また引数に `pseudo_r2` が要るが、これは 2 値の関数のこれまでの出力には意味がない。
 関数を分ければ既存の結果は何も変わらず、このモジュールにすでにある対（`mantel_haenszel()` と `mantel()`、
-`standardization()` と `standardized_mean_difference()`）とも揃う。(2) **引数と表の列は `logistic_dif()` と同じ**
+`standardization_dif()` と `standardized_mean_difference()`）とも揃う。(2) **引数と表の列は `logistic_dif()` と同じ**
 （`kind`、`test`、`_run()` による純化、`p_adjust`、`delta_r2`、2 つの分類、`group_coefficient`、
 `interaction_coefficient` とその標準誤差）で、`pseudo_r2` だけを加える。`method` は `"ordinal_logistic"`。
 カテゴリが 2 つならモデルは `logistic_dif()` の $M_0$〜$M_2$ で、2 つの関数は同じ表を返す（テストする）。
@@ -864,7 +864,7 @@ $\tilde\sigma_X^2$ の分母は $J-1$ と $N-1$ で、Lord の $k$ の $J\,s_p^2
 ままにし、KR-20 の性質を厳密にする。両者の違いは $1/N$ 程度。順序のある項目を二項相当の得点に直す機能
 （`score.type = "poly"`）も実装しない。このモデルは 0 / 1 項目のためのものである。
 
-**ブートストラップ。** 0 / 1 項目にも順序のある項目にも使える。`n_boot` 回の反復のそれぞれで、$J$ 項目を復元抽出
+**ブートストラップ。** 0 / 1 項目にも順序のある項目にも使える。`n_replications` 回の反復のそれぞれで、$J$ 項目を復元抽出
 する。抽出は全回答者に共通（Colton, Gao & Kolen, 1997 は反復ごとに 1 組の課題を引く）。抽出した項目での合計
 $X^*_{pb}$ を計算する。`strata`（項目の集合。内容領域や項目形式など。どの項目もちょうど 1 つの層に属し、各層は
 2 項目以上、長さは違ってよい）を与えると、層 $h$ ごとに独立に $J_h$ 項目を引く。回答者 $p$ の推定値は
@@ -881,8 +881,8 @@ $J_h\,s^2_{ph}$（Brennan, 1998。一般化可能性理論の条件付き絶対�
 $x(J-x)/(J-1)$、層があれば層別の二項誤差分散 $\sum_hx_h(J_h-x_h)/(J_h-1)$（Feldt, 1984）になる。csemTools の
 `csemBoots()` と Colton らはこの係数を掛けない。層がなければ、それらの CSEM はここでの値の $\sqrt{(J-1)/J}$ 倍。
 (b) 抽出は全回答者に共通: 各回答者の分散の期待値は独立に引く場合と同じで、計算は行列の積 1 回で済む。(c) 引数は
-`n_boot`（既定 1000、2 以上）、`rng`（`numpy.random.Generator` か整数のシード。同じシードなら同じ結果）、
-`strata`。新しいフィールド `n_boot`。(d) 表に載せる得点は観測された合計。回答者が 1 人の得点にも推定値がある
+`n_replications`（既定 1000、2 以上）、`rng`（`numpy.random.Generator` か整数のシード。同じシードなら同じ結果）、
+`strata`。新しいフィールド `n_replications`。(d) 表に載せる得点は観測された合計。回答者が 1 人の得点にも推定値がある
 （`"feldt_qualls"` と同じ）。`csemBoots()` はそこを NA にする。(e) 極限が閉じた式なので、ブートストラップが役に
 立つのは主に層があるときと確認用である。$\hat\sigma^2_{E\mid p}$ のモンテカルロ誤差は相対で $\sqrt{2/B}$ 程度。
 (f) `csemBoots()` の分位群、多項式による平滑化、前の値での穴埋めは実装しない（平滑化は `"mollenkopf"`）。
@@ -933,7 +933,7 @@ Gupta (1985)、Feldt & Qualls (1998)、Brennan & Lee (1999) の論文そのも�
 Kolen, Hanson & Brennan, 1992。分類の一貫性）、Brennan & Lee (1999) の層別の尺度得点の手続き、Feldt–Qualls 法の
 多項式（微分）版、尺度得点のブートストラップ CSEM、得点をまとめた表、図。**照合（V68）**: §10 を参照。
 
-## 12. 信頼性の下界（`split_half()`、`guttman_lambda()`、`revelle_beta()`、`reliability_standard_errors()`、`bayesian_reliability()`、`tenberge_mu()`、`greatest_lower_bound()`。V63、V64、V65、V66、V69）
+## 12. 信頼性の下界（`split_half()`、`guttman_lambda()`、`revelle_beta()`、`reliability_standard_errors()`、`bayesian_reliability()`、`ten_berge_mu()`、`greatest_lower_bound()`。V63、V64、V65、V66、V69）
 
 `reliability.py` にある。§9 では当時の issue に合わせて折半法と Guttman の $\lambda$ を範囲外にしていたが、オーナーの
 依頼（2026-12-31）で追加した。どちらも項目の共分散行列 $C$ から計算し、欠測の扱いは `coefficient_alpha()`（§9）と
@@ -1171,7 +1171,7 @@ NumPy と SciPy にはその機能がない。論文も使用を勧めていな�
 事後予測チェックと、負荷量・残差分散の標本。係数の事前分布。頻度論のブートストラップ区間。カテゴリカルなモデルに
 よる $\omega$。**照合（V66）**: §10 を参照。
 
-**`tenberge_mu()`、$\lambda_5'$、`greatest_lower_bound()`**（`TenBergeMuResult`、
+**`ten_berge_mu()`、$\lambda_5'$、`greatest_lower_bound()`**（`TenBergeMuResult`、
 `GuttmanResult.lambda5_prime`、`GreatestLowerBoundResult`。オーナーの依頼で 2026-12-31 に追加。それまでは上の
 「含めないもの」にあった）。3 つとも `guttman_lambda()` と同じ項目の共分散行列 $C$ から計算する。
 
@@ -1184,7 +1184,7 @@ $$\mu_r=\frac{1}{\sigma_X^2}\Bigl(p_0+\bigl(p_1+\bigl(p_2+\dots+\bigl(p_{r-1}+
 $\mu_0\le\mu_1\le\mu_2\le\dots$ はどれも信頼性の下界になる。指数は $2^h$（1, 2, 4, 8, …）であって $2h$ ではない。
 各段で、前の段の 2 乗に $t_it_j\ge c_{ij}^2$（$t_j$ は項目 $j$ の真の分散）を使うのがこの下界の導き方であり、
 psych の `tenberge()` も $\mu_3$ で $2^h$ と一致し $2h$ とは一致しない（§10）。**決定**:
-(1) *新しい関数にする。* `tenberge_mu(data, *, max_order=3, missing="pairwise")` が `TenBergeMuResult` を返す。
+(1) *新しい関数にする。* `ten_berge_mu(data, *, max_order=3, missing="pairwise")` が `TenBergeMuResult` を返す。
 フィールドは `mu`（`mu0` … `mu<max_order>` を添字とする Series）、`n_items`、`n_obs`。`max_order=3` は psych が
 返す範囲で、系列は $\mu_2$ より先ではほとんど動かない。(2) *次数が大きくてもオーバーフローしない。*
 $m=\max_{i\ne j}\lvert c_{ij}\rvert$、$q_h=\sum_{i\ne j}(c_{ij}/m)^{2^h}$、$s_r=(\tfrac{J}{J-1}q_r)^{1/2}$、
@@ -1243,13 +1243,13 @@ $\langle R,Z\rangle-\mathbf a^\top\mathbf w=\langle M,Z\rangle+\sum_jw_j(z_{jj}-
 実行可能なので、直接計算した
 $\mathrm{gap}=(\langle R,Z\rangle-\mathbf a^\top\mathbf w)/\sigma_X^2$ は証明された上界になる。つまり、返す
 $\mathrm{glb}=1-\sum_ju_j/\sigma_X^2$ に対して真の glb は $[\mathrm{glb}-\mathrm{gap},\ \mathrm{glb}]$ にある。
-中心パスの上では gap は $2J\mu/\sigma_X^2$ である。gap が `tolerance`（既定 $10^{-10}$）以下になったら止める。
+中心パスの上では gap は $2J\mu/\sigma_X^2$ である。gap が `tol`（既定 $10^{-10}$）以下になったら止める。
 結果は `glb`、`unique_variances`（$\mathbf u$。Series）、`gap`、`min_eigenvalue`
 （$C-\operatorname{diag}(\mathbf u)$ の最小固有値。反復点は内部にあるので、丸め誤差を除いて正）、`converged`、
 `n_iter`、`n_items`、`n_obs` をもつ。`max_iter`（既定はニュートンの反復 500 回。実際には 40〜130 回）に達するか、
 その前に歩幅がとれなくなったときは `ConvergenceWarning` を出す。そのときも結果は実行可能な $\mathbf u$ とその gap を
 もつ。双対問題に内点（$Z=2\operatorname{diag}(\mathbf a)$）があるので強双対性が成り立ち、gap は 0 に近づけられる。
-**決定**: (1) *新しい関数にする。* `greatest_lower_bound(data, *, missing="listwise", tolerance=1e-10,
+**決定**: (1) *新しい関数にする。* `greatest_lower_bound(data, *, missing="listwise", tol=1e-10,
 max_iter=500)`。(2) *標準偏差で尺度を変えても*問題は変わらず、反復が項目の単位に左右されなくなる。(3) *境界の解も
 解である。* $u_j\to0$（分散がすべて真の分散である項目。最小トレース因子分析の Heywood ケース）と
 $u_j\to c_{jj}$（ほかの項目と無相関の項目）には、内点の極限として許容誤差の範囲で到達する。警告は出さない。標本では
