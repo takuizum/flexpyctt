@@ -6,9 +6,10 @@ beta (:func:`revelle_beta`), the worst split-half coefficient over splits of any
 item correlation matrix, and distribution-free standard errors of lambda 1, lambda 2, alpha
 and the Spearman-Brown coefficient (:func:`reliability_standard_errors`), Bayesian
 estimation of alpha, lambda 2, lambda 6 and omega (:func:`bayesian_reliability`), ten Berge
-and Zegers' series of bounds (:func:`ten_berge_mu`) and the greatest lower bound
-(:func:`greatest_lower_bound`). Coefficients alpha and omega are in
-:mod:`flexpyctt.item_analysis`. NumPy / SciPy / pandas only.
+and Zegers' series of bounds (:func:`ten_berge_mu`), the greatest lower bound
+(:func:`greatest_lower_bound`), and hierarchical omega with omega total from a
+Schmid-Leiman solution (:func:`hierarchical_omega`). Coefficients alpha and omega of a
+one-factor model are in :mod:`flexpyctt.item_analysis`. NumPy / SciPy / pandas only.
 """
 
 from __future__ import annotations
@@ -26,16 +27,29 @@ import pandas as pd
 from scipy.linalg import solve_triangular
 from scipy.special import ndtri
 
+from flexpyctt import _efa
 from flexpyctt._result import ResultMixin
 from flexpyctt._validation import as_generator
+from flexpyctt.correlation import polychoric, smooth_correlation
+from flexpyctt.dimensionality import (
+    _EFA_METHODS,
+    _OBLIQUE_ROTATIONS,
+    EFAMethod,
+    _pearson,
+    _rotate,
+    _schmid_leiman,
+)
 from flexpyctt.errors import (
     ConvergenceWarning,
     FlexpycttWarning,
+    HeywoodWarning,
     NotPositiveDefiniteWarning,
     SpecificationError,
 )
 from flexpyctt.item_analysis import (
+    _OMEGA_CORRELATIONS,
     MissingRule,
+    OmegaCorrelation,
     _apply_missing_rule,
     _check_items,
     _coerce_scores,
@@ -47,6 +61,7 @@ __all__ = [
     "BayesianReliabilityResult",
     "GreatestLowerBoundResult",
     "GuttmanResult",
+    "HierarchicalOmegaResult",
     "ReliabilitySEResult",
     "RevelleBetaResult",
     "SplitHalfResult",
@@ -54,6 +69,7 @@ __all__ = [
     "bayesian_reliability",
     "greatest_lower_bound",
     "guttman_lambda",
+    "hierarchical_omega",
     "reliability_standard_errors",
     "revelle_beta",
     "split_half",
@@ -80,6 +96,9 @@ _CREDIBLE_INTERVALS = ("hpd", "equal_tailed")
 _DRAW_CHUNK = 4096
 _RHAT_LIMIT = 1.1
 _SCALE_CONDITION = 1e-9
+
+ObliqueRotation = Literal["oblimin", "geomin", "promax"]
+"""Rotations of :func:`hierarchical_omega`: the oblique ones of ``factor_rotation()``."""
 
 _GLB_SINGULAR = 1e-13
 _GLB_INDEFINITE = 1e-8
@@ -2134,4 +2153,373 @@ def greatest_lower_bound(
         n_iter=n_iter,
         n_items=len(names),
         n_obs=n_obs,
+    )
+
+
+# --------------------------------------------------------------------------------------------
+# Hierarchical omega and omega total from a Schmid-Leiman solution
+# --------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class HierarchicalOmegaResult(ResultMixin):
+    r"""Result of :func:`hierarchical_omega`.
+
+    Attributes
+    ----------
+    omega_hierarchical : float
+        :math:`\omega_h`, the share of the variance of the total score due to the general
+        factor.
+    omega_total : float
+        :math:`\omega_t`, the share due to all common factors.
+    explained_common_variance : float
+        ECV, the general factor's share of the common variance of the items.
+    table : pandas.DataFrame
+        The Schmid–Leiman solution, one row per item as scored: ``general``, one column per
+        group factor (``F1``, ``F2``, ...), ``communality``, ``uniqueness`` and
+        ``general_share`` (see :class:`~flexpyctt.SchmidLeimanResult`).
+    group : pandas.DataFrame
+        One row per group factor, for the items whose largest absolute group loading is on it:
+        ``n_items``, ``omega_total``, ``omega_general`` and ``omega_group`` of the total of
+        those items (NaN for a factor without items).
+    loadings : pandas.DataFrame
+        The oblique first-order pattern loadings.
+    factor_correlations : pandas.DataFrame
+        The correlations of the first-order factors.
+    second_order_loadings : pandas.Series
+        The loadings of the first-order factors on the general factor.
+    correlation : pandas.DataFrame
+        The correlation matrix analysed, items as scored (smoothed if it was not positive
+        definite).
+    reversed_items : tuple of str
+        Items with a negative general loading, reversed before computing the coefficients
+        (empty if none).
+    method : str
+        The estimator of the first-order solution, ``"uls"`` or ``"ml"``.
+    rotation : str
+        The rotation.
+    converged : bool
+        Whether the factor analysis, the rotation and the second-order factor analysis all
+        converged.
+    heywood : bool
+        Whether a uniqueness of the first-order solution or a second-order loading is at its
+        bound.
+    n_factors : int
+        Number of group factors.
+    n_items : int
+        Number of items.
+    n_obs : int
+        Number of respondents used.
+    """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "omega_hierarchical",
+        "omega_total",
+        "explained_common_variance",
+        "reversed_items",
+        "method",
+        "rotation",
+        "converged",
+        "heywood",
+        "n_factors",
+        "n_items",
+        "n_obs",
+        "group",
+        "second_order_loadings",
+        "factor_correlations",
+        "table",
+    )
+
+    omega_hierarchical: float
+    omega_total: float
+    explained_common_variance: float
+    table: pd.DataFrame
+    group: pd.DataFrame
+    loadings: pd.DataFrame
+    factor_correlations: pd.DataFrame
+    second_order_loadings: pd.Series
+    correlation: pd.DataFrame
+    reversed_items: tuple[str, ...]
+    method: str
+    rotation: str
+    converged: bool
+    heywood: bool
+    n_factors: int
+    n_items: int
+    n_obs: int
+
+
+def _omega_from_schmid_leiman(
+    general: np.ndarray, group: np.ndarray, uniqueness: np.ndarray, corr: np.ndarray
+) -> tuple[float, float, float, np.ndarray, np.ndarray]:
+    r"""Return :math:`\omega_h`, :math:`\omega_t`, ECV, the group table and the signs.
+
+    ``general`` and ``group`` are the Schmid–Leiman loadings, ``uniqueness`` the first-order
+    :math:`u_j^2` and ``corr`` the correlation matrix. The group table has one row per group
+    factor: the number of its items, ``omega_total``, ``omega_general`` and ``omega_group``.
+    """
+    signs = np.where(general < 0.0, -1.0, 1.0)
+    keyed_corr = corr * signs[:, None] * signs[None, :]
+    total_variance = float(keyed_corr.sum())
+    omega_h = float((signs @ general) ** 2 / total_variance)
+    omega_t = float(1.0 - uniqueness.sum() / total_variance)
+    common = float(np.sum(general**2) + np.sum(group**2))
+    ecv = float(np.sum(general**2) / common) if common > 0 else float("nan")
+    k = group.shape[1]
+    cluster = np.argmax(np.abs(group), axis=1)
+    rows = np.full((k, 4), np.nan)
+    for r in range(k):
+        members = np.flatnonzero(cluster == r)
+        rows[r, 0] = members.size
+        if members.size == 0:
+            continue
+        variance = float(keyed_corr[np.ix_(members, members)].sum())
+        rows[r, 2] = (signs[members] @ general[members]) ** 2 / variance
+        rows[r, 3] = (signs[members] @ group[members, r]) ** 2 / variance
+        rows[r, 1] = rows[r, 2] + rows[r, 3]
+    return omega_h, omega_t, ecv, rows, signs
+
+
+def _hierarchical_omega(
+    names: list[str],
+    corr: np.ndarray,
+    *,
+    n_obs: int,
+    n_factors: int,
+    method: str,
+    rotation: str,
+    normalize: bool,
+    n_starts: int,
+    rng: np.random.Generator | int | None,
+    stacklevel: int,
+) -> HierarchicalOmegaResult:
+    """Compute :func:`hierarchical_omega` from a positive definite correlation matrix."""
+    p = corr.shape[0]
+    if method not in _EFA_METHODS:
+        raise SpecificationError(f"Unknown method={method!r}; use 'uls' or 'ml'.")
+    if rotation not in _OBLIQUE_ROTATIONS:
+        raise SpecificationError(
+            f"Unknown rotation={rotation!r}; use an oblique rotation, 'oblimin', 'geomin' or "
+            "'promax' (an orthogonal rotation leaves no general factor)."
+        )
+    if (
+        isinstance(n_factors, bool)
+        or not isinstance(n_factors, (int, np.integer))
+        or n_factors < 1
+        or _efa.factor_df(p, int(n_factors)) < 0
+        or n_factors >= p
+    ):
+        raise SpecificationError(
+            f"n_factors must be a positive integer with non-negative degrees of freedom for {p} "
+            f"items, got {n_factors!r}."
+        )
+    k = int(n_factors)
+    solution = _efa.fit_factors(corr, k, method)
+    first_converged = solution.converged or _efa.is_stationary(solution, corr, method)
+    if not first_converged:
+        warnings.warn(
+            f"The {k}-factor solution did not converge.", ConvergenceWarning, stacklevel=stacklevel
+        )
+    first_heywood = bool(np.any(solution.uniquenesses <= _efa.UNIQUENESS_FLOOR * (1 + 1e-9)))
+    if first_heywood:
+        warnings.warn(
+            f"The {k}-factor solution has a uniqueness at its lower bound (Heywood case).",
+            HeywoodWarning,
+            stacklevel=stacklevel,
+        )
+    rotated = _rotate(
+        names,
+        solution.loadings,
+        method=rotation,
+        normalize=normalize,
+        n_starts=n_starts,
+        rng=rng,
+        stacklevel=stacklevel + 1,
+    )
+    factors = list(rotated.loadings.columns)
+    pattern = rotated.loadings.to_numpy()
+    phi = rotated.factor_correlations.to_numpy()
+    transformed = _schmid_leiman(names, factors, pattern, phi, stacklevel=stacklevel + 1)
+    general = transformed.table["general"].to_numpy()
+    group_loadings = transformed.table[factors].to_numpy()
+    uniqueness = transformed.table["uniqueness"].to_numpy()
+    omega_h, omega_t, ecv, rows, signs = _omega_from_schmid_leiman(
+        general, group_loadings, uniqueness, corr
+    )
+    reversed_items = tuple(names[j] for j in np.flatnonzero(signs < 0.0))
+    if reversed_items:
+        warnings.warn(
+            f"Item(s) {list(reversed_items[:5])}{' ...' if len(reversed_items) > 5 else ''} "
+            "load negatively on the general factor and were reversed before computing the "
+            "omega coefficients (as psych's omega() with flip = TRUE).",
+            FlexpycttWarning,
+            stacklevel=stacklevel,
+        )
+    group = pd.DataFrame(
+        rows, index=factors, columns=["n_items", "omega_total", "omega_general", "omega_group"]
+    ).astype({"n_items": int})
+    return HierarchicalOmegaResult(
+        omega_hierarchical=omega_h,
+        omega_total=omega_t,
+        explained_common_variance=ecv,
+        table=transformed.table,
+        group=group,
+        loadings=rotated.loadings,
+        factor_correlations=rotated.factor_correlations,
+        second_order_loadings=transformed.second_order_loadings,
+        correlation=pd.DataFrame(corr, index=names, columns=names),
+        reversed_items=reversed_items,
+        method=method,
+        rotation=rotation,
+        converged=bool(first_converged and rotated.converged and transformed.converged),
+        heywood=bool(first_heywood or transformed.heywood),
+        n_factors=k,
+        n_items=p,
+        n_obs=n_obs,
+    )
+
+
+def hierarchical_omega(
+    data: pd.DataFrame | np.ndarray,
+    *,
+    n_factors: int = 3,
+    rotation: ObliqueRotation = "oblimin",
+    method: EFAMethod = "uls",
+    correlation: OmegaCorrelation = "pearson",
+    missing: MissingRule = "pairwise",
+    normalize: bool = False,
+    n_starts: int = 1,
+    rng: np.random.Generator | int | None = None,
+) -> HierarchicalOmegaResult:
+    r"""Hierarchical omega and omega total from a Schmid–Leiman solution.
+
+    ``n_factors`` factors are fitted to the item correlation matrix :math:`R`
+    (:func:`~flexpyctt.efa`) and rotated obliquely to the pattern :math:`F` with factor
+    correlations :math:`\Phi` (:func:`~flexpyctt.factor_rotation`); one general factor is
+    fitted to :math:`\Phi` and the Schmid–Leiman transformation
+    (:func:`~flexpyctt.schmid_leiman`; Schmid & Leiman, 1957) gives the loadings
+    :math:`g_j` on the general factor and :math:`f^*_{jr}` on the group factors. Then
+
+    .. math::
+        \omega_h=\frac{(\sum_js_jg_j)^2}{\mathbf s^\top R\,\mathbf s},\qquad
+        \omega_t=1-\frac{\sum_ju_j^2}{\mathbf s^\top R\,\mathbf s},\qquad
+        \mathrm{ECV}=\frac{\sum_jg_j^2}{\sum_jg_j^2+\sum_{j,r}f^{*2}_{jr}},
+
+    with :math:`u_j^2=1-(F\Phi F^\top)_{jj}` and :math:`s_j=\operatorname{sign}(g_j)`
+    (McDonald, 1999; Zinbarg, Revelle, Yovel & Li, 2005; Revelle & Zinbarg, 2009).
+    :math:`\omega_h` is the share of the variance of the total of the standardized items that
+    is due to the general factor, :math:`\omega_t` the share due to all common factors
+    (:math:`\omega_h\le\omega_t\le1` when the factor model reproduces :math:`R`). For each
+    group factor, with :math:`I_r` the items whose largest absolute group loading is on it and
+    :math:`V_r` the variance of their total,
+    ``omega_general`` is :math:`(\sum_{I_r}s_jg_j)^2/V_r`, ``omega_group`` is
+    :math:`(\sum_{I_r}s_jf^*_{jr})^2/V_r` and ``omega_total`` their sum.
+
+    This is psych's ``omega(nfactors = , fm = "minres", rotate = "oblimin")``: its
+    ``omega_h``, ``omega.tot``, ``ECV``, ``schmid$sl`` and ``omega.group``, with its defaults
+    ``flip = TRUE``, ``option = "equal"`` and ``covar = FALSE``, and with ``n.rotations = 1``.
+
+    Parameters
+    ----------
+    data : pandas.DataFrame or numpy.ndarray
+        Respondents x items of item scores; NaN is missing.
+    n_factors : int, default 3
+        Number of group factors. Three or more identify the general factor. With two it is
+        not identified and the two second-order loadings are set equal. With one, the factor
+        is the general factor, ``omega_total`` is :func:`~flexpyctt.coefficient_omega` and
+        ``omega_hierarchical`` is :math:`(\sum_j|\lambda_j|)^2/\mathbf s^\top R\mathbf s`.
+    rotation : {"oblimin", "geomin", "promax"}, default "oblimin"
+        The oblique rotation, with the defaults of :func:`~flexpyctt.factor_rotation`
+        (``"oblimin"`` is quartimin).
+    method : {"uls", "ml"}, default "uls"
+        Estimator of the first-order solution.
+    correlation : {"pearson", "polychoric"}, default "pearson"
+        ``"pearson"``: Pearson correlations; ``"polychoric"``: :func:`~flexpyctt.polychoric`
+        (tetrachoric for 0 / 1 items) with its defaults.
+    missing : {"pairwise", "listwise"}, default "pairwise"
+        ``"pairwise"`` uses every available pair of responses; ``"listwise"`` drops
+        respondents with a missing response first.
+    normalize : bool, default False
+        Kaiser normalization in the rotation.
+    n_starts : int, default 1
+        Number of starts of the rotation: the unrotated solution, then random ones.
+    rng : numpy.random.Generator or int, optional
+        Generator or seed for the random starts.
+
+    Returns
+    -------
+    HierarchicalOmegaResult
+
+    Raises
+    ------
+    SpecificationError
+        If the data are not numeric, an item is constant, a correlation is undefined, or an
+        option is invalid (an orthogonal rotation, or more factors than the items allow).
+
+    Warns
+    -----
+    FlexpycttWarning
+        If some items load negatively on the general factor and were reversed, or with two
+        group factors (the general factor is not identified).
+    NotPositiveDefiniteWarning
+        If the correlation matrix was smoothed before the factor analysis.
+    HeywoodWarning
+        If a uniqueness of the first-order solution or a second-order loading is at its bound.
+    ConvergenceWarning
+        If the factor analysis, the rotation or the second-order factor analysis did not
+        converge.
+
+    Notes
+    -----
+    The coefficients depend on the number of factors, the estimator and the rotation, and a
+    rotation may have several local minima (``n_starts``). :math:`\omega_h` is not a lower
+    bound to reliability; :math:`\omega_t` is an estimate of the reliability of the total when
+    the factor model holds. Coefficient alpha lies between them when the items have group
+    factors (Zinbarg et al., 2005).
+
+    References
+    ----------
+    McDonald, R. P. (1999). *Test theory: A unified treatment*. Lawrence Erlbaum.
+
+    Revelle, W., & Zinbarg, R. E. (2009). Coefficients alpha, beta, omega, and the glb:
+    Comments on Sijtsma. *Psychometrika, 74*, 145-154.
+
+    Schmid, J., & Leiman, J. M. (1957). The development of hierarchical factor solutions.
+    *Psychometrika, 22*, 53-61.
+
+    Zinbarg, R. E., Revelle, W., Yovel, I., & Li, W. (2005). Cronbach's alpha, Revelle's
+    beta, and McDonald's omega_h: Their relations with each other and two alternative
+    conceptualizations of reliability. *Psychometrika, 70*, 123-133.
+    """
+    if correlation not in _OMEGA_CORRELATIONS:
+        raise SpecificationError(
+            f"Unknown correlation={correlation!r}; use 'pearson' or 'polychoric'."
+        )
+    names, values = _coerce_scores(data, what="hierarchical_omega", min_items=3)
+    values = _apply_missing_rule(values, missing)
+    _check_items(names, values)
+    if correlation == "polychoric":
+        corr = polychoric(pd.DataFrame(values, columns=names)).correlation.to_numpy(
+            dtype=np.float64
+        )
+    else:
+        corr, smoothed = smooth_correlation(_pearson(values))
+        if smoothed:
+            warnings.warn(
+                "The pairwise Pearson correlation matrix was not positive definite and was "
+                "smoothed.",
+                NotPositiveDefiniteWarning,
+                stacklevel=2,
+            )
+    return _hierarchical_omega(
+        names,
+        corr,
+        n_obs=int(values.shape[0]),
+        n_factors=n_factors,
+        method=method,
+        rotation=rotation,
+        normalize=normalize,
+        n_starts=n_starts,
+        rng=rng,
+        stacklevel=3,
     )

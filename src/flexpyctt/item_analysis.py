@@ -638,8 +638,8 @@ def coefficient_omega(
 
     Notes
     -----
-    Hierarchical omega (:math:`\omega_h`) needs a rotated multi-factor solution and a
-    Schmid–Leiman transformation and is not provided.
+    Hierarchical omega (:math:`\omega_h`) and the omega total of a model with several
+    factors are in :func:`flexpyctt.hierarchical_omega`.
     """
     if correlation not in _OMEGA_CORRELATIONS:
         raise SpecificationError(

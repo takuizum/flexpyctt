@@ -14,7 +14,15 @@ import numpy as np
 from scipy.optimize import minimize
 from scipy.stats import chi2 as chi2_dist
 
-__all__ = ["FactorSolution", "factor_df", "fit_factors", "fit_indices", "hull_select", "kmo"]
+__all__ = [
+    "FactorSolution",
+    "factor_df",
+    "fit_factors",
+    "fit_indices",
+    "hull_select",
+    "is_stationary",
+    "kmo",
+]
 
 UNIQUENESS_FLOOR = 0.005
 
@@ -119,6 +127,21 @@ def fit_factors(corr: np.ndarray, k: int, method: str) -> FactorSolution:
         converged=bool(res.success),
         n_iter=int(res.nit),
     )
+
+
+def is_stationary(solution: FactorSolution, corr: np.ndarray, method: str) -> bool:
+    r"""Whether the gradient of the objective vanishes at ``solution`` (within :math:`10^{-8}`).
+
+    L-BFGS-B sometimes reports an abnormal line search at a point that is a minimum to rounding
+    error. A uniqueness at a bound may keep a gradient that points out of the feasible region.
+    """
+    psi = solution.uniquenesses
+    k = solution.loadings.shape[1]
+    fun = _uls_objective if method == "uls" else _ml_objective
+    _, grad = fun(psi, corr, k)
+    upper = max(1.0, float(np.max(smc(corr))))
+    free = ~(((psi <= UNIQUENESS_FLOOR) & (grad > 0)) | ((psi >= upper) & (grad < 0)))
+    return bool(np.all(np.abs(grad[free]) < 1e-8))
 
 
 def kmo(corr: np.ndarray) -> float:
