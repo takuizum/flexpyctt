@@ -1102,7 +1102,7 @@ exact. The two differ by a factor of order $1/N$. Its binomial-equivalent scores
 for ordered items (`score.type = "poly"`) are not implemented either: the model is for 0 / 1
 items.
 
-**Bootstrap.** For 0 / 1 and ordered items. In each of `n_boot` replications $J$ items are
+**Bootstrap.** For 0 / 1 and ordered items. In each of `n_replications` replications $J$ items are
 drawn with replacement, the same draw for every respondent (Colton, Gao & Kolen, 1997, who
 draw one set of prompts per replication), and the total $X^*_{pb}$ on the drawn items is
 computed. With `strata` (sets of items, e.g. content areas or item formats; every item in
@@ -1124,9 +1124,9 @@ items without strata this is Lord's $x(J-x)/(J-1)$, and with strata the stratifi
 error variance $\sum_hx_h(J_h-x_h)/(J_h-1)$ (Feldt, 1984). csemTools' `csemBoots()` and Colton
 et al. do not apply the factor; without strata their CSEM is $\sqrt{(J-1)/J}$ times this one.
 (b) The same draw for every respondent: the expectation of each respondent's variance is the
-same as with independent draws and the cost is one matrix product. (c) Arguments `n_boot`
+same as with independent draws and the cost is one matrix product. (c) Arguments `n_replications`
 (default 1000, at least 2), `rng` (a `numpy.random.Generator` or an integer seed; the same
-seed gives the same result) and `strata`; new field `n_boot`. (d) The scores listed are the
+seed gives the same result) and `strata`; new field `n_replications`. (d) The scores listed are the
 observed totals; a score with one respondent has an estimate (as `"feldt_qualls"`), where
 `csemBoots()` reports NA. (e) Because the limit is a closed form, the bootstrap is useful
 mainly for strata and as a check; the Monte Carlo error of $\hat\sigma^2_{E\mid p}$ is of

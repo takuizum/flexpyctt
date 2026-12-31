@@ -869,8 +869,8 @@ score, and at each scale score
 
 ```text
 conditional_sem(data, *, method="lord", parts=None, degree=2, reliability=None,
-                confidence_level=None, strata=None, n_boot=1000, rng=None, scale=None,
-                scale_method=None, half_width=None) -> CSEMResult
+                confidence_level=None, strata=None, n_replications=1000, rng=None,
+                scale=None, scale_method=None, half_width=None) -> CSEMResult
 ```
 
 Conditional standard error of measurement (CSEM) at each total score $x$ of $J$ items:
@@ -886,7 +886,7 @@ score needs every item).
 | `"feldt_qualls"` | Mean over the respondents with total $x$ of $\frac{k}{k-1}\sum_i[(X_{pi}-\bar X_{\cdot i})-(\bar X_{p\cdot}-\bar X_{\cdot\cdot})]^2$ from $k$ part scores (Feldt & Qualls, 1996) | any |
 | `"mollenkopf"` | The same per-respondent estimates regressed on a polynomial of degree `degree` in the total score; negative fitted values become 0 (Mollenkopf, 1949) | any |
 | `"thorndike"` | Variance of the difference between two half tests among the respondents with total $x$ (Thorndike, 1951) | any |
-| `"bootstrap"` | Mean over the respondents with total $x$ of the variance of the total over `n_boot` resamples of the items (within each of the `strata`, if given), times $J_h/(J_h-1)$ per stratum of $J_h$ items. As `n_boot` grows it tends to $\sum_hJ_hs^2_{ph}$, the item-score variance of the respondent: Lord's value for 0 / 1 items without strata (Colton, Gao & Kolen, 1997; Brennan, 1998) | any |
+| `"bootstrap"` | Mean over the respondents with total $x$ of the variance of the total over `n_replications` resamples of the items (within each of the `strata`, if given), times $J_h/(J_h-1)$ per stratum of $J_h$ items. As `n_replications` grows it tends to $\sum_hJ_hs^2_{ph}$, the item-score variance of the respondent: Lord's value for 0 / 1 items without strata (Colton, Gao & Kolen, 1997; Brennan, 1998) | any |
 
 With `scale`, a raw-to-scale conversion $s(x)$, the table also has the CSEM of the scale score:
 
@@ -904,7 +904,7 @@ With `scale`, a raw-to-scale conversion $s(x)$, the table also has the CSEM of t
 | `reliability` | `None` | `"keats"`: $\rho_{XX'}$ in [0, 1) |
 | `confidence_level` | `None` | Adds the band $x\pm z\,\mathrm{CSEM}(x)$ to the table as `lower` and `upper` (not cut off at the ends of the score scale) |
 | `strata` | `None` | `"bootstrap"`: the items (names or 0-based positions) of each stratum within which the items are resampled. Every item is in exactly one stratum, each stratum has at least two items, and the strata may differ in length. Default: one stratum |
-| `n_boot` | `1000` | `"bootstrap"`: number of replications, at least 2 |
+| `n_replications` | `1000` | `"bootstrap"`: number of replications, at least 2 |
 | `rng` | `None` | `"bootstrap"`: a `numpy.random.Generator` or an integer seed; the same seed gives the same result |
 | `scale` | `None` | Raw-to-scale conversion: a mapping or Series from raw score to scale score, or a sequence read as the scale scores of the raw scores 0, 1, …. The raw scores must be consecutive integers and include every score of the table; the conversion may be non-linear and rounded |
 | `scale_method` | `None` | `"binomial"` or `"slope"`, see above. Default: `"binomial"` with `method="lord"` (to which it is restricted), `"slope"` otherwise |
@@ -929,7 +929,7 @@ uses $N-1$). `"binomial"` is checked against base R.
 | `coefficients` | ndarray or None | `"mollenkopf"`: polynomial coefficients, constant first |
 | `confidence_level` | float or None | Level of the band, if requested |
 | `lord_k` | float or None | `"compound_binomial"`: Lord's $k$ |
-| `n_boot` | int or None | `"bootstrap"`: number of replications |
+| `n_replications` | int or None | `"bootstrap"`: number of replications |
 | `scale_method` | str or None | With `scale`: `"binomial"` or `"slope"` |
 | `scale_sem` | float or None | With `scale`: $\sqrt{\sum_x n_x\mathrm{CSEM}_S(x)^2/\sum_x n_x}$ over the scores with an estimate |
 | `scale_reliability` | float or None | With `scale`: $1-\mathrm{scale\_sem}^2/\sigma_S^2$, with $\sigma_S^2$ the variance (divisor $N$) of the respondents' scale scores; NaN if they do not vary |

@@ -141,8 +141,8 @@ def _check_bootstrap(result: CSEMResult, expected: dict[str, Any], rtol: float) 
 
 @pytest.mark.parametrize(("name", "data"), [("binary", BINARY), ("ordinal", ORDINAL)])
 def test_bootstrap_converges_to_its_closed_form(name: str, data: pd.DataFrame) -> None:
-    result = conditional_sem(data, method="bootstrap", n_boot=N_BOOT, rng=20270101)
-    assert result.n_boot == N_BOOT
+    result = conditional_sem(data, method="bootstrap", n_replications=N_BOOT, rng=20270101)
+    assert result.n_replications == N_BOOT
     assert list(result.table.index) == BOOT[name]["limit"]["score"]
     _check_bootstrap(result, BOOT[name]["limit"], MONTE_CARLO)
     limit = np.asarray(BOOT[name]["limit"]["csem"])
@@ -169,7 +169,7 @@ def test_bootstrap_matches_csemtools_up_to_the_bias_factor(name: str, data: pd.D
         rtol=MONTE_CARLO,
         atol=1e-12,
     )
-    result = conditional_sem(data, method="bootstrap", n_boot=N_BOOT, rng=7)
+    result = conditional_sem(data, method="bootstrap", n_replications=N_BOOT, rng=7)
     rows = result.table.loc[reference["score"]]
     np.testing.assert_array_equal(rows["n"], reference["n"])
     np.testing.assert_allclose(
@@ -180,12 +180,14 @@ def test_bootstrap_matches_csemtools_up_to_the_bias_factor(name: str, data: pd.D
 @pytest.mark.parametrize(("name", "data"), [("binary", BINARY), ("ordinal", ORDINAL)])
 def test_stratified_bootstrap(name: str, data: pd.DataFrame) -> None:
     case = BOOT[name]
-    result = conditional_sem(data, method="bootstrap", strata=case["strata"], n_boot=N_BOOT, rng=5)
+    result = conditional_sem(
+        data, method="bootstrap", strata=case["strata"], n_replications=N_BOOT, rng=5
+    )
     _check_bootstrap(result, case["strata_limit"], MONTE_CARLO)
     # The base R bootstrap has 4,000 replications (Monte Carlo SE about 1.1%).
     _check_bootstrap(result, case["strata_base"], 0.05)
     named = [[data.columns[j] for j in stratum] for stratum in case["strata"]]
-    again = conditional_sem(data, method="bootstrap", strata=named, n_boot=N_BOOT, rng=5)
+    again = conditional_sem(data, method="bootstrap", strata=named, n_replications=N_BOOT, rng=5)
     pd.testing.assert_frame_equal(result.table, again.table)
     # Strata change the estimate.
     plain = np.asarray(case["limit"]["csem"])
@@ -193,22 +195,22 @@ def test_stratified_bootstrap(name: str, data: pd.DataFrame) -> None:
 
 
 def test_bootstrap_is_reproducible() -> None:
-    first = conditional_sem(ORDINAL, method="bootstrap", n_boot=200, rng=11)
-    second = conditional_sem(ORDINAL, method="bootstrap", n_boot=200, rng=11)
+    first = conditional_sem(ORDINAL, method="bootstrap", n_replications=200, rng=11)
+    second = conditional_sem(ORDINAL, method="bootstrap", n_replications=200, rng=11)
     generator = conditional_sem(
-        ORDINAL, method="bootstrap", n_boot=200, rng=np.random.default_rng(11)
+        ORDINAL, method="bootstrap", n_replications=200, rng=np.random.default_rng(11)
     )
-    other = conditional_sem(ORDINAL, method="bootstrap", n_boot=200, rng=12)
+    other = conditional_sem(ORDINAL, method="bootstrap", n_replications=200, rng=12)
     pd.testing.assert_frame_equal(first.table, second.table)
     pd.testing.assert_frame_equal(first.table, generator.table)
     assert not first.table["csem"].equals(other.table["csem"])
-    assert np.isfinite(conditional_sem(ORDINAL, method="bootstrap", n_boot=50).sem)
+    assert np.isfinite(conditional_sem(ORDINAL, method="bootstrap", n_replications=50).sem)
 
 
 def test_bootstrap_in_blocks_of_respondents(monkeypatch: pytest.MonkeyPatch) -> None:
-    whole = conditional_sem(BINARY, method="bootstrap", n_boot=300, rng=3)
+    whole = conditional_sem(BINARY, method="bootstrap", n_replications=300, rng=3)
     monkeypatch.setattr("flexpyctt.measurement_error._BOOTSTRAP_BLOCK", 300 * 7)
-    blocks = conditional_sem(BINARY, method="bootstrap", n_boot=300, rng=3)
+    blocks = conditional_sem(BINARY, method="bootstrap", n_replications=300, rng=3)
     np.testing.assert_allclose(blocks.table["csem"], whole.table["csem"], rtol=1e-12)
 
 
@@ -217,7 +219,7 @@ def test_bootstrap_estimates_a_score_with_one_respondent() -> None:
     total = data.sum(axis=1)
     keep = np.ones(total.size, dtype=bool)
     keep[np.flatnonzero(total == 12)[1:]] = False
-    result = conditional_sem(data[keep], method="bootstrap", n_boot=500, rng=1)
+    result = conditional_sem(data[keep], method="bootstrap", n_replications=500, rng=1)
     assert result.table.loc[12, "n"] == 1
     assert np.isfinite(result.table["csem"].to_numpy()[list(result.table.index).index(12)])
 
@@ -332,7 +334,7 @@ def test_scale_columns_follow_the_band() -> None:
     np.testing.assert_allclose(result.table["scale_csem"], 5.0 * result.table["csem"], rtol=1e-12)
     plain = conditional_sem(BINARY, method="keats", confidence_level=0.9)
     assert plain.scale_method is None and plain.scale_sem is None
-    assert plain.scale_reliability is None and plain.lord_k is None and plain.n_boot is None
+    assert plain.scale_reliability is None and plain.lord_k is None and plain.n_replications is None
 
 
 def test_scale_with_a_score_that_has_no_estimate() -> None:
@@ -353,8 +355,8 @@ def test_scale_with_a_score_that_has_no_estimate() -> None:
     ("kwargs", "match"),
     [
         ({"method": "compound_binomial", "strata": [[0, 1], [2, 3]]}, "strata applies only"),
-        ({"method": "bootstrap", "n_boot": 1}, "n_boot"),
-        ({"method": "bootstrap", "n_boot": 2.5}, "n_boot"),
+        ({"method": "bootstrap", "n_replications": 1}, "n_replications"),
+        ({"method": "bootstrap", "n_replications": 2.5}, "n_replications"),
         ({"method": "bootstrap", "rng": -1}, "rng"),
         ({"method": "bootstrap", "rng": "seed"}, "rng"),
         ({"method": "bootstrap", "strata": [[0], list(range(1, 12))]}, "at least two items"),

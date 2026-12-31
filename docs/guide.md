@@ -323,7 +323,7 @@ print(csem.table.round(3))
 print(round(csem.sem, 3), round(csem.reliability, 3))
 
 strong = conditional_sem(df, method="compound_binomial")
-boot = conditional_sem(df, method="bootstrap", n_boot=500, rng=1)
+boot = conditional_sem(df, method="bootstrap", n_replications=500, rng=1)
 print(round(strong.lord_k, 3), round(strong.sem, 3), round(boot.sem, 3))
 
 conversion = [round(20 + 40 * (x / 12) ** 0.5) for x in range(13)]
@@ -343,7 +343,7 @@ print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
   conditional values average to.
 - `"compound_binomial"` is Lord's strong true score model: the items may differ in difficulty,
   which makes the error smaller than the binomial one by the factor $1-2k/J$ (`lord_k` is
-  $k$). `"bootstrap"` resamples the items `n_boot` times and takes the variance of each
+  $k$). `"bootstrap"` resamples the items `n_replications` times and takes the variance of each
   respondent's total; `strata` resamples within sets of items (content areas, item formats),
   and `rng` makes the result reproducible. For 0 / 1 items without strata it estimates the
   same quantity as `"lord"`, so its use is with strata and with ordered items.

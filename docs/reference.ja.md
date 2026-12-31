@@ -788,8 +788,8 @@ BayesianReliabilityPrior(covariance_scale=1e-10, covariance_df=None, mean=0.0,
 
 ```text
 conditional_sem(data, *, method="lord", parts=None, degree=2, reliability=None,
-                confidence_level=None, strata=None, n_boot=1000, rng=None, scale=None,
-                scale_method=None, half_width=None) -> CSEMResult
+                confidence_level=None, strata=None, n_replications=1000, rng=None,
+                scale=None, scale_method=None, half_width=None) -> CSEMResult
 ```
 
 $J$ 項目の合計得点 $x$ ごとの条件付き測定標準誤差（CSEM）: $\mathrm{CSEM}(x)=\sqrt{\hat\sigma^2_{E\mid x}}$。
@@ -804,7 +804,7 @@ $J$ 項目の合計得点 $x$ ごとの条件付き測定標準誤差（CSEM）:
 | `"feldt_qualls"` | $k$ 個の部分得点による $\frac{k}{k-1}\sum_i[(X_{pi}-\bar X_{\cdot i})-(\bar X_{p\cdot}-\bar X_{\cdot\cdot})]^2$ の、合計が $x$ の回答者での平均（Feldt & Qualls, 1996） | 任意 |
 | `"mollenkopf"` | 同じ個人ごとの推定値を、合計得点の `degree` 次の多項式に回帰する。負の当てはめ値は 0 にする（Mollenkopf, 1949） | 任意 |
 | `"thorndike"` | 合計が $x$ の回答者の中での、2 つの折半テストの差の分散（Thorndike, 1951） | 任意 |
-| `"bootstrap"` | 項目を `n_boot` 回再抽出（`strata` を与えれば各層の中で）したときの合計得点の分散に、$J_h$ 項目の層ごとに $J_h/(J_h-1)$ を掛けたものの、合計が $x$ の回答者での平均。`n_boot` を増やすと回答者の項目得点の分散 $\sum_hJ_hs^2_{ph}$ に近づく。0 / 1 項目で層がなければ Lord の値（Colton, Gao & Kolen, 1997。Brennan, 1998） | 任意 |
+| `"bootstrap"` | 項目を `n_replications` 回再抽出（`strata` を与えれば各層の中で）したときの合計得点の分散に、$J_h$ 項目の層ごとに $J_h/(J_h-1)$ を掛けたものの、合計が $x$ の回答者での平均。`n_replications` を増やすと回答者の項目得点の分散 $\sum_hJ_hs^2_{ph}$ に近づく。0 / 1 項目で層がなければ Lord の値（Colton, Gao & Kolen, 1997。Brennan, 1998） | 任意 |
 
 `scale`（素点から尺度得点への変換 $s(x)$）を与えると、表に尺度得点の CSEM も入る。
 
@@ -822,7 +822,7 @@ $J$ 項目の合計得点 $x$ ごとの条件付き測定標準誤差（CSEM）:
 | `reliability` | `None` | `"keats"`: $\rho_{XX'}$（[0, 1)） |
 | `confidence_level` | `None` | 表に信頼帯 $x\pm z\,\mathrm{CSEM}(x)$ を `lower`・`upper` として加える（得点範囲の端で打ち切らない） |
 | `strata` | `None` | `"bootstrap"`: 項目を再抽出する各層の項目（名前または 0 始まりの位置）。すべての項目がちょうど 1 つの層に入り、各層は 2 項目以上。層の長さは違ってよい。既定では全体が 1 つの層 |
-| `n_boot` | `1000` | `"bootstrap"`: 反復の回数（2 以上） |
+| `n_replications` | `1000` | `"bootstrap"`: 反復の回数（2 以上） |
 | `rng` | `None` | `"bootstrap"`: `numpy.random.Generator` か整数のシード。同じシードなら同じ結果 |
 | `scale` | `None` | 素点から尺度得点への変換。素点から尺度得点へのマッピングか Series、または素点 0, 1, … の尺度得点として読む列。素点は連続した整数で、表のすべての得点を含むこと。変換は非線形でも丸めてあってもよい |
 | `scale_method` | `None` | `"binomial"` か `"slope"`（上の表）。既定は `method="lord"` のとき `"binomial"`（このときだけ使える）、ほかは `"slope"` |
@@ -846,7 +846,7 @@ $k$ とは別の補正を計算する）。$k$ は、合計得点の分散の分
 | `coefficients` | ndarray または None | `"mollenkopf"`: 多項式の係数（定数項から） |
 | `confidence_level` | float または None | 信頼帯の水準（指定したとき） |
 | `lord_k` | float または None | `"compound_binomial"`: Lord の $k$ |
-| `n_boot` | int または None | `"bootstrap"`: 反復の回数 |
+| `n_replications` | int または None | `"bootstrap"`: 反復の回数 |
 | `scale_method` | str または None | `scale` を与えたとき: `"binomial"` か `"slope"` |
 | `scale_sem` | float または None | `scale` を与えたとき: 推定値のある得点にわたる $\sqrt{\sum_x n_x\mathrm{CSEM}_S(x)^2/\sum_x n_x}$ |
 | `scale_reliability` | float または None | `scale` を与えたとき: $1-\mathrm{scale\_sem}^2/\sigma_S^2$。$\sigma_S^2$ は回答者の尺度得点の分散（分母 $N$）。尺度得点がばらつかなければ NaN |

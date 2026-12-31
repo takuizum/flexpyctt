@@ -94,7 +94,7 @@ class CSEMResult(ResultMixin):
         Level of the ``lower`` / ``upper`` band, if requested.
     lord_k : float or None
         ``"compound_binomial"``: Lord's :math:`k`.
-    n_boot : int or None
+    n_replications : int or None
         ``"bootstrap"``: number of replications.
     scale_method : str or None
         With ``scale``: ``"binomial"`` or ``"slope"``.
@@ -116,7 +116,7 @@ class CSEMResult(ResultMixin):
     coefficients: np.ndarray | None = None
     confidence_level: float | None = None
     lord_k: float | None = None
-    n_boot: int | None = None
+    n_replications: int | None = None
     scale_method: str | None = None
     scale_sem: float | None = None
     scale_reliability: float | None = None
@@ -203,16 +203,16 @@ def _resolve_strata(strata: PartsLike | None, names: list[str]) -> list[list[int
 
 
 def _bootstrap_error_variance(
-    values: np.ndarray, strata: list[list[int]], n_boot: int, generator: np.random.Generator
+    values: np.ndarray, strata: list[list[int]], n_replications: int, generator: np.random.Generator
 ) -> np.ndarray:
     """Each respondent's bootstrap error variance of the total, resampling items in strata."""
     n_obs = values.shape[0]
     out = np.zeros(n_obs)
-    block = max(1, _BOOTSTRAP_BLOCK // n_boot)
+    block = max(1, _BOOTSTRAP_BLOCK // n_replications)
     for members in strata:
         size = len(members)
         # counts[b, j]: how often item j of the stratum is drawn in replication b.
-        counts = generator.multinomial(size, np.full(size, 1.0 / size), size=n_boot)
+        counts = generator.multinomial(size, np.full(size, 1.0 / size), size=n_replications)
         weights = counts.T.astype(np.float64)
         sub = values[:, members]
         for start in range(0, n_obs, block):
@@ -264,7 +264,7 @@ def conditional_sem(
     reliability: float | None = None,
     confidence_level: float | None = None,
     strata: PartsLike | None = None,
-    n_boot: int = 1000,
+    n_replications: int = 1000,
     rng: np.random.Generator | int | None = None,
     scale: ScaleLike | None = None,
     scale_method: ScaleMethod | None = None,
@@ -342,7 +342,7 @@ def conditional_sem(
     set to 0 where it is negative.
 
     ``"bootstrap"`` (Colton, Gao & Kolen, 1997; Brennan, 1998). In each of :math:`B` =
-    ``n_boot`` replications the items are drawn with replacement, :math:`J_h` of the
+    ``n_replications`` replications the items are drawn with replacement, :math:`J_h` of the
     :math:`J_h` items of each stratum :math:`h` (all items are one stratum without ``strata``),
     the same draw for every respondent, and the subtotals :math:`X^*_{phb}` on the drawn items
     are computed:
@@ -411,7 +411,7 @@ def conditional_sem(
         ``"bootstrap"``: the items (column names or 0-based positions) of each stratum, within
         which the items are resampled. Every item belongs to exactly one stratum; each stratum
         has at least two items; the strata may differ in length. Default: one stratum.
-    n_boot : int, default 1000
+    n_replications : int, default 1000
         ``"bootstrap"``: number of replications, at least 2.
     rng : numpy.random.Generator or int, optional
         ``"bootstrap"``: random number generator, or an integer seed. The same seed gives the
@@ -507,9 +507,13 @@ def conditional_sem(
     if strata is not None and method != "bootstrap":
         raise SpecificationError('strata applies only to method="bootstrap".')
     if method == "bootstrap" and (
-        isinstance(n_boot, bool) or not isinstance(n_boot, (int, np.integer)) or n_boot < 2
+        isinstance(n_replications, bool)
+        or not isinstance(n_replications, (int, np.integer))
+        or n_replications < 2
     ):
-        raise SpecificationError(f"n_boot must be an integer of at least 2, got {n_boot!r}.")
+        raise SpecificationError(
+            f"n_replications must be an integer of at least 2, got {n_replications!r}."
+        )
     if scale is None and (scale_method is not None or half_width is not None):
         raise SpecificationError("scale_method and half_width apply only with scale.")
     if scale is not None:
@@ -609,7 +613,7 @@ def conditional_sem(
                 variance = np.where(counts > 1, within / (counts - 1), np.nan)
         elif method == "bootstrap":
             person = _bootstrap_error_variance(
-                values, _resolve_strata(strata, names), int(n_boot), as_generator(rng)
+                values, _resolve_strata(strata, names), int(n_replications), as_generator(rng)
             )
             variance = _group_mean(person, inverse, counts)
         else:
@@ -691,7 +695,7 @@ def conditional_sem(
         coefficients=coefficients,
         confidence_level=None if confidence_level is None else float(confidence_level),
         lord_k=lord_k,
-        n_boot=int(n_boot) if method == "bootstrap" else None,
+        n_replications=int(n_replications) if method == "bootstrap" else None,
         scale_method=scale_method,
         scale_sem=scale_sem,
         scale_reliability=scale_reliability,
