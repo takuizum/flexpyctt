@@ -169,7 +169,12 @@ efa(correlation, *, n_factors, method="uls", n_obs=None, rotation="none",
 ML（Jöreskog, 1967）で、独自性を $1 - \mathrm{SMC}$ から $[0.005, \max(1, \mathrm{SMC})]$ の範囲で最小化する。psych の
 `fa(rotate = "none")`、EFAtools の `EFA(rotation = "none")` と同じ。`n_obs`（`PolychoricResult` ならペアごとの $n$ の
 最小値が既定）を与えると、適合度に Bartlett の補正をした $\chi^2$、その $p$ 値、CFI、RMSEA が加わる。CAF と $df$ は
-常に報告する。独自性が境界に達すると `HeywoodWarning`、最適化が途中で止まると `ConvergenceWarning` を出す。
+常に報告する。独自性が境界に達すると `HeywoodWarning`、解が最小点でなければ `ConvergenceWarning` を出す。
+
+`converged` は、返された独自性が境界つきの問題の最小点かどうかを表す。境界の内側の独自性では目的関数の勾配が
+（$10^{-5}$ の範囲で）0 で、境界上の独自性には外向きの勾配が残ってよい。したがって Heywood ケースでも収束でありうる。
+最適化が最後に出したメッセージにはよらない。（0.1 では最適化そのもののフラグで、最小点でも偽になることがあり、
+まれに最小点でないのに真になった。負荷量は同じである。）
 
 `rotation` は `"none"`（既定。これまでと同じ回転しない解）、`"varimax"`、`"quartimax"`、`"oblimin"`、`"geomin"`、
 `"promax"` のどれか。`normalize`、`n_starts`、`rng` は [`factor_rotation`](#factor_rotation) のもので、回転はこの関数が
@@ -183,7 +188,8 @@ ML（Jöreskog, 1967）で、独自性を $1 - \mathrm{SMC}$ から $[0.005, \ma
 | `loadings` | DataFrame | 負荷量。回転しない解（列の和が非負になる向き）、または回転後のパターン |
 | `uniquenesses`, `communalities` | Series | $\psi_i$ と $h_i^2$ |
 | `fit` | dict | `caf`、`df`。`n_obs` があれば `chi2`、`p`、`cfi`、`rmsea` も |
-| `method`, `converged`, `heywood`, `objective` | | 因子分析の推定法と診断 |
+| `method`, `heywood`, `objective` | | 因子分析の推定法と診断 |
+| `converged` | bool | 解が最小点かどうか（射影勾配が $10^{-5}$ の範囲で 0） |
 | `rotation` | str | 回転（回転しなければ `"none"`） |
 | `rotated` | RotationResult または None | 回転の結果の全体。回転しなければ `None` |
 | `factor_correlations`, `structure` | DataFrame | プロパティ。$\Phi$（回転しないとき、直交回転のときは単位行列）と構造 $L\Phi$ |
