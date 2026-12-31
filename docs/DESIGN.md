@@ -488,7 +488,7 @@ own.
 | V62 | Standardized mean difference: SMD, Zwick–Thayer SE, $z$, $p$ and effect size with total-score matching, user anchors, an external matching variable and purification (simulated graded responses, 10 items scored 0–3, two DIF items); 0 / 1 items (`difR::verbal`); a single stratum | none for the polytomous SMD: base R from the definition (`validation/r/ctt_dif_smd_reference.R`); difR 6.1.0 `stdPDIF()` for 0 / 1 items; Mantel's statistic $(N-1)r^2$ for a single stratum; a simulation for the SE | — |
 | V63 | Lower bounds to reliability: Guttman's $\lambda_1$–$\lambda_6$, the largest, smallest and average split-half coefficient and the extreme splits (simulated ordered items: 8 items with 5 categories, 9 items with 4 categories, 12 binary items, and the first with 8% missing responses); the same on standardized items; Spearman–Brown and Flanagan–Rulon coefficients of two given splits | psych 2.6.5 `splitHalf(covar = TRUE, check.keys = FALSE, brute = TRUE)`, `guttman()` (correlation matrix); base R `cor()` of the half scores | — |
 | V64 | Revelle's $\beta$ and the worst split: simulated ordered items (8 items with one factor; 10 items in clusters of 4 and 6; 11 items in three clusters; the 10 items with two reverse-keyed; the 10 items with 8% missing responses; 30 items, beyond enumeration); Example 2.6 of Bauer (2026); 90 correlation matrices of 8, 11 and 14 items from the two simulation designs of Bauer (2026, §3.3) | blox 0.0.2 `bd.approx(search = "exhaustive")` and `bd.approx()` (HC-SVD) with `hc.beta()`; an enumeration written in the test | — |
-| V65 | Distribution-free standard errors (van der Ark, 2025) of $\lambda_1$, $\lambda_2$, $\alpha$ and the Spearman–Brown coefficient, and per item of the item–rest correlation and alpha-if-deleted: simulated ordered items (6 items with 4 categories, $N=300$; 5 items with 5 categories and an uneven split, $N=150$), 8 binary items ($N=400$), and the three 0 / 1 items of Table 2 of the paper ($N=425$); a simulation of the standard errors and of coverage | none from the author (the OSF code was not used): the two-step procedure in R with `numDeriv::jacobian()` (numDeriv 2016.8-1.1); lavaan 0.7.2 robust standard errors of defined parameters of a saturated model (`estimator = "MLM"`); the matrix of appendix F in base R | — |
+| V65 | Distribution-free standard errors (van der Ark, 2025) of $\lambda_1$, $\lambda_2$, $\alpha$ and the Spearman–Brown coefficient, and per item of the item–rest correlation and alpha-if-deleted: simulated ordered items (6 items with 4 categories, $N=300$; 5 items with 5 categories and an uneven split, $N=150$), 8 binary items ($N=400$), and the three 0 / 1 items of Table 2 of the paper ($N=425$); a simulation of the standard errors and of coverage | the author's R functions (`seFunctions.R`, osf.io/y3bae); the two-step procedure in R with `numDeriv::jacobian()` (numDeriv 2016.8-1.1); lavaan 0.7.2 robust standard errors of defined parameters of a saturated model (`estimator = "MLM"`); the matrix of appendix F in base R | — |
 
 Notes on each case:
 
@@ -662,9 +662,21 @@ Notes on each case:
   enumerated; the 30-item case only agrees with blox's heuristic), and Theorem 2.2's condition.
 - **Standard errors of reliability coefficients (V65)**: `validation/r/ctt_reliability_se_reference.R`
   (numDeriv 2016.8-1.1, lavaan 0.7.2) writes `tests/reference/v65_reliability_se.json`;
-  `tests/test_reliability_se.py` compares. **The reference of record would be the author's R
-  functions (Open Science Framework, osf.io/y3bae). They have not been downloaded or run: that
-  comparison is open**, and the three references below were built without them. (1) *The
+  `tests/test_reliability_se.py` compares. **The reference of record is the author's R functions** (Open
+  Science Framework, osf.io/y3bae, file `seFunctions.R`, 6707 bytes, last modified there on
+  2026-06-04, retrieved on 2026-12-31, SHA-256
+  `3155735a81521464d2287bc53cd0896efec2696b47136216e84e12f8a704043c`). (0) *The author's
+  code*: `seLambda1()`, `seLambda2()`, `seLambda3()` and `seSplithalf()` for the four
+  coefficients, `seCor()` of an item and its rest score, and `seLambda3()` on the remaining
+  items for alpha-if-deleted. All standard errors on the four data sets agree to $10^{-11}$
+  relative (observed: $8\times10^{-15}$). In particular `seLambda1()` returns 0.0187 on the first
+  data set, not the 8.84 of eq. 25 as printed: the code computes the derivative of §12, decision
+  6, so the printed Jacobian is a misprint in the article and not a different estimator. The
+  OSF project states no licence, so the file is not in this repository: the R script reads it
+  from the directory named in `FLEXPYCTT_VDARK_OSF_DIR`, leaves this reference out when the
+  variable is not set (its test is then skipped), and writes the file's SHA-256 to the JSON.
+  The other files of the project (the simulation script and its helpers) were not run. The
+  references (1)–(3) are built without the author's code. (1) *The
   two-step procedure, literally*: the unique response patterns and their frequencies
   $\mathbf n$ are tabulated, every coefficient is a function $g(\mathbf n)$ (weighted moments,
   $N=\sum n$, divisor $N-1$), the Jacobian comes from numerical differentiation with respect to
@@ -693,7 +705,7 @@ Notes on each case:
   reports no worked example of a standard error, only the simulation of Table 7 (scaled bias
   $-4.4$% to $-3.7$% at $N=100$ and within $\pm1.5$% from $N=500$; coverage 93.2–96.2% except
   $\lambda_2$ at $N=100$, 91.5%), with which (5) is in line; the frequencies of its Table 2 are
-  one of the data sets. Not verified: the author's code, as said above; behaviour with many
+  one of the data sets. Not verified: behaviour with many
   items and few respondents; coverage near the boundary (the paper reports undercoverage
   there).
 
@@ -897,7 +909,8 @@ following the paper's own chain rule (eqs. 4–5) through gives
 $[\sum_jS_j^2/S_X^4\,\mathbf 1^\top-1/S_X^2\,\mathbf e^\top]$, which is $\Gamma_{\lambda_1}$ above
 (eq. G4 multiplies by $A_1\mathbf g_0$ where eq. 4 divides). The printed form is not invariant to
 the scale of the items and gives, for example, 8.84 instead of 0.0187 on the first V65 data set;
-the numerical two-step procedure and lavaan confirm $\Gamma_{\lambda_1}$ (§10). Eq. 26 prints
+the author's own R function `seLambda1()`, the numerical two-step procedure and lavaan all
+give $\Gamma_{\lambda_1}$ (§10), so this is a misprint in the article. Eq. 26 prints
 $K_3^2$ for $W_3^2$. (7) *The result is the asymptotically distribution-free (ADF) standard
 error*: with $\Gamma$ evaluated at $C$, $\sum_ne_n^2=\boldsymbol\delta^\top\hat\Gamma_{\mathrm{ADF}}
 \boldsymbol\delta/N$ exactly, where $\hat\Gamma_{\mathrm{ADF}}$ is Browne's fourth-moment matrix
@@ -914,4 +927,5 @@ the Flanagan–Rulon coefficient of a split (not in the paper); $\lambda_4$, $\l
 $\lambda_6$ and Revelle's $\beta$ (they take a maximum or minimum over the data, so the
 regularity conditions of the delta method fail: the paper leaves them out, and so do we);
 intervals on a transformed scale and bootstrap intervals. **Validation (V65)**: see §10; the
-comparison with the author's code on the Open Science Framework has not been made.
+standard errors agree with the author's code on the Open Science Framework to $10^{-11}$
+relative.
