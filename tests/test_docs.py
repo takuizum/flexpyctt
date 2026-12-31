@@ -29,7 +29,7 @@ def _code_only(block: str) -> list[str]:
 
 
 def test_every_page_has_a_japanese_version() -> None:
-    assert {"index", "guide", "reference"} <= set(PAGES)
+    assert {"index", "guide", "features", "reference"} <= set(PAGES)
     for page in PAGES:
         assert (DOCS / f"{page}.ja.md").exists(), page
 
@@ -66,7 +66,7 @@ def test_reference_has_an_entry_for_every_public_name(suffix: str) -> None:
         assert f"#### `{name}`" in text, name
 
 
-@pytest.mark.parametrize("page", ["index", "guide", "reference"])
+@pytest.mark.parametrize("page", ["index", "guide", "features", "reference"])
 def test_japanese_pages_do_not_link_to_english_pages(page: str) -> None:
     text = (DOCS / f"{page}.ja.md").read_text(encoding="utf-8")
     switcher = f"[English]({page}.md) | 日本語"
@@ -75,3 +75,13 @@ def test_japanese_pages_do_not_link_to_english_pages(page: str) -> None:
     assert all(link.endswith(".ja.md") for link in relative), relative
     site_links = re.findall(rf"\]\(({re.escape(DOCS_SITE)}[^)\s]*)\)", text)
     assert all(link.startswith(DOCS_SITE + "ja/") for link in site_links), site_links
+
+
+@pytest.mark.parametrize("suffix", [".md", ".ja.md"])
+def test_feature_list_names_every_public_function(suffix: str) -> None:
+    """docs/features.md has a row, linked to the reference, for every public function."""
+    text = (DOCS / f"features{suffix}").read_text(encoding="utf-8")
+    listed = set(re.findall(rf"\[`(\w+)\(\)`\]\(reference{re.escape(suffix)}#\1\)", text))
+    functions = {name for name in flexpyctt.__all__ if callable(getattr(flexpyctt, name))}
+    functions -= {name for name in functions if isinstance(getattr(flexpyctt, name), type)}
+    assert listed == functions, sorted(listed ^ functions)

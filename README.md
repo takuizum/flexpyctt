@@ -20,21 +20,6 @@ you do not fit models.
 
 **Documentation: <https://takuizum.github.io/flexpyctt/>**
 
-## Features
-
-| Feature | Details | Checked against |
-|---|---|---|
-| Polychoric correlations | `polychoric()`: polychoric / tetrachoric correlation matrices by two-step maximum likelihood, available-case missing data, lavaan's 2 x 2 zero-cell correction, smoothing of matrices that are not positive definite | lavaan `lavCor`, psych |
-| Parallel analysis | `parallel_analysis()`: polychoric or Pearson correlations, PCA or SMC eigenvalues, permutation or normal reference data, quantile or mean rule | EFAtools |
-| MAP and EKC | `velicer_map()` (original and revised), `empirical_kaiser()` | psych, EFA.dimensions, EFAtools |
-| Factor analysis and Hull | `efa()` (unrotated ULS / ML), `hull()` | psych, EFAtools |
-| Comparison data | `comparison_data()` (Ruscio & Roche, 2012) | EFAtools |
-| DETECT | `detect()`, `exploratory_detect()` (conditional covariances, DETECT, ASSI, RATIO) | sirt |
-| DIMTEST | `dimtest()` with bootstrap bias correction | simulation study |
-| Classical item analysis | `score_responses()` (scoring with an answer key), `item_analysis()` (difficulty, item–total and item–rest correlations: point-biserial or biserial / polyserial), `coefficient_alpha()` (alpha / KR-20, standardized alpha, Feldt interval, alpha if deleted), `coefficient_omega()` (omega total, Pearson or polychoric), `split_half()` (Spearman–Brown and Flanagan–Rulon coefficients of a split), `guttman_lambda()` (Guttman's λ1–λ6, with the best, worst and average split-half, and psych's λ5′), `tenberge_mu()` (ten Berge and Zegers' series of lower bounds μ0 ≤ μ1 ≤ μ2 ≤ …, which starts at alpha and λ2), `greatest_lower_bound()` (the greatest lower bound to reliability, a semidefinite programme solved with a proven bound on its numerical error), `revelle_beta()` (Revelle's beta: the worst split-half over splits of any sizes, exact up to 24 items and by the HC-SVD search beyond), `reliability_standard_errors()` (distribution-free standard errors and Wald intervals of λ1, λ2, alpha and the Spearman–Brown coefficient, and of each item's item–rest correlation and alpha if deleted), `bayesian_reliability()` (Bayesian estimation after Pfadt et al., 2022: posterior means, credible intervals and draws of alpha, λ2, λ6 and omega, from the inverse Wishart posterior of the covariance matrix and a sampler for the one-factor model, with R-hat and the effective sample size), `distractor_analysis()` (option statistics by score group) | psych, ltm, polycor, blox, lavaan, the R code of van der Ark (2025); for `greatest_lower_bound()` psych `glb.algebraic()` (Rcsdp) and base R; for `bayesian_reliability()` Bayesrel, base R, coda and the numbers printed in Pfadt et al. (2022) |
-| Conditional standard error of measurement | `conditional_sem()`: the standard error of measurement at each total score. Lord's binomial error model, Keats' correction, the within-score-group analysis of variance (Feldt, Steffen & Gupta), the Feldt–Qualls part-test estimate, Mollenkopf's polynomial smoothing, Thorndike's half-test difference; Lord's compound binomial (strong true score) model; a bootstrap over items, also within strata; score ± z·CSEM bands. With a raw-to-scale conversion, the CSEM and reliability of the scale scores (the binomial procedure of Brennan & Lee, the Feldt–Qualls approximation) | csemTools; betafunctions for Lord's $k$; base R for the binomial scale-score procedure |
-| DIF on observed scores | `mantel_haenszel()` (χ², common odds ratio, ETS delta and A / B / C classes), `mantel()` (ordered items, Liu–Agresti odds ratio), `generalized_mantel_haenszel()` (several groups, nominal categories), `logistic_dif()` (uniform / non-uniform, Nagelkerke ΔR²), `ordinal_logistic_dif()` (the same for ordered items, proportional-odds model, Nagelkerke or McKelvey–Zavoina ΔR²), `standardization()` (STD P-DIF, standardized odds ratio), `standardized_mean_difference()` (SMD for ordered items, Zwick–Thayer standard error), `sibtest()` (SIBTEST with the regression correction, 0 / 1 or ordered items), `delta_plot()` (Angoff's delta plot, fixed or normal threshold); purification | difR, mirt, deltaPlotR, ordinal, MASS, VGAM, `mantelhaen.test` |
-
 ## Installation
 
 Python 3.12 or later.
@@ -76,8 +61,25 @@ print(pa.n_factors, velicer_map(pc).n_factors, empirical_kaiser(pc).n_factors)
 Functions that draw random numbers take `rng` (an integer seed or a `numpy.random.Generator`), so
 results are reproducible.
 
-See the [user guide](https://takuizum.github.io/flexpyctt/guide/) and the
-[API reference](https://takuizum.github.io/flexpyctt/reference/) for every function.
+## Features
+
+| Area | Functions |
+|---|---|
+| Correlations | `polychoric()` (polychoric / tetrachoric) |
+| Number of dimensions | `parallel_analysis()`, `velicer_map()`, `empirical_kaiser()`, `efa()`, `hull()`, `comparison_data()`, `detect()`, `exploratory_detect()`, `dimtest()` |
+| Classical item analysis | `score_responses()`, `item_analysis()`, `coefficient_alpha()`, `coefficient_omega()`, `distractor_analysis()` |
+| Reliability | `split_half()`, `guttman_lambda()`, `tenberge_mu()`, `greatest_lower_bound()`, `revelle_beta()`, `reliability_standard_errors()`, `bayesian_reliability()` |
+| Conditional standard error of measurement | `conditional_sem()` (binomial, ANOVA, part-test, smoothing, compound binomial and bootstrap estimates; scale scores) |
+| DIF on observed scores | `mantel_haenszel()`, `mantel()`, `generalized_mantel_haenszel()`, `logistic_dif()`, `ordinal_logistic_dif()`, `standardization()`, `standardized_mean_difference()`, `sibtest()`, `delta_plot()` |
+
+What each function computes, and the R packages it is checked against, are in the
+[feature list](https://takuizum.github.io/flexpyctt/features/).
+
+## Documentation
+
+- [User guide](https://takuizum.github.io/flexpyctt/guide/) — each function on simulated data: how to call it and how to read the result
+- [Feature list](https://takuizum.github.io/flexpyctt/features/) — what each function computes and the R packages it is checked against
+- [API reference](https://takuizum.github.io/flexpyctt/reference/) — arguments, results, errors and warnings of every public name
 
 ## License
 
