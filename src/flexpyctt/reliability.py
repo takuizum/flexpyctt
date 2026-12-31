@@ -2315,7 +2315,7 @@ def _hierarchical_omega(
         )
     k = int(n_factors)
     solution = _efa.fit_factors(corr, k, method)
-    first_converged = solution.converged or _efa.is_stationary(solution, corr, method)
+    first_converged = solution.converged
     if not first_converged:
         warnings.warn(
             f"The {k}-factor solution did not converge.", ConvergenceWarning, stacklevel=stacklevel

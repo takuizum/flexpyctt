@@ -1358,7 +1358,10 @@ class EFAResult(ResultMixin):
     method : str
         ``"uls"`` or ``"ml"``.
     converged : bool
-        Whether the optimizer met its criterion.
+        Whether the solution is a minimum of the bounded problem: the projected gradient of the
+        objective is zero to :math:`10^{-5}`. A uniqueness on its bound may keep a gradient that
+        points out of the feasible region, so a Heywood case can be converged. The flag does not
+        depend on the message the optimizer ended with.
     heywood : bool
         Whether some uniqueness is at the lower bound 0.005.
     objective : float
@@ -1475,7 +1478,8 @@ def efa(
     Warns
     -----
     ConvergenceWarning
-        If the optimizer or the rotation did not converge.
+        If the solution is not a minimum (the projected gradient of the objective is above
+        :math:`10^{-5}`) or the rotation did not converge.
     HeywoodWarning
         If a uniqueness is at its lower bound.
     """
