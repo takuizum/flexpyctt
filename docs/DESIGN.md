@@ -489,7 +489,7 @@ own.
 | V63 | Lower bounds to reliability: Guttman's $\lambda_1$–$\lambda_6$, the largest, smallest and average split-half coefficient and the extreme splits (simulated ordered items: 8 items with 5 categories, 9 items with 4 categories, 12 binary items, and the first with 8% missing responses); the same on standardized items; Spearman–Brown and Flanagan–Rulon coefficients of two given splits | psych 2.6.5 `splitHalf(covar = TRUE, check.keys = FALSE, brute = TRUE)`, `guttman()` (correlation matrix); base R `cor()` of the half scores | — |
 | V64 | Revelle's $\beta$ and the worst split: simulated ordered items (8 items with one factor; 10 items in clusters of 4 and 6; 11 items in three clusters; the 10 items with two reverse-keyed; the 10 items with 8% missing responses; 30 items, beyond enumeration); Example 2.6 of Bauer (2026); 90 correlation matrices of 8, 11 and 14 items from the two simulation designs of Bauer (2026, §3.3) | blox 0.0.2 `bd.approx(search = "exhaustive")` and `bd.approx()` (HC-SVD) with `hc.beta()`; an enumeration written in the test | — |
 | V65 | Distribution-free standard errors (van der Ark, 2025) of $\lambda_1$, $\lambda_2$, $\alpha$ and the Spearman–Brown coefficient, and per item of the item–rest correlation and alpha-if-deleted: simulated ordered items (6 items with 4 categories, $N=300$; 5 items with 5 categories and an uneven split, $N=150$), 8 binary items ($N=400$), and the three 0 / 1 items of Table 2 of the paper ($N=425$); a simulation of the standard errors and of coverage | the author's R functions (`seFunctions.R`, osf.io/y3bae); the two-step procedure in R with `numDeriv::jacobian()` (numDeriv 2016.8-1.1); lavaan 0.7.2 robust standard errors of defined parameters of a saturated model (`estimator = "MLM"`); the matrix of appendix F in base R | — |
-| V66 | Bayesian estimation of $\alpha$, $\lambda_2$, $\lambda_6$ and $\omega$ (Pfadt et al., 2022): the posterior scale matrix and degrees of freedom, the posterior distribution of the coefficients of the covariance matrix, the full conditional distributions and the output of the sampler for $\omega$, HPD and equal-tailed intervals, split-$\hat R$ and the effective sample size (simulated normal items: 6 items, $N=200$; simulated items with 5 categories: 5 items, $N=60$; both also with other priors); the Cavalini example of the paper from its printed covariance matrix ($N=828$); simulations of large-sample agreement and of coverage | base R (`rWishart()`, the formulas of the paper written out, a sampler for $\omega$ written from eqs. 10–13); coda 0.19-4.1 `HPDinterval()`, `effectiveSize()`; lavaan 0.7.2 `cfa()`; the numbers printed in the paper (output of Bayesrel). **Not compared with Bayesrel itself** (not installed) | — |
+| V66 | Bayesian estimation of $\alpha$, $\lambda_2$, $\lambda_6$ and $\omega$ (Pfadt et al., 2022): the posterior scale matrix and degrees of freedom, the posterior distribution of the coefficients of the covariance matrix, the full conditional distributions and the output of the sampler for $\omega$, HPD and equal-tailed intervals, split-$\hat R$ and the effective sample size (simulated normal items: 6 items, $N=200$; simulated items with 5 categories: 5 items, $N=60$, and its first 30 rows; also with other priors); the Cavalini example of the paper from its printed covariance matrix ($N=828$); simulations of large-sample agreement and of coverage | base R (`rWishart()`, the formulas of the paper written out, a sampler for $\omega$ written from eqs. 10–13); coda 0.19-4.1 `HPDinterval()`, `effectiveSize()`; lavaan 0.7.2 `cfa()`; Bayesrel 0.8.0 `strel()` (99,000 draws per case; with LaplacesDemon 16.1.8); the numbers printed in the paper | — |
 
 Notes on each case:
 
@@ -708,6 +708,100 @@ Notes on each case:
   $\lambda_2$ at $N=100$, 91.5%), with which (5) is in line; the frequencies of its Table 2 are
   one of the data sets. Not verified: behaviour with many
   items and few respondents; coverage near the boundary (the paper reports undercoverage
+  there).
+- **Bayesian reliability (V66)**: `validation/r/ctt_bayesian_reliability_reference.R` (base R,
+  coda 0.19-4.1, lavaan 0.7.2, Bayesrel 0.8.0) writes `tests/reference/v66_bayesian_reliability.json`;
+  `tests/test_bayesian_reliability.py` compares. **The reference of record is the authors' R
+  package Bayesrel (`strel()`), layer (7) below.** It is not part of the usual R setup of this
+  repository: it was installed from CRAN with its dependency LaplacesDemon 16.1.8 into a
+  private library outside the repository, the script leaves the Bayesrel block out of the JSON
+  when the package is missing, and the tests of layer (7) are then skipped. Only its exported
+  function and its help pages were used; its source was not read. Monte Carlo output cannot agree with another program's random
+  numbers digit by digit, so the checks come in layers, each with its own tolerance. Data: six
+  normal items with one factor and unequal loadings, variances and means ($N=200$), and five
+  items with five categories ($N=60$), each with the default priors and with another set
+  ($\Psi=0.5I+0.1\,\mathbf 1\mathbf 1^\top$, $\nu_0=k+3$, $\boldsymbol\mu_0=\mathbf 1$,
+  $\kappa_0=2$, $R_0=3$, $p_0=6$, $\alpha_0=3$, $\beta_0=2$, $h_0=2$). (1) *Exact pieces*:
+  $\Psi_n$ and $\nu_n$ against base R ($10^{-10}$; observed $5\times10^{-13}$); the coefficients
+  of a drawn $\Sigma$ against `guttman_lambda()` on data built to have that covariance matrix
+  ($10^{-10}$); the HPD interval against `coda::HPDinterval()` and the equal-tailed one against
+  `quantile()` on stored draws (1,999 and 37 draws, levels 0.5, 0.8, 0.95: $10^{-14}$); split-$\hat
+  R$ and the effective sample size against the formulas of Gelman et al. (2013) written out in R
+  on stored chains ($10^{-10}$ relative), and within 25% of `coda::effectiveSize()`, which is
+  another estimator. (2) *The draws against closed forms* (in the tests): the mean and the
+  variance of the entries of 200,000 inverse Wishart draws against
+  $\Psi/(\nu-k-1)$ and the known variance, and the quantiles of alpha against
+  `scipy.stats.invwishart`; each step of the sampler for $\omega$ with the other blocks fixed
+  (200,000 draws): mean and variance of the factor scores, of $1/\phi$ (gamma), of
+  $\psi_j^{-1}$ (gamma) and of the loadings given $\psi_j$, with a non-zero $\lambda_0$. All
+  within 5 Monte Carlo standard errors. (3) *Distributional agreement with R*: mean, standard
+  deviation and the 2.5%, 25%, 50%, 75% and 97.5% quantiles of the posterior of $\alpha$,
+  $\lambda_2$ and $\lambda_6$ from 100,000 draws against 400,000 draws of `rWishart()` in R, and
+  of $\omega$ from 64 chains of 1,200 draws (effective sample size about 50,000–60,000) against a
+  sampler written in R from eqs. 10–13, item by item (4 chains of 25,000 sweeps; effective
+  sample size 65,000–78,000 by coda). The tolerance is 5 standard errors of the difference,
+  with $\mathrm{sd}\sqrt{1/N_1+1/N_2}$ for a mean, $1/\sqrt2$ of that for a standard deviation
+  and the normal-density formula for a quantile; the largest observed is 3.1 (the 2.5% quantile
+  of $\lambda_2$, where the normal density understates the error of a skewed posterior). In
+  absolute terms the posterior means agree to $2\times10^{-4}$ or better. The R sampler is
+  independent code for the same published algorithm: it checks the implementation, not the
+  reading of the paper. (4) *The paper's own numbers* (the output of Bayesrel printed in
+  appendix D for the Cavalini data, 8 items, $N=828$, 2,700 draws): the covariance matrix
+  printed there reproduces the paper's frequentist $\alpha=.7783201$ and $\lambda_2=.7846576$ to
+  all printed digits. Posterior mean and 95% HPD interval here (20,000 draws) against the paper:
+  $\alpha$ .7778 [.7552, .7999] against .7774 [.7529, .7985]; $\lambda_2$ .7846 [.7623, .8057]
+  against .7843 [.7611, .8055]; $\omega$ .7801 [.7568, .8024] against .7803 [.7575, .7998];
+  $p(\lambda_2>.80)$ .080 against .075. The test allows 0.001 for a mean (the paper's Monte Carlo
+  standard error is 0.0002), 0.004 for an interval limit and 0.02 for the probability. The
+  $\omega$ uses data constructed to have the printed covariance matrix, which is enough because
+  the sampler depends on the centred data only through it. *The prior scale matrix*: with
+  `covariance_scale=1.0` the means are .7774 and .7842, 0.2 of the paper's Monte Carlo standard
+  errors from the printed values, where the default ($10^{-10}I$, the formula as printed) is
+  1.8 away. With $N=828$ and 2,700 draws that cannot separate the two readings; layer (7)
+  does, at $N=30$, and it is the default that agrees with Bayesrel. (5) *Sanity*: with $N=200$ the posterior means are within a third of a
+  posterior standard deviation of the sample $\alpha$, $\lambda_2$, $\lambda_6$ and of $\omega$
+  from a one-factor model fitted by maximum likelihood (`lavaan::cfa()`); with $N=6{,}000$ they
+  are within 0.001 of `coefficient_alpha()` and `guttman_lambda()` and within 0.003 of
+  `coefficient_omega()` (items with unit variances); the same seed gives the same draws, and the
+  draws of alpha do not depend on whether $\omega$ is asked for. (6) *Coverage* (one factor,
+  five normal items, loadings 0.5–0.8, $N=100$, 200 replications, 1,000 draws each): the 95% HPD
+  interval contains the population value in 94.5% ($\alpha$), 94.0% ($\lambda_2$) and 94.5%
+  ($\omega$) of the replications, in line with the paper's Table 1 (93–95%); the test requires
+  90–99%. A finding recorded rather than hidden: with a prior mean of the loadings other than
+  0 the two signs of the factor are no longer equivalent, the posterior of $\omega$ has two
+  modes of different mass and a chain stays near the one it starts in (chain means of 0.735 and
+  0.742 on the second data set with $\lambda_0=0.5$, in R and here alike), so the comparison of
+  whole chains keeps $\lambda_0=0$. (7) *Bayesrel* (0.8.0; `strel()` with `n.iter=34000`, `n.burnin=1000`,
+  `n.chains=3`: 99,000 draws per case): the six normal items ($N=200$), the five items with five
+  categories ($N=60$) and the first 30 rows of those, with the default priors of both programs,
+  and the five items with other priors (`k0=1`, `df0=8`, `a0=3`, `b0=2`, here
+  `covariance_scale=1.0`, `covariance_df=8`, `residual_shape=3`, `residual_rate=2`). Mean,
+  standard deviation and the 2.5%, 25%, 50%, 75% and 97.5% quantiles of the posterior of
+  $\alpha$ and $\lambda_2$ (100,000 draws here) and of $\omega$ (64 chains of 1,200 draws,
+  effective sample size 49,000–59,000, against 65,000–77,000 by coda for Bayesrel), with the
+  tolerance of layer (3): 5 standard errors of the difference. The largest observed is 1.95 for
+  $\alpha$ and $\lambda_2$ and 3.25 for $\omega$ (a quantile); the posterior means agree to
+  $3\times10^{-4}$ for $\alpha$ and $\lambda_2$ and $6\times10^{-4}$ for $\omega$, and the 95%
+  HPD limits of $\omega$ to a tenth of a posterior standard deviation. *The prior scale matrix
+  is settled*: Bayesrel documents `k0` as the multiplier of the diagonal of the scale matrix
+  with default $10^{-10}$, and at $N=30$ its posterior means ($\alpha$ .8004, $\lambda_2$ .8178)
+  are 0.7 and 1.0 standard errors from those of `covariance_scale=1e-10` (.8006, .8181) and 20
+  and 21 from those of `covariance_scale=1.0` (.7953, .8130); the test requires less than 5 and
+  more than 15. *$\lambda_6$ differs by definition*: Bayesrel's $\lambda_6$ is that of the
+  correlation matrix of each draw (found from its output, which equals this form and not the
+  other), here it is that of the covariance matrix, as in `guttman_lambda()`. The test computes
+  the correlation form from the same draws and compares that (largest 2.2 standard errors), and
+  checks that the two forms do differ on the six normal items, whose variances are unequal
+  (.8186 here, .8258 in Bayesrel). *Defaults*: one run of Bayesrel with its defaults is stored
+  (3 chains, 1,000 iterations, burn-in 50, no thinning: 2,850 draws; posterior mean and 95% HPD
+  interval; $\alpha$, $\lambda_2$, the glb and $\omega$) and the test checks these facts, and
+  that a default run here agrees with it to 0.002 in the means and 0.006 in the interval
+  limits. The variance of the factor that Bayesrel reports has mean 0.97–1.00 and standard
+  deviation close to $\sqrt{2/n}$, as a draw of $\phi$ given standardized scores has. Not
+  verified: Bayesrel's order of the four steps (not visible from outside; the output agrees);
+  Bayesrel's glb, $\lambda_4$ and its handling of missing scores, which are not implemented;
+  categorical data (the model is normal); more items than about 20; coverage
+  with very small samples or uncorrelated items (the paper reports undercoverage of $\lambda_2$
   there).
 
 ## 11. Conditional standard error of measurement (`conditional_sem()`, `CSEMResult`; V58)
@@ -983,8 +1077,10 @@ $h_0=1$, and for the scale matrix the paper's $\Psi=(\kappa_0^{-1}\Psi_0)^{-1}$ 
 $\Psi_0=I_k$, which is $10^{-10}I_k$: the posterior scale is in effect $S$. They are the fields
 of `BayesianReliabilityPrior`, and `covariance_scale` is $\Psi$ itself (a number $c$ means
 $cI_k$), so that a prior scale of $I_k$, the other possible reading of "$\Psi_0=I_k$", is
-`covariance_scale=1.0`. The two readings differ by about $1/(n\,\bar s^2)$ in relative terms
-and cannot be told apart from the numbers the paper prints ($n=828$). The priors are on the
+`covariance_scale=1.0`. The two readings differ by about $1/(n\,\bar s^2)$ in relative terms;
+Bayesrel settles it: its `k0` is "the scalar multiplier for the diagonal of the scaling
+matrix", default $10^{-10}$, and its output agrees with $10^{-10}I_k$ and not with $I_k$ at
+$n=30$ (§10); so $\Psi_0=I_k$ is the matrix that $\kappa_0$ multiplies, as the formula says. The priors are on the
 scale of the item scores: $\Psi$, $R_0$, $\beta_0$ and $h_0$ are not invariant to rescaling the
 items, so with the defaults $\omega$ changes slightly when the items are multiplied by a
 constant, while $\alpha$, $\lambda_2$ and $\lambda_6$ change only through $10^{-10}I_k$. (3)
@@ -992,10 +1088,12 @@ constant, while $\alpha$, $\lambda_2$ and $\lambda_6$ change only through $10^{-
 B), with the median and the standard deviation next to it; the interval is the highest posterior
 density interval by default, as in the paper, or the equal-tailed one
 (`interval="equal_tailed"`, quantiles of type 7). The HPD interval of $N$ draws is the shortest
-$[x_{(i)},x_{(i+g)}]$ with $g=\lfloor cN+\tfrac12\rfloor$ for level $c$ (the first when several
-are equally short); it assumes one mode. (4) *Number of draws*: the paper's simulation used
+$[x_{(i)},x_{(i+g)}]$ with $g$ the integer nearest to $cN$ for level $c$ (a half goes to the
+even integer, as in coda's `HPDinterval()`; the first interval when several are equally short); it assumes one mode. (4) *Number of draws*: the paper's simulation used
 1,000 iterations with a burn-in of 50 and does not state the number of chains or thinning; its
-example output implies 2,700 draws. The defaults here are 4 chains of 1,000 kept draws after a
+example output implies 2,700 draws. Bayesrel 0.8.0 defaults to 3 chains of 1,000 iterations with
+a burn-in of 50 and no thinning (2,850 draws), and applies them to the draws of the covariance
+matrix as well. The defaults here are 4 chains of 1,000 kept draws after a
 burn-in of 200, no thinning: `n_draws` counts kept draws per chain, not iterations. Four chains
 make $\hat R$ meaningful, and 4,000 draws put the Monte Carlo standard error of a posterior
 mean near 2% of the posterior standard deviation; an HPD limit is less stable than a mean (the
@@ -1019,8 +1117,12 @@ least squares and is the reliability of the sum of the standardized items; this 
 sum of the items as scored and uses no reversal of negatively loading items. The two are close
 when the items have similar variances. (8) *Complete rows only*: the conjugate posterior and
 the sampler are for complete data, so `missing` accepts only `"listwise"` and `"pairwise"`
-raises, as in `reliability_standard_errors()`; imputing the missing scores inside the sampler
-is left out. (9) *When it cannot run*: $\Psi_n$ must be positive definite, which with the
+raises, as in `reliability_standard_errors()`; imputing the missing scores inside the sampler,
+which is what Bayesrel does by default (`missing="pairwise"`), is left out. Also left out: the
+greatest lower bound and $\lambda_4$, which Bayesrel offers. *$\lambda_6$ is that of the
+covariance matrix of each draw*, the same quantity as `guttman_lambda()`; Bayesrel computes
+its $\lambda_6$ from the correlation matrix of each draw, a different number when the item
+variances differ (§10). (9) *When it cannot run*: $\Psi_n$ must be positive definite, which with the
 default prior needs more complete rows than items and no linearly dependent items; otherwise
 `SpecificationError` (a proper `covariance_scale` lifts the requirement). $\omega$ needs three
 items. (10) *Diagnostics*: split-$\hat R$ and the effective sample size of Gelman et al. (2013,

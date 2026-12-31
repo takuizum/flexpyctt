@@ -14,7 +14,7 @@ flexpyctt は関連する 3 つのパッケージの 1 つで、それぞれが�
   乱数を使う関数は `rng`（シードまたは `numpy.random.Generator`）を受け取る。
 - 推定済みのモデル（`FitResult`）が要る道具は flexpyirt に、データだけで済む道具はここに置く。
 - 設計は [docs/DESIGN.ja.md](docs/DESIGN.ja.md) にある（各道具が何を計算するか、決めたこと、照合ケース V24、V25、
-  V27〜V30、V46、V47、V58〜V65）。先にそこで決めてから、コードを書く。docstring の「DESIGN.md §…」はこの文書を指す。
+  V27〜V30、V46、V47、V58〜V66）。先にそこで決めてから、コードを書く。docstring の「DESIGN.md §…」はこの文書を指す。
   文書の中の「flexpyirt §…」は flexpyirt の設計文書を指す（これらの道具の計画と、JAX 版ポリコリックの実装が
   そこにある）。
 - flexpyirt は非公開のヘルパーを 4 つ import している: `correlation._coerce_ordinal` と
@@ -40,7 +40,7 @@ flexpyctt は関連する 3 つのパッケージの 1 つで、それぞれが�
 - すべての変更は PR で入れる。`main` と `develop` はルールセットで保護されていて、CI（`test (3.12/3.13)`）と
   `pr-rules` が通るまでマージできない。
 - PR はリポジトリのオーナーがレビューしてからマージする（自動マージはしない）。
-- 数値計算のコードを変えるときは、R（lavaan, psych, ltm, polycor, EFAtools, EFA.dimensions, sirt, difR, csemTools, mirt, deltaPlotR, blox）との照合テストが通ること。参照値は
+- 数値計算のコードを変えるときは、R（lavaan, psych, ltm, polycor, EFAtools, EFA.dimensions, sirt, difR, csemTools, mirt, deltaPlotR, blox, coda, Bayesrel）との照合テストが通ること。参照値は
   `tests/reference/` にコミットしてあり、CI では R を実行しない。
 
 ## リリース
