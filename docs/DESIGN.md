@@ -972,8 +972,8 @@ Notes on each case:
   on the covariance matrix, to $10^{-12}$ (observed: $10^{-15}$). The formula was established
   from psych's output, not from its help page (garbled) or its source (not read). Tests record
   that it is not a lower bound: 1.5, 1.138 and 1.039 for two, three and four identical items,
-  and 0.687 against a glb of 0.637 on the four continuous items. **Owner's decision**: whether
-  a coefficient that is not a bound should stay in `GuttmanResult`.
+  and 0.687 against a glb of 0.637 on the four continuous items. **Decided by the owner**
+  (2026-12-31): the coefficient stays in `GuttmanResult`, documented as not a bound.
   (3) **The glb: `psych::glb.algebraic()`.** It solves the same programme with Rcsdp (the
   CSDP solver). Rcsdp 0.1.57.6 (CRAN, a binary; it depends on nothing outside base R) is not in
   the system library: it was installed with the owner's approval (2026-12-31) into the private
@@ -1546,7 +1546,7 @@ It belongs with $\lambda_5$, from whose ingredients it is made, and a function o
 one number would be out of proportion. (2) The property `lambdas` keeps its six entries: it is
 "Guttman's six bounds", and $\lambda_5'$ is neither Guttman's nor a bound. (3) The docstring
 and the reference say that it is psych's coefficient and not a lower bound, with the example
-above. Whether to keep it at all is the owner's call (§10).
+above. The owner decided to keep it (2026-12-31).
 
 *The greatest lower bound.* The reliability of the total is $1-\sum_j\theta_j/\sigma_X^2$ for
 the unknown error variances $\theta_j$. Classical test theory says only that the errors are
