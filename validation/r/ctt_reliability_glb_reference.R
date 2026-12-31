@@ -12,10 +12,13 @@
 #   sqrt(1 + s_j^2), minimized over Y and s by BFGS (optim) from several starts. The minimum
 #   is the largest sum of unique variances, and the unique variances follow from
 #   complementary slackness, u_j = (C Z)_jj / z_jj. flexpyctt uses a primal barrier method;
-# - psych::glb.fa(): an approximation by factor analysis, recorded for a loose comparison;
-# - psych::glb.algebraic(), the semidefinite programme solved by Rcsdp, ONLY when Rcsdp is
-#   installed (it is not in the system library; installing it needs the owner's approval).
-#   Without it "rcsdp" is null in every case and the other values are still written.
+# - psych::glb.algebraic(), the semidefinite programme solved by Rcsdp (CSDP). Rcsdp 0.1.57.6
+#   (CRAN) is not in the system library: it was installed, with the owner's approval, into a
+#   private library, so run
+#     R_LIBS=~/.local/share/flexpyctt/rlib Rscript validation/r/ctt_reliability_glb_reference.R
+#   Without Rcsdp "rcsdp" is null in every case, the other values are still written and the
+#   tests against it are skipped: do not commit a JSON generated without it;
+# - psych::glb.fa(): an approximation by factor analysis, recorded for a loose comparison.
 suppressMessages({
   library(psych)
   library(jsonlite)
