@@ -1,10 +1,11 @@
 """Lower bounds to reliability from the item covariance matrix (DESIGN.md §12).
 
 Split-half reliability for a given split (:func:`split_half`), Guttman's six lower bounds
-(:func:`guttman_lambda`), with the best, worst and average split-half coefficient, and Revelle's
+(:func:`guttman_lambda`), with the best, worst and average split-half coefficient, Revelle's
 beta (:func:`revelle_beta`), the worst split-half coefficient over splits of any sizes on the
-item correlation matrix. Coefficients alpha and omega are in :mod:`flexpyctt.item_analysis`.
-NumPy / pandas only.
+item correlation matrix, and distribution-free standard errors of lambda 1, lambda 2, alpha
+and the Spearman-Brown coefficient (:func:`reliability_standard_errors`). Coefficients alpha
+and omega are in :mod:`flexpyctt.item_analysis`. NumPy / SciPy / pandas only.
 """
 
 from __future__ import annotations
@@ -18,8 +19,9 @@ from typing import Literal
 
 import numpy as np
 import pandas as pd
+from scipy.special import ndtri
 
-from flexpyctt.errors import NotPositiveDefiniteWarning, SpecificationError
+from flexpyctt.errors import FlexpycttWarning, NotPositiveDefiniteWarning, SpecificationError
 from flexpyctt.item_analysis import (
     MissingRule,
     _apply_missing_rule,
@@ -30,9 +32,11 @@ from flexpyctt.item_analysis import (
 
 __all__ = [
     "GuttmanResult",
+    "ReliabilitySEResult",
     "RevelleBetaResult",
     "SplitHalfResult",
     "guttman_lambda",
+    "reliability_standard_errors",
     "revelle_beta",
     "split_half",
 ]
@@ -43,6 +47,8 @@ _REVELLE_METHODS = ("auto", "exhaustive", "hcsvd")
 _ENUMERATION_CHUNK = 1 << 15
 _SPARSE_MAX_ITER = 500
 _SPARSE_TOL = 1e-8
+_SE_COLUMNS = ["estimate", "se", "lower", "upper"]
+_SE_ZERO = 1e-10
 
 
 def _covariance(
@@ -59,6 +65,26 @@ def _covariance(
             f"{cov.sum():.3g}."
         )
     return names, cov, int(values.shape[0])
+
+
+def _first_half_mask(names: list[str], first_half: Sequence[str] | None) -> np.ndarray:
+    """Boolean mask of the items in the first half (default: odd positions)."""
+    if first_half is None:
+        in_first = np.arange(len(names)) % 2 == 0
+    else:
+        if isinstance(first_half, str):
+            raise SpecificationError("first_half must be a sequence of item names, not a string.")
+        chosen = [str(name) for name in first_half]
+        unknown = [name for name in chosen if name not in names]
+        if unknown:
+            raise SpecificationError(f"first_half has unknown items: {unknown}.")
+        if len(set(chosen)) != len(chosen):
+            raise SpecificationError("first_half names an item more than once.")
+        in_first = np.isin(names, chosen)
+    if in_first.all() or not in_first.any():
+        raise SpecificationError("Each half needs at least one item.")
+    out: np.ndarray = in_first
+    return out
 
 
 # --------------------------------------------------------------------------------------------
@@ -153,20 +179,7 @@ def split_half(
     Psychology, 3*(3), 271–295.
     """
     names, cov, n_obs = _covariance(data, missing, "split_half")
-    if first_half is None:
-        in_first = np.arange(len(names)) % 2 == 0
-    else:
-        if isinstance(first_half, str):
-            raise SpecificationError("first_half must be a sequence of item names, not a string.")
-        chosen = [str(name) for name in first_half]
-        unknown = [name for name in chosen if name not in names]
-        if unknown:
-            raise SpecificationError(f"first_half has unknown items: {unknown}.")
-        if len(set(chosen)) != len(chosen):
-            raise SpecificationError("first_half names an item more than once.")
-        in_first = np.isin(names, chosen)
-    if in_first.all() or not in_first.any():
-        raise SpecificationError("Each half needs at least one item.")
+    in_first = _first_half_mask(names, first_half)
     a = in_first.astype(np.float64)
     var_a = float(a @ cov @ a)
     var_b = float((1.0 - a) @ cov @ (1.0 - a))
@@ -673,4 +686,297 @@ def revelle_beta(
         exhaustive=exhaustive,
         n_items=p,
         n_obs=int(values.shape[0]),
+    )
+
+
+# --------------------------------------------------------------------------------------------
+# Distribution-free standard errors
+# --------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ReliabilitySEResult:
+    r"""Result of :func:`reliability_standard_errors`.
+
+    Attributes
+    ----------
+    table : pandas.DataFrame
+        One row per coefficient (``lambda1``, ``lambda2``, ``alpha``, ``spearman_brown``) with
+        the columns ``estimate``, ``se``, ``lower`` and ``upper``. ``alpha`` is Guttman's
+        :math:`\lambda_3`; ``spearman_brown`` is the split-half coefficient of ``halves``.
+    item_rest : pandas.DataFrame
+        One row per item with the same columns: the correlation of the item with the sum of the
+        other items (the corrected item-total correlation).
+    alpha_if_deleted : pandas.DataFrame
+        One row per item with the same columns: coefficient alpha of the other items (NaN with
+        two items).
+    halves : tuple of list of str
+        The items of the two halves behind ``spearman_brown``.
+    confidence_level : float
+        Level of the Wald intervals.
+    n_items : int
+        Number of items.
+    n_obs : int
+        Respondents used (complete rows).
+    """
+
+    table: pd.DataFrame
+    item_rest: pd.DataFrame
+    alpha_if_deleted: pd.DataFrame
+    halves: tuple[list[str], list[str]]
+    confidence_level: float
+    n_items: int
+    n_obs: int
+
+
+def _delta_variance(influence: np.ndarray) -> float:
+    r""":math:`\sum_ne_n^2-(\sum_ne_n)^2/N` (van der Ark, 2025, eq. 13, per respondent)."""
+    if not np.all(np.isfinite(influence)):
+        return float("nan")
+    variance = float(influence @ influence) - float(influence.sum()) ** 2 / influence.shape[0]
+    return variance if variance > 0.0 else 0.0
+
+
+def _lambda1_terms(centred: np.ndarray) -> tuple[float, np.ndarray]:
+    r""":math:`\hat\lambda_1` and its per-respondent terms :math:`e_n` from centred scores."""
+    n = centred.shape[0]
+    total = centred.sum(axis=1)
+    squares = np.sum(centred * centred, axis=1)
+    trace = float(squares.sum()) / (n - 1)
+    variance = float(total @ total) / (n - 1)
+    if not variance > 0.0:
+        return float("nan"), np.full(n, np.nan)
+    terms = (trace / variance**2 * total**2 - squares / variance) / (n - 1)
+    return 1.0 - trace / variance, terms
+
+
+def _lambda2_terms(centred: np.ndarray) -> tuple[float, np.ndarray]:
+    r""":math:`\hat\lambda_2` and its per-respondent terms :math:`e_n` from centred scores.
+
+    The terms are NaN when no covariance between items differs from 0: the square root is then
+    not differentiable.
+    """
+    n, k = centred.shape
+    lambda1, terms1 = _lambda1_terms(centred)
+    cov = centred.T @ centred / (n - 1)
+    off = cov - np.diag(np.diag(cov))
+    total = centred.sum(axis=1)
+    variance = float(total @ total) / (n - 1)
+    root = float(np.sqrt(k / (k - 1) * np.sum(off**2)))
+    estimate = lambda1 + root / variance
+    if not root > 0.0:
+        return estimate, np.full(n, np.nan)
+    quadratic = np.einsum("ni,ij,nj->n", centred, off, centred)
+    terms2 = (k / (k - 1) * quadratic / (root * variance) - root * total**2 / variance**2) / (n - 1)
+    return estimate, terms1 + terms2
+
+
+def _correlation_terms(x: np.ndarray, y: np.ndarray) -> tuple[float, np.ndarray]:
+    r"""Correlation of two centred scores and its :math:`e_n` (van der Ark, 2025, eq. 23).
+
+    Written with :math:`K/C_{XY}=1/(S_XS_Y)`, so that a covariance of 0 needs no special case.
+    """
+    n = x.shape[0]
+    var_x, var_y = float(x @ x) / (n - 1), float(y @ y) / (n - 1)
+    if not (var_x > 0.0 and var_y > 0.0):
+        return float("nan"), np.full(n, np.nan)
+    r = float(x @ y) / (n - 1) / float(np.sqrt(var_x * var_y))
+    terms = (
+        x * y / float(np.sqrt(var_x * var_y))
+        - r * x * x / (2.0 * var_x)
+        - r * y * y / (2.0 * var_y)
+    ) / (n - 1)
+    return r, terms
+
+
+def _se_rows(
+    estimates: list[float], terms: list[np.ndarray], z: float, index: pd.Index
+) -> pd.DataFrame:
+    """``estimate``, ``se``, ``lower``, ``upper`` rows; an SE below ``_SE_ZERO`` is 0."""
+    rows = []
+    for estimate, influence in zip(estimates, terms, strict=True):
+        se = float(np.sqrt(_delta_variance(influence))) if np.isfinite(estimate) else float("nan")
+        if se < _SE_ZERO:
+            se = 0.0
+        rows.append((estimate, se, estimate - z * se, estimate + z * se))
+    return pd.DataFrame(rows, index=index, columns=_SE_COLUMNS)
+
+
+def reliability_standard_errors(
+    data: pd.DataFrame | np.ndarray,
+    *,
+    first_half: Sequence[str] | None = None,
+    missing: Literal["listwise"] = "listwise",
+    confidence_level: float = 0.95,
+) -> ReliabilitySEResult:
+    r"""Distribution-free standard errors of four reliability coefficients (van der Ark, 2025).
+
+    The coefficients are Guttman's :math:`\lambda_1` and :math:`\lambda_2`, coefficient alpha
+    (:math:`\lambda_3`) and the Spearman–Brown split-half coefficient, with the item-rest
+    correlation and alpha-if-deleted of each item.
+
+    The frequencies :math:`\mathbf n` of the observed response patterns are taken to be
+    multinomial, and nothing else is assumed (no normality, no ANOVA model). For a coefficient
+    :math:`\hat\theta=g(\mathbf n)` with Jacobian :math:`G`, the delta method gives
+    :math:`\widehat{\operatorname{Var}}(\hat\theta)=G\bigl(D(\mathbf n)-\mathbf n\mathbf n^\top
+    /N\bigr)G^\top` (van der Ark, 2025, eq. 11). Written per respondent, with
+    :math:`\mathbf z_n` the centred item scores of respondent :math:`n`, :math:`C` the
+    covariance matrix (divisor :math:`N-1`) and :math:`\Gamma=\partial g/\partial C`,
+
+    .. math::
+        \widehat{\mathrm{SE}}(\hat\theta)=\sqrt{\sum_ne_n^2-\frac1N\Bigl(\sum_ne_n\Bigr)^2},
+        \qquad e_n=\frac{\mathbf z_n^\top\Gamma\,\mathbf z_n-\operatorname{tr}(\Gamma C)}{N-1}.
+
+    The four coefficients do not change when :math:`C` is multiplied by a constant, so
+    :math:`\operatorname{tr}(\Gamma C)=0=\sum_ne_n`. With :math:`k` items,
+    :math:`t=\operatorname{tr}C`, :math:`\sigma_X^2=\mathbf 1^\top C\mathbf 1`, :math:`C^*` the
+    matrix :math:`C` with a zero diagonal and
+    :math:`q=\sqrt{\tfrac{k}{k-1}\sum_{i\ne j}c_{ij}^2}`,
+
+    .. math::
+        \Gamma_{\lambda_1}&=\frac{t}{\sigma_X^4}\mathbf 1\mathbf 1^\top-\frac{1}{\sigma_X^2}I,
+        \qquad \Gamma_{\alpha}=\frac{k}{k-1}\Gamma_{\lambda_1},\\
+        \Gamma_{\lambda_2}&=\Gamma_{\lambda_1}+\frac{k}{k-1}\frac{C^*}{q\,\sigma_X^2}
+        -\frac{q}{\sigma_X^4}\mathbf 1\mathbf 1^\top
+
+    (eqs. 25-27 and appendices G and H). For the half scores :math:`A` and :math:`B` with
+    correlation :math:`r` (eqs. 23-24, centred scores :math:`a_n`, :math:`b_n`),
+
+    .. math::
+        e_n^{(r)}=\frac{1}{N-1}\Bigl(\frac{a_nb_n}{S_AS_B}-\frac{r\,a_n^2}{2S_A^2}
+        -\frac{r\,b_n^2}{2S_B^2}\Bigr),\qquad
+        e_n^{(\rho_{SB})}=\frac{2}{(1+r)^2}\,e_n^{(r)},\qquad\rho_{SB}=\frac{2r}{1+r}.
+
+    The item-rest correlation of item :math:`j` uses :math:`e_n^{(r)}` with the item and the sum
+    of the other items; alpha if the item is deleted uses :math:`\Gamma_\alpha` of the other
+    items. The interval is the Wald interval
+    :math:`\hat\theta\pm z_{1-\gamma/2}\widehat{\mathrm{SE}}`; it is not cut off at 1.
+
+    The estimates are those of :func:`guttman_lambda`, :func:`coefficient_alpha`,
+    :func:`split_half` and :func:`item_analysis` on complete data. Feldt's interval in
+    :func:`coefficient_alpha` assumes the ANOVA model behind alpha (and normal scores); this
+    one does not, and in the simulations of van der Ark (2025, Table 7) it kept the nominal
+    coverage where Feldt's interval was too wide. Both are large-sample results: near the
+    boundary of the parameter space (a coefficient close to 1, items almost without variance)
+    or with few respondents the Wald interval covers less often than its level.
+    :math:`\lambda_4`, :math:`\lambda_5`, :math:`\lambda_6` and Revelle's beta take a maximum
+    or minimum over the data, which the delta method does not allow, so they have no standard
+    error here.
+
+    Parameters
+    ----------
+    data : pandas.DataFrame or numpy.ndarray
+        Respondents x items of numeric item scores; NaN is missing. At least two items.
+    first_half : sequence of str, optional
+        Items of the first half of the split-half coefficient; the other items form the second.
+        Default: the items in odd positions against those in even positions.
+    missing : {"listwise"}, default "listwise"
+        Only complete rows are used: the standard errors are derived for the frequencies of
+        complete response patterns, so there is no pairwise-complete version.
+    confidence_level : float, default 0.95
+        Level of the Wald intervals, in (0, 1).
+
+    Returns
+    -------
+    ReliabilitySEResult
+
+    Raises
+    ------
+    SpecificationError
+        Fewer than two items, an item, half score or total score without variance, too few
+        complete rows, a ``first_half`` that is not a proper subset of the items, ``missing``
+        other than ``"listwise"``, or ``confidence_level`` outside (0, 1).
+
+    Warns
+    -----
+    FlexpycttWarning
+        If a standard error is 0 or not defined. It is 0 when the estimate does not vary under
+        the estimated distribution (for example two halves that correlate 1), and NaN when the
+        coefficient is not differentiable at the data: a half-score correlation of -1,
+        :math:`\lambda_2` when every covariance between items is 0, or a rest score without
+        variance.
+
+    References
+    ----------
+    van der Ark, L. A. (2025). Standard errors for reliability coefficients. *Psychometrika,
+    90*(5), 1679–1704. https://doi.org/10.1017/psy.2025.10050
+    """
+    what = "reliability_standard_errors"
+    if missing != "listwise":
+        raise SpecificationError(
+            f'{what}() uses complete rows only (missing="listwise"), got {missing!r}: the '
+            "standard errors are derived for complete response patterns."
+        )
+    if not (0.0 < confidence_level < 1.0):
+        raise SpecificationError(f"confidence_level must be in (0, 1), got {confidence_level!r}.")
+    names, raw = _coerce_scores(data, what=what, min_items=2)
+    values = _apply_missing_rule(raw, "listwise")
+    _check_items(names, values)
+    in_first = _first_half_mask(names, first_half)
+    n, k = values.shape
+    centred = values - values.mean(axis=0)
+    total = centred.sum(axis=1)
+    if not float(total @ total) > 0.0:
+        raise SpecificationError(f"{what}() needs a total score with positive variance.")
+    z = float(ndtri(0.5 + confidence_level / 2.0))
+
+    lambda1, terms1 = _lambda1_terms(centred)
+    lambda2, terms2 = _lambda2_terms(centred)
+    half_a = centred[:, in_first].sum(axis=1)
+    r, terms_r = _correlation_terms(half_a, total - half_a)
+    if np.isnan(r):
+        raise SpecificationError("A half score has no variance.")
+    if 1.0 + r > _SE_ZERO:
+        spearman_brown, terms_sb = 2.0 * r / (1.0 + r), 2.0 / (1.0 + r) ** 2 * terms_r
+    else:
+        spearman_brown, terms_sb = float("nan"), np.full(n, np.nan)
+    scale = k / (k - 1)
+    table = _se_rows(
+        [lambda1, lambda2, scale * lambda1, spearman_brown],
+        [terms1, terms2, scale * terms1, terms_sb],
+        z,
+        pd.Index(["lambda1", "lambda2", "alpha", "spearman_brown"], name="coefficient"),
+    )
+
+    items = pd.Index(names, name="item")
+    rest = [_correlation_terms(centred[:, j], total - centred[:, j]) for j in range(k)]
+    item_rest = _se_rows([e for e, _ in rest], [t for _, t in rest], z, items)
+    if k > 2:
+        deleted = [_lambda1_terms(np.delete(centred, j, axis=1)) for j in range(k)]
+        shrink = (k - 1) / (k - 2)
+        alpha_if_deleted = _se_rows(
+            [shrink * e for e, _ in deleted], [shrink * t for _, t in deleted], z, items
+        )
+    else:
+        alpha_if_deleted = pd.DataFrame(np.nan, index=items, columns=_SE_COLUMNS)
+
+    frames = {"": table, "item_rest of ": item_rest}
+    if k > 2:
+        frames["alpha_if_deleted of "] = alpha_if_deleted
+    flagged = [
+        f"{prefix}{label}"
+        for prefix, frame in frames.items()
+        for label, se in frame["se"].items()
+        if not se > 0.0
+    ]
+    if flagged:
+        warnings.warn(
+            "A standard error is 0 or not defined (the estimate is on the boundary of the "
+            "parameter space, or the coefficient is not differentiable at the data): "
+            + ", ".join(flagged)
+            + ".",
+            FlexpycttWarning,
+            stacklevel=2,
+        )
+    return ReliabilitySEResult(
+        table=table,
+        item_rest=item_rest,
+        alpha_if_deleted=alpha_if_deleted,
+        halves=(
+            [name for name, first in zip(names, in_first, strict=True) if first],
+            [name for name, first in zip(names, in_first, strict=True) if not first],
+        ),
+        confidence_level=float(confidence_level),
+        n_items=k,
+        n_obs=int(n),
     )
