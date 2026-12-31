@@ -528,8 +528,9 @@ $$e_n^{(r)} = \frac{1}{N-1} \Bigl(\frac{a_n b_n}{S_A S_B} - \frac{r\, a_n^2}{2 S
 項目が 2 つ未満、分散のない項目・半分の得点・合計得点、完全な行が 2 つ未満、`first_half` が項目の真部分集合で
 ない、`missing` が `"listwise"` 以外、`confidence_level` が (0, 1) の外のときは `SpecificationError`。
 
-論文の 2 段階の手続きを数値微分のヤコビ行列で行ったもの（numDeriv）と、飽和モデルで係数を定義パラメータとした
-ときの lavaan の頑健な標準誤差とで照合している。著者自身のコードとは照合していない。
+著者の R 関数（Open Science Framework の `seFunctions.R`、osf.io/y3bae。相対 $10^{-11}$ で一致）、論文の 2 段階の
+手続きを数値微分のヤコビ行列で行ったもの（numDeriv）、飽和モデルで係数を定義パラメータとしたときの lavaan の
+頑健な標準誤差と照合している。
 
 ### `ReliabilitySEResult`
 

@@ -8,7 +8,7 @@
 flexpyctt は、IRT モデルを推定する [flexpyirt](https://pypi.org/project/flexpyirt/) と対になるパッケージです。
 flexpyirt をインストールすると flexpyctt も入ります。モデルを推定しない場合は flexpyctt だけをインストールできます。
 
-- **R と数値照合済み**: 結果を lavaan、psych、ltm、polycor、EFAtools、EFA.dimensions、sirt、difR、csemTools、mirt、deltaPlotR、coda、Bayesrel と数値で比べています
+- **R と数値照合済み**: 結果を lavaan、psych、ltm、polycor、EFAtools、EFA.dimensions、sirt、difR、csemTools、mirt、deltaPlotR、blox、coda、Bayesrel と数値で比べています
   （[精度と検証](https://takuizum.github.io/flexpyirt/ja/accuracy/)）。
 - **軽い**: コンパイルも 64 ビットの設定も要りません。
 

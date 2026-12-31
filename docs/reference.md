@@ -579,9 +579,10 @@ Raises `SpecificationError` for fewer than two items, an item, a half score or a
 without variance, fewer than two complete rows, a `first_half` that is not a proper subset of
 the items, `missing` other than `"listwise"`, or a `confidence_level` outside (0, 1).
 
-Checked against the two-step procedure of the paper with a numerical Jacobian (numDeriv) and
-against lavaan's robust standard errors of the coefficients as defined parameters of a saturated
-model; not against the author's own code.
+Checked against the author's R functions (`seFunctions.R` on the Open Science Framework,
+osf.io/y3bae; agreement to $10^{-11}$ relative), the two-step procedure of the paper with a
+numerical Jacobian (numDeriv) and lavaan's robust standard errors of the coefficients as defined
+parameters of a saturated model.
 
 ### `ReliabilitySEResult`
 
