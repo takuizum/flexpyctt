@@ -104,13 +104,94 @@ Names follow PEP 8 and read as Python, not as R. `ruff` checks the `N` rules.
 - Public functions and classes have type hints and NumPy-style docstrings; a function that
   implements a formula gives the formula and its source in the docstring.
 
+## API conventions
+
+flexpyctt follows the conventions of [flexpyirt](https://github.com/takuizum/flexpyirt), which
+re-exports its names, and of flexpydcm. Where those two differ, flexpyirt's way is used (a
+`summary()` that takes `digits` and a separate one-line `str()`; fields documented in an
+`Attributes` section). A new function follows what is written here; do not add a second spelling
+of something that has a name already.
+
+**Functions**
+
+- A function is named after what it computes, as a noun (`polychoric`, `split_half`,
+  `conditional_sem`), or with a plain verb when it transforms data (`score_responses`). No
+  `compute_`, `calc_` or `get_` prefix. A method known by its author keeps the whole name
+  (`guttman_lambda`, `revelle_beta`, `mantel_haenszel`).
+- The first argument is positional: `data` (respondents x items; a DataFrame or a 2-D array, NaN
+  for a missing response) or `correlation` (a correlation matrix or a `PolychoricResult`).
+  Everything after it is keyword-only (`*`). A keyword-only argument without a default is fine
+  when there is no sensible default (`group`, `focal`, `key`).
+- Arguments that several functions share have one name and one meaning:
+
+  | Argument | Meaning |
+  |---|---|
+  | `missing` | Which respondents are used: `"pairwise"` or `"listwise"`. A function that supports one rule only still takes the argument |
+  | `rng` | A `numpy.random.Generator` or an integer seed, turned into a generator by `_validation.as_generator()`. Required (no default) when the result is a decision that should be reproducible, otherwise `None` by default |
+  | `alpha` | A significance level |
+  | `confidence_level`, `credible_level` | The level of a confidence or credible interval |
+  | `n_replications` | The number of simulated or resampled data sets |
+  | `n_draws` | The number of posterior draws |
+  | `max_iter`, `tol` | The iteration limit and the convergence criterion |
+  | `method` | The choice of estimator or algorithm |
+  | `correlation` (as an option) | The kind of correlation: `"pearson"`, `"polychoric"`, ... |
+  | `items`, `anchor_items`, `group`, `focal`, `matching`, `purify`, `p_adjust` | The DIF functions' arguments; a new DIF function takes them through `dif._prepare()` |
+  | `n_factors`, `max_factors` | A number of factors and its upper limit |
+
+- A choice is a `Literal` with a module-level alias in `CapWords` and a one-line string under it
+  (`MissingRule = Literal["pairwise", "listwise"]`). The aliases are not exported from the
+  package. No enums and no boolean flags that select between methods.
+- Invalid arguments and data raise `SpecificationError` before anything is computed, in a full
+  sentence that names the argument and shows the value (`f"alpha must be in (0, 1), got
+  {alpha!r}."`; for a choice, `f"Unknown method={method!r}; use 'a' or 'b'."`). Results that may
+  mislead (no convergence, a boundary solution, a smoothed matrix) give a warning from
+  `flexpyctt.errors` with `stacklevel=2`. A single undefined quantity in a table is NaN, and the
+  docstring says when.
+
+**Results**
+
+- A function that returns more than one table returns a frozen dataclass named `<Name>Result` that
+  inherits `_result.ResultMixin`, which gives `summary(*, digits=4) -> str` and a one-line
+  `str()`. A class with large fields lists what the summary prints in `_summary_fields`. A
+  function whose result is one table returns the DataFrame.
+- The main DataFrame of a result is `table`. Shared fields keep their names: `n_items`, `n_obs`,
+  `converged`, `n_iter`, `method`, `n_factors`. Values derived from the fields are properties
+  (`DIFResult.flagged_items`). New fields go last and have a default, so that the class can still
+  be built positionally.
+- Columns are lowercase `snake_case`: `item`, `estimate`, `se`, `lower`, `upper`, `chi2`, `df`,
+  `p`, `adj_p`, `flagged`.
+- Results have no plotting methods.
+
+**Docstrings**
+
+- NumPy style, in English, in this order: a one-line summary; what is computed, with the formula
+  (`.. math::`, inline `:math:`) and the source as author and year, and the R function that
+  computes the same thing; `Parameters`; `Returns`; `Raises`; `Warns`; `Notes`; `References`.
+- A parameter line reads `name : type, default X` or `name : type, optional`; choices are written
+  `{"a", "b"}, default "a"`. Shared arguments are described in the same words everywhere.
+- Runnable examples are in `docs/guide.md`, where the tests run them, not in docstrings.
+
+**Modules**
+
+- Public modules are named by topic (`correlation`, `dimensionality`, `item_analysis`,
+  `reliability`, `measurement_error`, `dif`, `errors`); numerical kernels and shared helpers are
+  private `_name.py` modules with plain function names. Every module has a docstring and
+  `__all__`. `flexpyctt/__init__.py` imports each public name explicitly and keeps one sorted
+  `__all__`.
+
+**What a new public function needs**: the R comparison in the tests (principle 1 of `CLAUDE.md`);
+an entry in `docs/reference.md` (signature block, description, argument table, **Returns**,
+**Raises**, **Warns**) and one for its result class; a row in `docs/features.md`; a place in
+`docs/guide.md`; all of these in both languages.
+
 ## Documentation
 
 Every document exists in English (`*.md`) and Japanese (`*.ja.md`) with the same content. Update
 both when you change one. `README.md` / `README.ja.md` are also shown on the PyPI project page, so
 their links are absolute and they hold no development information.
 
-`docs/index.md`, `docs/guide.md` and `docs/reference.md` (with their `.ja.md` versions) make up the
+`docs/index.md`, `docs/guide.md`, `docs/features.md` and `docs/reference.md` (with their `.ja.md`
+versions) make up the
 bilingual documentation site (<https://takuizum.github.io/flexpyctt/>, Japanese under `/ja/`;
 MkDocs, `mkdocs.yml`). It is deployed from `main`, so it shows the released state.
 
@@ -127,6 +208,6 @@ uv run --group docs mkdocs build --strict  # the CI check (fails on broken links
   the two in step.
 - Python blocks in `docs/index.md` and `docs/guide.md` run in the tests (`tests/test_docs.py`), and
   the two languages must have the same code. `docs/reference.md` needs an entry for every public
-  name.
+  name, and `docs/features.md` a row for every public function.
 - flexpyirt re-exports these functions and documents them in its own guide and reference too. When
   a function's behaviour or arguments change, update both sites.
