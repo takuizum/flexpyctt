@@ -911,7 +911,8 @@ def ordinal_logistic_dif(
         R^2_{MZ}=\frac{\widehat{\operatorname{Var}}(\hat\eta)}
         {\widehat{\operatorname{Var}}(\hat\eta)+\pi^2/3}
 
-    (variance with divisor :math:`N-1`). Classes A / B / C by the thresholds of Zumbo & Thomas
+    (variance with divisor :math:`N-1`); it is not bound to grow when a term is added, so its
+    difference can be slightly negative. Classes A / B / C by the thresholds of Zumbo & Thomas
     (1997; 0.13, 0.26) and of Jodoin & Gierl (2001; 0.035, 0.07) on :math:`\Delta R^2` only
     (significance is in ``flagged``), as :func:`logistic_dif`; the second pair was proposed
     for 0 / 1 items. difR: ``difPolyLogistic()``.
