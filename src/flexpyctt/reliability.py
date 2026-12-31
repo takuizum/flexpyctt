@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Sequence
+from contextlib import suppress
 from dataclasses import dataclass, replace
 from itertools import combinations
 from math import comb
@@ -1916,10 +1917,10 @@ def _max_diagonal_reduction(
             if last:
                 length = damped
             candidate = w + length * step
-            try:
-                candidate_root = np.linalg.cholesky(matrix - np.diag(candidate))
-            except np.linalg.LinAlgError:
-                candidate_root = None
+            candidate_root = None
+            if np.all(candidate > 0.0):
+                with suppress(np.linalg.LinAlgError):
+                    candidate_root = np.linalg.cholesky(matrix - np.diag(candidate))
             if candidate_root is not None and (
                 last
                 or barrier(candidate, candidate_root, mu)
