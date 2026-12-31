@@ -4,9 +4,11 @@ Split-half reliability for a given split (:func:`split_half`), Guttman's six low
 (:func:`guttman_lambda`), with the best, worst and average split-half coefficient, Revelle's
 beta (:func:`revelle_beta`), the worst split-half coefficient over splits of any sizes on the
 item correlation matrix, and distribution-free standard errors of lambda 1, lambda 2, alpha
-and the Spearman-Brown coefficient (:func:`reliability_standard_errors`), and Bayesian
-estimation of alpha, lambda 2, lambda 6 and omega (:func:`bayesian_reliability`). Coefficients
-alpha and omega are in :mod:`flexpyctt.item_analysis`. NumPy / SciPy / pandas only.
+and the Spearman-Brown coefficient (:func:`reliability_standard_errors`), Bayesian
+estimation of alpha, lambda 2, lambda 6 and omega (:func:`bayesian_reliability`), ten Berge
+and Zegers' series of bounds (:func:`tenberge_mu`) and the greatest lower bound
+(:func:`greatest_lower_bound`). Coefficients alpha and omega are in
+:mod:`flexpyctt.item_analysis`. NumPy / SciPy / pandas only.
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ from typing import Literal
 
 import numpy as np
 import pandas as pd
+from scipy.linalg import solve_triangular
 from scipy.special import ndtri
 
 from flexpyctt.errors import (
@@ -39,15 +42,19 @@ from flexpyctt.item_analysis import (
 __all__ = [
     "BayesianReliabilityPrior",
     "BayesianReliabilityResult",
+    "GreatestLowerBoundResult",
     "GuttmanResult",
     "ReliabilitySEResult",
     "RevelleBetaResult",
     "SplitHalfResult",
+    "TenBergeMuResult",
     "bayesian_reliability",
+    "greatest_lower_bound",
     "guttman_lambda",
     "reliability_standard_errors",
     "revelle_beta",
     "split_half",
+    "tenberge_mu",
 ]
 
 RevelleMethod = Literal["auto", "exhaustive", "hcsvd"]
@@ -67,6 +74,13 @@ _CREDIBLE_INTERVALS = ("hpd", "equal_tailed")
 _DRAW_CHUNK = 4096
 _RHAT_LIMIT = 1.1
 _SCALE_CONDITION = 1e-9
+
+_GLB_SINGULAR = 1e-13
+_GLB_INDEFINITE = 1e-8
+_GLB_SUPPORT = 1e-8
+_GLB_SHRINK = 0.2
+_GLB_CENTRED = 0.25
+_GLB_ARMIJO = 1e-4
 
 
 def _covariance(
@@ -225,7 +239,7 @@ def split_half(
 
 @dataclass(frozen=True)
 class GuttmanResult:
-    """Result of :func:`guttman_lambda`.
+    r"""Result of :func:`guttman_lambda`.
 
     Attributes
     ----------
@@ -245,6 +259,11 @@ class GuttmanResult:
         Number of items.
     n_obs : int
         Respondents used.
+    lambda5_prime : float
+        psych's :math:`\lambda_5'` (``lambda.5p``), :math:`\lambda_5` with its correction to
+        :math:`\lambda_1` multiplied by :math:`k/(k-1)`. **Not a lower bound to reliability**
+        (see :func:`guttman_lambda`), and not part of ``lambdas``. NaN in a result that was not
+        made by :func:`guttman_lambda`.
     """
 
     lambda1: float
@@ -261,6 +280,7 @@ class GuttmanResult:
     exhaustive: bool
     n_items: int
     n_obs: int
+    lambda5_prime: float = float("nan")
 
     @property
     def lambdas(self) -> pd.Series:
@@ -332,6 +352,19 @@ def guttman_lambda(
     psych: ``splitHalf(covar = TRUE)`` (``alpha``, ``lambda2``, ``lambda6``, ``maxrb``,
     ``minrb``, ``meanr``) and ``guttman()`` (on the correlation matrix).
 
+    The result also carries psych's modification of :math:`\lambda_5` (``lambda.5p`` of
+    ``guttman()``),
+
+    .. math::
+        \lambda_5'=\lambda_1+\frac{k}{k-1}\,
+        \frac{2\sqrt{\max_j\sum_{i\ne j}c_{ij}^2}}{\sigma_X^2},
+
+    as ``lambda5_prime``. It is **not** a lower bound to reliability: nothing in Guttman's proof
+    of :math:`\lambda_5` allows the factor :math:`k/(k-1)`, and for :math:`k` parallel items with
+    reliability 1 it equals :math:`(k-1)/k+2/(k\sqrt{k-1})`, which is 1.5 for two items and
+    1.039 for four. It can exceed the greatest lower bound (:func:`greatest_lower_bound`). It is
+    reported because psych reports it; it is not Guttman's and is not in ``lambdas``.
+
     Parameters
     ----------
     data : pandas.DataFrame or numpy.ndarray
@@ -377,7 +410,8 @@ def guttman_lambda(
     off = cov - np.diag(np.diag(cov))
     lambda1 = 1.0 - float(np.trace(cov)) / total
     lambda2 = lambda1 + float(np.sqrt(k / (k - 1) * np.sum(off**2))) / total
-    lambda5 = lambda1 + 2.0 * float(np.sqrt(np.max(np.sum(off**2, axis=0)))) / total
+    correction5 = 2.0 * float(np.sqrt(np.max(np.sum(off**2, axis=0)))) / total
+    lambda5 = lambda1 + correction5
     eigenvalues = np.linalg.eigvalsh(cov)
     if eigenvalues[0] <= 1e-10 * eigenvalues[-1]:
         warnings.warn(
@@ -416,6 +450,7 @@ def guttman_lambda(
         exhaustive=exhaustive,
         n_items=k,
         n_obs=n_obs,
+        lambda5_prime=lambda1 + k / (k - 1) * correction5,
     )
 
 
@@ -1658,4 +1693,428 @@ def bayesian_reliability(
         thin=int(thin),
         n_items=k,
         n_obs=int(n),
+    )
+
+
+# --------------------------------------------------------------------------------------------
+# ten Berge and Zegers' series and the greatest lower bound
+# --------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class TenBergeMuResult:
+    r"""Result of :func:`tenberge_mu`.
+
+    Attributes
+    ----------
+    mu : pandas.Series
+        :math:`\mu_0,\dots,\mu_r`, indexed ``mu0`` ... ``mu<r>``. ``mu0`` is coefficient alpha
+        and ``mu1`` is Guttman's :math:`\lambda_2`.
+    n_items : int
+        Number of items.
+    n_obs : int
+        Respondents used.
+    """
+
+    mu: pd.Series
+    n_items: int
+    n_obs: int
+
+
+def tenberge_mu(
+    data: pd.DataFrame | np.ndarray,
+    *,
+    max_order: int = 3,
+    missing: MissingRule = "pairwise",
+) -> TenBergeMuResult:
+    r"""Series of lower bounds to reliability of ten Berge and Zegers (1978).
+
+    With :math:`k` items, item covariance matrix :math:`C`,
+    :math:`\sigma_X^2=\mathbf 1^\top C\mathbf 1` and
+    :math:`p_h=\sum_{i\ne j}c_{ij}^{2^h}`,
+
+    .. math::
+        \mu_r=\frac{1}{\sigma_X^2}\Bigl(p_0+\bigl(p_1+\bigl(p_2+\dots+\bigl(p_{r-1}+
+        \bigl(\tfrac{k}{k-1}p_r\bigr)^{1/2}\bigr)^{1/2}\dots\bigr)^{1/2}\bigr)^{1/2}\Bigr),
+        \qquad r=0,1,2,\dots
+
+    :math:`\mu_0` is coefficient alpha (Guttman's :math:`\lambda_3`), :math:`\mu_1` is
+    Guttman's :math:`\lambda_2`, and :math:`\mu_0\le\mu_1\le\mu_2\le\dots`; each is a lower
+    bound to the reliability of the total score in the population, and none exceeds the
+    greatest lower bound (:func:`greatest_lower_bound`). The series gains little after
+    :math:`\mu_2`. psych: ``tenberge()`` (:math:`\mu_0` to :math:`\mu_3`).
+
+    Parameters
+    ----------
+    data : pandas.DataFrame or numpy.ndarray
+        Respondents x items of numeric item scores; NaN is missing.
+    max_order : int, default 3
+        The largest :math:`r`; the result holds :math:`\mu_0,\dots,\mu_r`.
+    missing : {"pairwise", "listwise"}, default "pairwise"
+        ``"pairwise"`` uses the pairwise-complete covariance matrix; ``"listwise"`` drops
+        incomplete rows first.
+
+    Returns
+    -------
+    TenBergeMuResult
+
+    Raises
+    ------
+    SpecificationError
+        Fewer than two items, an item without variance, a total score without variance, too few
+        respondents, or a negative ``max_order``.
+
+    References
+    ----------
+    ten Berge, J. M. F., & Zegers, F. E. (1978). A series of lower bounds to the reliability of
+    a test. *Psychometrika, 43*(4), 575–579.
+    """
+    if isinstance(max_order, bool) or int(max_order) != max_order or max_order < 0:
+        raise SpecificationError(f"max_order must be a non-negative integer, got {max_order!r}.")
+    names, cov, n_obs = _covariance(data, missing, "tenberge_mu")
+    k = len(names)
+    total = float(cov.sum())
+    off = cov[~np.eye(k, dtype=bool)]
+    p0 = float(off.sum())
+    largest = float(np.max(np.abs(off)))
+    values = [k / (k - 1) * p0 / total]
+    if largest > 0.0:
+        # q_h = sum (c_ij / max|c|)^(2^h), by repeated squaring: no power leaves [0, 1]
+        scaled = off / largest
+        sums = []
+        for _ in range(int(max_order)):
+            scaled = scaled * scaled
+            sums.append(float(scaled.sum()))
+        for order in range(1, int(max_order) + 1):
+            nested = float(np.sqrt(k / (k - 1) * sums[order - 1]))
+            for h in range(order - 1, 0, -1):
+                nested = float(np.sqrt(sums[h - 1] + nested))
+            values.append((p0 + largest * nested) / total)
+    else:
+        values.extend([p0 / total] * int(max_order))
+    labels = [f"mu{order}" for order in range(int(max_order) + 1)]
+    return TenBergeMuResult(
+        mu=pd.Series(values, index=labels, name="value"), n_items=k, n_obs=n_obs
+    )
+
+
+@dataclass(frozen=True)
+class GreatestLowerBoundResult:
+    r"""Result of :func:`greatest_lower_bound`.
+
+    Attributes
+    ----------
+    glb : float
+        The greatest lower bound, :math:`1-\sum_ju_j/\sigma_X^2` for the ``unique_variances``
+        found. The exact value lies in ``[glb - gap, glb]``.
+    unique_variances : pandas.Series
+        The solution :math:`\mathbf u` of the programme, one value per item: the largest error
+        variances compatible with the covariance matrix. :math:`c_{jj}-u_j` is the smallest
+        true variance of item :math:`j` in that solution.
+    gap : float
+        Duality gap divided by :math:`\sigma_X^2`: a proven bound on how far ``glb`` is above
+        the exact value.
+    min_eigenvalue : float
+        Smallest eigenvalue of :math:`C-\operatorname{diag}(\mathbf u)`, which is positive
+        semidefinite (0 or above, up to rounding).
+    converged : bool
+        Whether ``gap`` reached ``tolerance``.
+    n_iter : int
+        Newton steps taken.
+    n_items : int
+        Number of items.
+    n_obs : int
+        Respondents used.
+    """
+
+    glb: float
+    unique_variances: pd.Series
+    gap: float
+    min_eigenvalue: float
+    converged: bool
+    n_iter: int
+    n_items: int
+    n_obs: int
+
+
+def _dual_value(
+    matrix: np.ndarray, weights: np.ndarray, inverse_root: np.ndarray, step: np.ndarray, mu: float
+) -> float:
+    r"""Value of the dual programme at a feasible point built from a Newton step.
+
+    :math:`Z=\mu M^{-1}(M+\operatorname{diag}\Delta)M^{-1}` as a Gram matrix (positive
+    semidefinite whatever the rounding), its diagonal raised to ``weights`` where it is below.
+    Infinity when :math:`M+\operatorname{diag}\Delta` is not positive definite.
+    """
+    inner = np.eye(matrix.shape[0]) + (inverse_root * step) @ inverse_root.T
+    try:
+        factor = np.linalg.cholesky(inner)
+    except np.linalg.LinAlgError:
+        return float("inf")
+    half = factor.T @ inverse_root
+    dual = mu * (half.T @ half)
+    lift = np.maximum(weights - np.diag(dual), 0.0)
+    return float(np.sum(matrix * dual) + np.diag(matrix) @ lift)
+
+
+def _max_diagonal_reduction(
+    matrix: np.ndarray, weights: np.ndarray, tolerance: float, max_iter: int
+) -> tuple[np.ndarray, float, bool, int]:
+    r"""Solve the scaled programme of the greatest lower bound (DESIGN.md §12).
+
+    Maximize :math:`\mathbf a^\top\mathbf w` over
+    :math:`R-\operatorname{diag}(\mathbf w)\succeq0`, :math:`\mathbf w\ge0` for a positive
+    definite :math:`R` (``matrix``) and positive :math:`\mathbf a` (``weights``) by a primal
+    barrier method with Newton steps. Returns a strictly feasible :math:`\mathbf w`,
+    the gap between the value of a feasible dual point and :math:`\mathbf a^\top\mathbf w`
+    (so the maximum is at most that far above), whether the gap reached ``tolerance`` and the
+    number of Newton steps.
+    """
+    size = matrix.shape[0]
+    identity = np.eye(size)
+    w = np.full(size, 0.5 * float(np.linalg.eigvalsh(matrix)[0]))
+    mu = float(weights.max())
+    root = np.linalg.cholesky(matrix - np.diag(w))
+
+    def barrier(point: np.ndarray, chol: np.ndarray, parameter: float) -> float:
+        logs = 2.0 * float(np.log(np.diag(chol)).sum()) + float(np.log(point).sum())
+        return float(weights @ point) + parameter * logs
+
+    gap = float("inf")
+    n_iter = 0
+    while True:
+        inverse_root = solve_triangular(root, identity, lower=True)
+        inverse = inverse_root.T @ inverse_root
+        gradient = weights - mu * np.diag(inverse) + mu / w
+        hessian = mu * (inverse * inverse) + np.diag(mu / w**2)
+        try:
+            step = np.linalg.solve(hessian, gradient)
+        except np.linalg.LinAlgError:
+            return w, gap, False, n_iter
+        decrement = float(gradient @ step) / mu
+        if not np.isfinite(decrement) or decrement < 0.0:
+            return w, gap, False, n_iter
+        if decrement < 1.0:
+            dual = _dual_value(matrix, weights, inverse_root, step, mu)
+            gap = min(gap, dual - float(weights @ w))
+            if gap <= tolerance:
+                return w, max(gap, 0.0), True, n_iter
+        if decrement < _GLB_CENTRED:
+            mu *= _GLB_SHRINK
+            continue
+        if n_iter >= max_iter:
+            return w, gap, False, n_iter
+        n_iter += 1
+        current = barrier(w, root, mu)
+        damped = 1.0 / (1.0 + float(np.sqrt(decrement)))
+        shrinking = step < 0.0
+        length = 1.0
+        if shrinking.any():
+            length = min(1.0, 0.99 * float(np.min(-w[shrinking] / step[shrinking])))
+        while True:
+            last = length <= damped
+            if last:
+                length = damped
+            candidate = w + length * step
+            try:
+                candidate_root = np.linalg.cholesky(matrix - np.diag(candidate))
+            except np.linalg.LinAlgError:
+                candidate_root = None
+            if candidate_root is not None and (
+                last
+                or barrier(candidate, candidate_root, mu)
+                >= current + _GLB_ARMIJO * length * float(gradient @ step)
+            ):
+                break
+            if last:
+                return w, gap, False, n_iter
+            length *= 0.5
+        w, root = candidate, candidate_root
+
+
+def _glb_from_covariance(
+    cov: np.ndarray, *, tolerance: float = 1e-10, max_iter: int = 500
+) -> tuple[np.ndarray, float, bool, int, bool]:
+    r"""Find the unique variances of the greatest lower bound for a covariance matrix.
+
+    The largest :math:`\sum_ju_j` with :math:`C-\operatorname{diag}(\mathbf u)\succeq0`,
+    :math:`\mathbf u\ge0`. Returns :math:`\mathbf u`, the duality gap in the units of
+    :math:`C`, whether it reached ``tolerance`` times :math:`\mathbf 1^\top C\mathbf 1`, the
+    number of Newton steps and whether :math:`C` was singular. Raises
+    :class:`SpecificationError` when :math:`C` has a negative eigenvalue.
+    """
+    variances = np.diag(cov).astype(np.float64)
+    scale = np.sqrt(variances)
+    matrix = cov / np.outer(scale, scale)
+    matrix = (matrix + matrix.T) / 2.0
+    kept = np.arange(cov.shape[0])
+    singular = False
+    while kept.size:
+        eigenvalues, vectors = np.linalg.eigh(matrix)
+        largest = float(eigenvalues[-1])
+        if eigenvalues[0] < -_GLB_INDEFINITE * largest and not singular:
+            raise SpecificationError(
+                "The item covariance matrix is not positive semidefinite (smallest eigenvalue "
+                f"of the correlation matrix: {eigenvalues[0]:.3g}), so the greatest lower bound "
+                'is not defined; use missing="listwise".'
+            )
+        null = eigenvalues <= _GLB_SINGULAR * largest
+        if not null.any():
+            break
+        # C x = 0 forces u_j = 0 wherever x_j != 0; the other items keep a constraint of the
+        # same form on the Schur complement (DESIGN.md §12).
+        singular = True
+        projector = np.sum(vectors[:, null] ** 2, axis=1)
+        support = projector > _GLB_SUPPORT
+        if not support.any():
+            support = projector == projector.max()
+        cross = matrix[np.ix_(~support, support)]
+        matrix = (
+            matrix[np.ix_(~support, ~support)]
+            - cross
+            @ np.linalg.pinv(matrix[np.ix_(support, support)], rcond=_GLB_SINGULAR, hermitian=True)
+            @ cross.T
+        )
+        matrix = (matrix + matrix.T) / 2.0
+        kept = kept[~support]
+    unique = np.zeros(cov.shape[0])
+    total = float(cov.sum())
+    if not kept.size:
+        return unique, 0.0, True, 0, singular
+    w, gap, converged, n_iter = _max_diagonal_reduction(
+        matrix, variances[kept], tolerance * total, max_iter
+    )
+    unique[kept] = variances[kept] * w
+    return unique, gap, converged, n_iter, singular
+
+
+def greatest_lower_bound(
+    data: pd.DataFrame | np.ndarray,
+    *,
+    missing: MissingRule = "listwise",
+    tolerance: float = 1e-10,
+    max_iter: int = 500,
+) -> GreatestLowerBoundResult:
+    r"""Greatest lower bound (glb) to the reliability of the total score.
+
+    The reliability is :math:`1-\sum_j\theta_j/\sigma_X^2` for the unknown error variances
+    :math:`\theta_j`. Classical test theory restricts them only by
+    :math:`C-\operatorname{diag}(\boldsymbol\theta)\succeq0` (the covariance matrix of the
+    true scores, the errors being uncorrelated) and :math:`\theta_j\ge0`, so the smallest
+    reliability compatible with the item covariance matrix :math:`C` is
+
+    .. math::
+        \mathrm{glb}=1-\frac{1}{\sigma_X^2}\max_{\mathbf u}\Bigl\{\sum_ju_j:\
+        C-\operatorname{diag}(\mathbf u)\succeq0,\ \mathbf u\ge\mathbf 0\Bigr\},
+        \qquad\sigma_X^2=\mathbf 1^\top C\mathbf 1
+
+    (Jackson & Agunwamba, 1977; Woodhouse & Jackson, 1977; Bentler & Woodward, 1980;
+    ten Berge, Snijders & Zegers, 1981): constrained minimum-trace factor analysis. No lower
+    bound that uses only :math:`C` (Guttman's :math:`\lambda_1` to :math:`\lambda_6`, alpha,
+    ten Berge and Zegers' :math:`\mu_r`) is larger.
+
+    The semidefinite programme is solved by a barrier method: Newton steps on
+    :math:`\sum_ju_j+\mu\log\det(C-\operatorname{diag}\mathbf u)+\mu\sum_j\log u_j` for
+    decreasing :math:`\mu`, on the items scaled to unit variance. Every iterate is feasible,
+    and with it comes a feasible point :math:`Z` of the dual programme
+    (:math:`\min\langle C,Z\rangle`, :math:`Z\succeq0`, :math:`z_{jj}\ge1`), so
+    ``gap`` :math:`=(\langle C,Z\rangle-\sum_ju_j)/\sigma_X^2` is a proven bound: the exact glb
+    is between ``glb - gap`` and ``glb``. The iteration stops when the gap is at most
+    ``tolerance``.
+
+    **Sampling bias.** The glb of a sample overestimates the glb of the population, because
+    the maximization capitalizes on chance; the bias grows with the number of items and
+    shrinks slowly with the number of respondents (Shapiro & ten Berge, 2000; ten Berge &
+    Sočan, 2004). With many items and a few hundred respondents the value can be far too
+    high, and with no more respondents than items it is 1. No bias correction is applied.
+
+    Parameters
+    ----------
+    data : pandas.DataFrame or numpy.ndarray
+        Respondents x items of numeric item scores; NaN is missing.
+    missing : {"listwise", "pairwise"}, default "listwise"
+        ``"listwise"`` drops incomplete rows first. ``"pairwise"`` uses the pairwise-complete
+        covariance matrix, which must be positive semidefinite.
+    tolerance : float, default 1e-10
+        Largest ``gap`` at which the iteration stops.
+    max_iter : int, default 500
+        Largest number of Newton steps.
+
+    Returns
+    -------
+    GreatestLowerBoundResult
+
+    Raises
+    ------
+    SpecificationError
+        Fewer than two items, an item without variance, a total score without variance, too few
+        respondents, a pairwise-complete covariance matrix with a negative eigenvalue, or
+        ``tolerance`` or ``max_iter`` not positive.
+
+    Warns
+    -----
+    ConvergenceWarning
+        If the gap did not reach ``tolerance``; the result still holds a feasible solution and
+        its gap.
+    NotPositiveDefiniteWarning
+        If the covariance matrix is singular (linearly dependent items, or no more respondents
+        than items). The unique variances of the items in a linear dependency are 0.
+
+    References
+    ----------
+    Bentler, P. M., & Woodward, J. A. (1980). Inequalities among lower bounds to reliability:
+    With applications to test construction and factor analysis. *Psychometrika, 45*(2),
+    249–267.
+
+    Jackson, P. H., & Agunwamba, C. C. (1977). Lower bounds for the reliability of the total
+    score on a test composed of non-homogeneous items: I. Algebraic lower bounds.
+    *Psychometrika, 42*(4), 567–578.
+
+    Shapiro, A., & ten Berge, J. M. F. (2000). The asymptotic bias of minimum trace factor
+    analysis, with applications to the greatest lower bound to reliability. *Psychometrika,
+    65*(3), 413–425.
+
+    ten Berge, J. M. F., Snijders, T. A. B., & Zegers, F. E. (1981). Computational aspects of
+    the greatest lower bound to the reliability and constrained minimum trace factor analysis.
+    *Psychometrika, 46*(2), 201–213.
+
+    ten Berge, J. M. F., & Sočan, G. (2004). The greatest lower bound to the reliability of a
+    test and the hypothesis of unidimensionality. *Psychometrika, 69*(4), 613–625.
+
+    Woodhouse, B., & Jackson, P. H. (1977). Lower bounds for the reliability of the total score
+    on a test composed of non-homogeneous items: II. A search procedure to locate the greatest
+    lower bound. *Psychometrika, 42*(4), 579–591.
+    """
+    if not tolerance > 0.0:
+        raise SpecificationError(f"tolerance must be positive, got {tolerance}.")
+    if max_iter < 1:
+        raise SpecificationError(f"max_iter must be at least 1, got {max_iter}.")
+    names, cov, n_obs = _covariance(data, missing, "greatest_lower_bound")
+    unique, gap, converged, n_iter, singular = _glb_from_covariance(
+        cov, tolerance=tolerance, max_iter=max_iter
+    )
+    total = float(cov.sum())
+    if singular:
+        warnings.warn(
+            "The item covariance matrix is singular; the unique variances of the items in a "
+            "linear dependency are 0.",
+            NotPositiveDefiniteWarning,
+            stacklevel=2,
+        )
+    if not converged:
+        warnings.warn(
+            f"The greatest lower bound did not converge: the gap is {gap / total:.3g} after "
+            f"{n_iter} Newton steps (tolerance {tolerance:.3g}).",
+            ConvergenceWarning,
+            stacklevel=2,
+        )
+    return GreatestLowerBoundResult(
+        glb=1.0 - float(unique.sum()) / total,
+        unique_variances=pd.Series(unique, index=names, name="unique_variance"),
+        gap=gap / total,
+        min_eigenvalue=float(np.linalg.eigvalsh(cov - np.diag(unique))[0]),
+        converged=converged,
+        n_iter=n_iter,
+        n_items=len(names),
+        n_obs=n_obs,
     )
