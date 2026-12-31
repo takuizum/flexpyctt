@@ -278,6 +278,41 @@ print(lr.table.loc[lr.table["flagged"], ["item", "chi2", "delta_r2", "jodoin_gie
   q17。効果量は無視できる大きさ）。p 値だけでなく効果量も見る。
 - マッチングに使う項目は欠測がないこと。欠測のある行は先に除く。
 
+順序のあるカテゴリが 3 つ以上の項目には、`ordinal_logistic_dif()` が `logistic_dif()` と同じことを、
+ロジスティック回帰の代わりに比例オッズモデルで行う。引数も返す列も同じである。
+
+```python
+from flexpyctt import ordinal_logistic_dif
+
+# 12 items scored 0-3; item r05 is harder for the focal group at every step (uniform DIF).
+ord_rng = np.random.default_rng(11)
+ord_group = np.repeat(["ref", "focal"], [900, 600])
+ord_theta = ord_rng.normal(np.where(ord_group == "focal", -0.3, 0.0), 1.0)
+ord_shift = np.where(ord_group[:, None] == "focal", (np.arange(12) == 4) * 0.7, 0.0)
+ord_eta = 1.3 * (ord_theta[:, None] - np.linspace(-1.0, 1.0, 12) - ord_shift)
+ord_u = ord_rng.random((1500, 12))
+ord_df = pd.DataFrame(
+    sum((ord_u < 1 / (1 + np.exp(cut - ord_eta))).astype(int) for cut in (-1.2, 0.0, 1.2)),
+    columns=[f"r{j:02d}" for j in range(1, 13)],
+)
+
+olr = ordinal_logistic_dif(ord_df, group=ord_group, focal="focal", purify=True, p_adjust="holm")
+print(olr.table.loc[olr.table["flagged"], ["item", "chi2", "df", "delta_r2", "adj_p"]].round(4))
+uni = ordinal_logistic_dif(
+    ord_df, group=ord_group, focal="focal", kind="uniform", purify=True, p_adjust="holm"
+)
+print(uni.table.loc[uni.table["flagged"], ["item", "group_coefficient", "group_coefficient_se"]])
+```
+
+- モデルは、最も低いカテゴリを除く各カテゴリ $c_k$ について
+  $\operatorname{logit}P(x\ge c_k)=\alpha_k+\beta_1S+\beta_2G+\beta_3SG$。`kind="both"`（既定）は $\beta_2$ と
+  $\beta_3$ を同時に検定する。`"uniform"` は $\beta_2$ だけを検定し、そのときの `group_coefficient` は、
+  マッチング得点が同じ参照群に対する焦点群の累積オッズ比の対数になる（ここでは r05 で約 −0.8。焦点群に難しい）。
+- カテゴリは現れた得点を小さい順に並べたもので、0、1、2、… でなくてよい。0 / 1 項目では `logistic_dif()` と
+  同じ表を返す。
+- `delta_r2` は Nagelkerke の $R^2$ の変化。`pseudo_r2="mckelvey_zavoina"` にすると、潜在変数の分散のうち説明
+  される割合の変化になる（Zumbo, 1999 が順序のある項目に薦めるもの）。
+
 同じ問いを別の面から見る道具が、ほかに 4 つある。
 
 ```python

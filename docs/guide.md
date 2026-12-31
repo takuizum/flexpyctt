@@ -322,6 +322,43 @@ print(lr.table.loc[lr.table["flagged"], ["item", "chi2", "delta_r2", "jodoin_gie
   effect sizes, not only the p-values.
 - The matching items must be complete: drop rows with missing responses first.
 
+For items with more than two ordered categories, `ordinal_logistic_dif()` does what
+`logistic_dif()` does, with the proportional-odds model in place of the logistic regression. It
+takes the same arguments and returns the same columns.
+
+```python
+from flexpyctt import ordinal_logistic_dif
+
+# 12 items scored 0-3; item r05 is harder for the focal group at every step (uniform DIF).
+ord_rng = np.random.default_rng(11)
+ord_group = np.repeat(["ref", "focal"], [900, 600])
+ord_theta = ord_rng.normal(np.where(ord_group == "focal", -0.3, 0.0), 1.0)
+ord_shift = np.where(ord_group[:, None] == "focal", (np.arange(12) == 4) * 0.7, 0.0)
+ord_eta = 1.3 * (ord_theta[:, None] - np.linspace(-1.0, 1.0, 12) - ord_shift)
+ord_u = ord_rng.random((1500, 12))
+ord_df = pd.DataFrame(
+    sum((ord_u < 1 / (1 + np.exp(cut - ord_eta))).astype(int) for cut in (-1.2, 0.0, 1.2)),
+    columns=[f"r{j:02d}" for j in range(1, 13)],
+)
+
+olr = ordinal_logistic_dif(ord_df, group=ord_group, focal="focal", purify=True, p_adjust="holm")
+print(olr.table.loc[olr.table["flagged"], ["item", "chi2", "df", "delta_r2", "adj_p"]].round(4))
+uni = ordinal_logistic_dif(
+    ord_df, group=ord_group, focal="focal", kind="uniform", purify=True, p_adjust="holm"
+)
+print(uni.table.loc[uni.table["flagged"], ["item", "group_coefficient", "group_coefficient_se"]])
+```
+
+- The model is $\operatorname{logit}P(x\ge c_k)=\alpha_k+\beta_1S+\beta_2G+\beta_3SG$ for each
+  category $c_k$ above the lowest. `kind="both"` (the default) tests $\beta_2$ and $\beta_3$
+  together; `"uniform"` tests $\beta_2$ alone, and its `group_coefficient` is then the log
+  cumulative odds ratio of the focal against the reference group at the same matching score
+  (here about −0.8 for r05: harder for the focal group).
+- The categories are the scores that occur, in increasing order; they need not be 0, 1, 2, ….
+  On 0 / 1 items the function returns the table of `logistic_dif()`.
+- `delta_r2` is the change in Nagelkerke's $R^2$; `pseudo_r2="mckelvey_zavoina"` gives the change
+  in the share of latent variance explained, which Zumbo (1999) proposes for ordinal items.
+
 Four more tools look at the same question from other sides.
 
 ```python

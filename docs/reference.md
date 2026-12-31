@@ -11,7 +11,7 @@ Functions that draw random numbers take `rng` (an integer seed or a `numpy.rando
 [flexpyirt](https://takuizum.github.io/flexpyirt/) re-exports the names listed here under the same names, except `polychoric`:
 `flexpyirt.polychoric` is a JAX implementation of the same estimator.
 
-- [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult), [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult), [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult), [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`bayesian_reliability`](#bayesian_reliability), [`BayesianReliabilityResult`](#bayesianreliabilityresult), [`BayesianReliabilityPrior`](#bayesianreliabilityprior), [`distractor_analysis`](#distractor_analysis), [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`DIFResult`](#difresult), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult), [`flexpyctt.errors`](#flexpyctterrors)
+- [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult), [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult), [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult), [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`bayesian_reliability`](#bayesian_reliability), [`BayesianReliabilityResult`](#bayesianreliabilityresult), [`BayesianReliabilityPrior`](#bayesianreliabilityprior), [`distractor_analysis`](#distractor_analysis), [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`ordinal_logistic_dif`](#ordinal_logistic_dif), [`DIFResult`](#difresult), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult), [`flexpyctt.errors`](#flexpyctterrors)
 
 ---
 
@@ -895,6 +895,56 @@ external `matching` may be continuous.
 `adj_p`, `flagged`. A `ConvergenceWarning` is issued when a regression does not converge (for
 example under separation).
 
+### `ordinal_logistic_dif`
+
+```text
+ordinal_logistic_dif(data, *, group, focal, items=None, anchor_items=None, matching=None,
+                     purify=False, max_iter=10, p_adjust="none", alpha=0.05, kind="both",
+                     test="likelihood_ratio", pseudo_r2="nagelkerke") -> DIFResult
+```
+
+Ordinal logistic-regression DIF for ordered items and two groups (Zumbo, 1999; French & Miller,
+1996): `logistic_dif()` for items with more than two categories. With $c_0<\dots<c_{m-1}$ the
+observed scores of the item, $S$ the matching score and $G$ the focal indicator, the
+proportional-odds models $\operatorname{logit}P(x\ge c_k)=\alpha_k+\beta_1S$ $(M_0)$,
+$+\beta_2G$ $(M_1)$ and $+\beta_3SG$ $(M_2)$, $k=1,\dots,m-1$, are fitted by maximum likelihood.
+`kind` and `test` are those of `logistic_dif()`: `"both"` compares $M_0$ with $M_2$ ($df=2$),
+`"uniform"` $M_0$ with $M_1$, `"non_uniform"` $M_1$ with $M_2$ ($df=1$), by the
+likelihood-ratio statistic or the Wald statistic of the added coefficients in the larger model.
+$\beta_2<0$ means that focal respondents have lower odds of reaching each category than
+reference respondents with the same matching score (at $S=0$ when the model has the
+interaction): the item is harder for them. The coefficients have the sign of `MASS::polr()` and
+`ordinal::clm()`, whose thresholds are $-\alpha_k$; standard errors and the Wald statistic use
+the observed information, as those two (VGAM and difR use the expected information, which gives
+Wald statistics a few percent away).
+
+The categories of an item are its distinct observed scores in increasing order: the scores need
+not be $0,\dots,m-1$, only their order enters the item's model, and a score nobody obtained is
+not a category. With two categories the result is that of `logistic_dif()`. An external
+`matching` may be continuous.
+
+`pseudo_r2` chooses the effect size `delta_r2`, the difference between the two models:
+`"nagelkerke"` (default; Nagelkerke's $R^2$ against the model with thresholds only, as
+`logistic_dif()`) or `"mckelvey_zavoina"`
+($\widehat{\operatorname{Var}}(\hat\eta)/[\widehat{\operatorname{Var}}(\hat\eta)+\pi^2/3]$ with
+$\hat\eta$ the linear predictor without the thresholds; the measure Zumbo, 1999, proposes for
+ordinal items). The second is not bound to grow when a term is added, so its difference can be
+slightly negative. Classes A / B / C by Zumbo & Thomas (cut points 0.13, 0.26) and Jodoin &
+Gierl (0.035, 0.07; derived for 0 / 1 items) on $\Delta R^2$ alone.
+
+`table` columns, as `logistic_dif()`: `item`, `chi2`, `df`, `delta_r2`, `zumbo_thomas_class`,
+`jodoin_gierl_class`, `group_coefficient`, `group_coefficient_se`, `interaction_coefficient`,
+`interaction_coefficient_se` (of $G$ and $SG$ in the larger model; NaN without such a term), `p`,
+`adj_p`, `flagged`. A `ConvergenceWarning` is issued when a regression does not converge (for
+example under separation); an item with a single observed score has NaN statistics and a
+`FlexpycttWarning`.
+
+Checked against `ordinal::clm()`, `MASS::polr()` and `VGAM::vglm()` (estimates, standard errors,
+log-likelihoods), `DescTools::PseudoR2()` and `VGAM::R2latvar()` (the two $R^2$), and difR's
+`difPolyLogistic()` (likelihood-ratio statistics, flags and purification). Two differences from
+difR: its Wald statistic uses the expected information, and its `deltaR2` is another quantity
+than either $R^2$ here.
+
 ### `standardization`
 
 ```text
@@ -980,7 +1030,7 @@ score; such strata are left out here. Crossing SIBTEST and item bundles are not 
 | `anchor_items` | list[str] | Items forming the matching score of the final step (empty with `matching`) |
 | `n_iter`, `converged` | int, bool | Purification iterations and whether the flagged set repeated (`ConvergenceWarning` otherwise) |
 | `flag_history` | DataFrame | Items flagged (unadjusted $p<$ `alpha`; `standardization`: beyond `threshold`) at each step; row 0 is the first test |
-| `method` | str | `"mantel_haenszel"`, `"mantel"`, `"generalized_mantel_haenszel"`, `"logistic"`, `"standardization"`, `"standardized_mean_difference"` or `"sibtest"` |
+| `method` | str | `"mantel_haenszel"`, `"mantel"`, `"generalized_mantel_haenszel"`, `"logistic"`, `"ordinal_logistic"`, `"standardization"`, `"standardized_mean_difference"` or `"sibtest"` |
 
 ### `delta_plot`
 

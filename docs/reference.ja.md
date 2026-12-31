@@ -9,7 +9,7 @@ flexpyctt の公開 API（`from flexpyctt import ...` で使えるものすべ�
 `numpy.random.Generator`）を受け取る。[flexpyirt](https://takuizum.github.io/flexpyirt/ja/) はここにある名前を同じ名前で再公開する。ただし
 `polychoric` は別で、`flexpyirt.polychoric` は同じ推定量の JAX による実装である。
 
-- [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult), [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult), [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult), [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`bayesian_reliability`](#bayesian_reliability), [`BayesianReliabilityResult`](#bayesianreliabilityresult), [`BayesianReliabilityPrior`](#bayesianreliabilityprior), [`distractor_analysis`](#distractor_analysis), [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`DIFResult`](#difresult), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult), [`flexpyctt.errors`](#flexpyctterrors)
+- [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult), [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult), [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult), [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`bayesian_reliability`](#bayesian_reliability), [`BayesianReliabilityResult`](#bayesianreliabilityresult), [`BayesianReliabilityPrior`](#bayesianreliabilityprior), [`distractor_analysis`](#distractor_analysis), [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`ordinal_logistic_dif`](#ordinal_logistic_dif), [`DIFResult`](#difresult), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult), [`flexpyctt.errors`](#flexpyctterrors)
 
 ---
 
@@ -815,6 +815,47 @@ $\Delta R^2$ だけによる Zumbo & Thomas（区切り 0.13、0.26）と Jodoin
 （大きいほうのモデルの $G$ と $SG$ の係数。その項がなければ NaN）, `p`, `adj_p`, `flagged`。回帰が収束しない
 とき（分離など）は `ConvergenceWarning` を出す。
 
+### `ordinal_logistic_dif`
+
+```text
+ordinal_logistic_dif(data, *, group, focal, items=None, anchor_items=None, matching=None,
+                     purify=False, max_iter=10, p_adjust="none", alpha=0.05, kind="both",
+                     test="likelihood_ratio", pseudo_r2="nagelkerke") -> DIFResult
+```
+
+順序のある項目・2 群の順序ロジスティック回帰による DIF（Zumbo, 1999; French & Miller, 1996）。カテゴリが 3 つ以上の
+項目のための `logistic_dif()` にあたる。項目の観測された得点を $c_0<\dots<c_{m-1}$、マッチング得点を $S$、焦点群の
+指示変数を $G$ として、比例オッズモデル $\operatorname{logit}P(x\ge c_k)=\alpha_k+\beta_1S$ $(M_0)$、
+$+\beta_2G$ $(M_1)$、$+\beta_3SG$ $(M_2)$（$k=1,\dots,m-1$）を最尤法で推定する。`kind` と `test` は
+`logistic_dif()` と同じ: `"both"` は $M_0$ と $M_2$（$df=2$）、`"uniform"` は $M_0$ と $M_1$、`"non_uniform"` は
+$M_1$ と $M_2$（$df=1$）を、尤度比統計量、または大きいほうのモデルで加えた係数の Wald 統計量で比べる。
+$\beta_2<0$ は、マッチング得点が同じ参照群の回答者に比べて、焦点群の回答者が各カテゴリに達するオッズが低い
+（モデルに交互作用があるときは $S=0$ で）こと、つまり項目が焦点群に難しいことを表す。係数の符号は
+`MASS::polr()`、`ordinal::clm()` と同じで、それらのしきい値は $-\alpha_k$ にあたる。標準誤差と Wald 統計量は、
+この 2 つと同じく観測情報行列による（VGAM と difR は期待情報行列を使うので、Wald 統計量が数 % 違う）。
+
+項目のカテゴリは、観測された異なる得点を小さい順に並べたもの。得点は $0,\dots,m-1$ でなくてよく、項目のモデルに
+入るのは順序だけで、だれも取らなかった得点はカテゴリにしない。カテゴリが 2 つなら結果は `logistic_dif()` と
+同じになる。外部の `matching` は連続変数でもよい。
+
+`pseudo_r2` は効果量 `delta_r2`（2 つのモデルの差）を選ぶ: `"nagelkerke"`（既定。しきい値だけのモデルに対する
+Nagelkerke の $R^2$。`logistic_dif()` と同じ）、または `"mckelvey_zavoina"`
+（$\widehat{\operatorname{Var}}(\hat\eta)/[\widehat{\operatorname{Var}}(\hat\eta)+\pi^2/3]$。$\hat\eta$ はしきい値を
+除いた線形予測子。Zumbo, 1999 が順序のある項目に薦める指標）。後者は項を加えても増えるとは限らないので、差が
+わずかに負になることがある。分類 A / B / C は $\Delta R^2$ だけにより、Zumbo & Thomas（区切り 0.13、0.26）と
+Jodoin & Gierl（0.035、0.07。0 / 1 項目について導かれたもの）の 2 つをつける。
+
+`table` の列（`logistic_dif()` と同じ）: `item`, `chi2`, `df`, `delta_r2`, `zumbo_thomas_class`,
+`jodoin_gierl_class`, `group_coefficient`, `group_coefficient_se`, `interaction_coefficient`,
+`interaction_coefficient_se`（大きいほうのモデルの $G$ と $SG$ の係数。その項がなければ NaN）, `p`, `adj_p`,
+`flagged`。回帰が収束しないとき（分離など）は `ConvergenceWarning` を出す。観測された得点が 1 つしかない項目は
+統計量が NaN になり、`FlexpycttWarning` を出す。
+
+`ordinal::clm()`、`MASS::polr()`、`VGAM::vglm()`（推定値、標準誤差、対数尤度）、`DescTools::PseudoR2()` と
+`VGAM::R2latvar()`（2 つの $R^2$）、difR の `difPolyLogistic()`（尤度比統計量、フラグ、純化）と照合した。difR との
+違いは 2 つ: difR の Wald 統計量は期待情報行列を使う。difR の `deltaR2` はここの 2 つの $R^2$ のどちらとも別の
+量である。
+
 ### `standardization`
 
 ```text
@@ -891,7 +932,7 @@ $\hat V_k$ は 2 群の平均、$\hat M_{gk}$ は隣り合う得点の間の傾�
 | `anchor_items` | list[str] | 最後の段階でマッチング得点を作った項目（`matching` を使ったときは空） |
 | `n_iter`, `converged` | int, bool | 純化の反復回数と、検出された項目の組が繰り返したか（しなければ `ConvergenceWarning`） |
 | `flag_history` | DataFrame | 各段階で検出された項目（補正前の $p<$ `alpha`。`standardization` では `threshold` を超えたか）。0 行目が最初の検定 |
-| `method` | str | `"mantel_haenszel"`, `"mantel"`, `"generalized_mantel_haenszel"`, `"logistic"`, `"standardization"`, `"standardized_mean_difference"`, `"sibtest"` |
+| `method` | str | `"mantel_haenszel"`, `"mantel"`, `"generalized_mantel_haenszel"`, `"logistic"`, `"ordinal_logistic"`, `"standardization"`, `"standardized_mean_difference"`, `"sibtest"` |
 
 ### `delta_plot`
 

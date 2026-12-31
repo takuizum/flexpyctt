@@ -9,7 +9,7 @@ builds the matching scores, runs purification and assembles the tables.
 from __future__ import annotations
 
 import numpy as np
-from scipy.special import expit
+from scipy.special import expit, logit
 from scipy.stats import chi2 as chi2_dist
 
 __all__ = [
@@ -19,6 +19,7 @@ __all__ = [
     "logistic_fit",
     "mantel_haenszel_item",
     "mantel_item",
+    "ordinal_logistic_fit",
     "sibtest_item",
     "smd_item",
     "standardization_item",
@@ -314,6 +315,135 @@ def logistic_fit(
         cov = np.linalg.pinv(information, hermitian=True)
     deviance = float(-2.0 * np.sum(y * eta - np.logaddexp(0.0, eta)))
     return beta, cov, deviance, converged
+
+
+def _ordinal_derivatives(
+    theta: np.ndarray, category: np.ndarray, design: np.ndarray, n_thresholds: int
+) -> tuple[float, np.ndarray, np.ndarray]:
+    """Log-likelihood, gradient and Hessian of the cumulative-logit model at ``theta``.
+
+    The log-likelihood is ``-inf`` (with an empty gradient and Hessian) when a category
+    probability is not positive, that is, when the thresholds are out of order.
+    """
+    alpha = theta[:n_thresholds]
+    linear = design @ theta[n_thresholds:]
+    # Category c lies between eta_c (above; +inf for c = 0) and eta_{c+1} (below; -inf for the
+    # last category).
+    above = np.concatenate([[np.inf], alpha])[category] + linear
+    below = np.concatenate([alpha, [-np.inf]])[category] + linear
+    cdf_above = expit(above)
+    cdf_below = expit(below)
+    # F(u) - F(l) = F(u) (1 - F(l)) (1 - e^{l-u}): no cancellation in the tails.
+    prob = cdf_above * expit(-below) * -np.expm1(below - above)
+    if not np.all(prob > 0.0):
+        return -np.inf, np.zeros(0), np.zeros((0, 0))
+    loglik = float(np.sum(np.log(prob)))
+    pdf_above = cdf_above * (1.0 - cdf_above)
+    pdf_below = cdf_below * (1.0 - cdf_below)
+    g_above = pdf_above / prob
+    g_below = -pdf_below / prob
+    h_aa = pdf_above * (1.0 - 2.0 * cdf_above) / prob - g_above**2
+    h_bb = -pdf_below * (1.0 - 2.0 * cdf_below) / prob - g_below**2
+    h_ab = -g_above * g_below
+    has_above = category >= 1
+    has_below = category < n_thresholds
+    both = has_above & has_below
+    k_above = category[has_above] - 1
+    k_below = category[has_below]
+    n_par = theta.size
+    gradient = np.empty(n_par)
+    gradient[:n_thresholds] = np.bincount(
+        k_above, weights=g_above[has_above], minlength=n_thresholds
+    ) + np.bincount(k_below, weights=g_below[has_below], minlength=n_thresholds)
+    gradient[n_thresholds:] = design.T @ (g_above + g_below)
+    hessian = np.zeros((n_par, n_par))
+    diagonal = np.bincount(k_above, weights=h_aa[has_above], minlength=n_thresholds) + np.bincount(
+        k_below, weights=h_bb[has_below], minlength=n_thresholds
+    )
+    hessian[np.arange(n_thresholds), np.arange(n_thresholds)] = diagonal
+    if n_thresholds > 1:
+        off = np.bincount(category[both] - 1, weights=h_ab[both], minlength=n_thresholds - 1)
+        lower = np.arange(n_thresholds - 1)
+        hessian[lower, lower + 1] = off
+        hessian[lower + 1, lower] = off
+    cross = np.zeros((n_thresholds, design.shape[1]))
+    np.add.at(cross, k_above, ((h_aa + h_ab)[:, None] * design)[has_above])
+    np.add.at(cross, k_below, ((h_bb + h_ab)[:, None] * design)[has_below])
+    hessian[:n_thresholds, n_thresholds:] = cross
+    hessian[n_thresholds:, :n_thresholds] = cross.T
+    hessian[n_thresholds:, n_thresholds:] = design.T @ (
+        design * (h_aa + 2.0 * h_ab + h_bb)[:, None]
+    )
+    return loglik, gradient, hessian
+
+
+def ordinal_logistic_fit(
+    category: np.ndarray,
+    design: np.ndarray,
+    n_categories: int,
+    *,
+    max_iter: int = 100,
+    tol: float = 1e-10,
+) -> tuple[np.ndarray, np.ndarray, float, bool]:
+    r"""Maximum-likelihood fit of the proportional-odds (cumulative logit) model.
+
+    For categories :math:`0,\dots,m-1` (``category``; every one observed) and covariates
+    :math:`\mathbf x` (``design``, without a constant column; McCullagh, 1980),
+
+    .. math::
+        \operatorname{logit}P(Y\ge k\mid\mathbf x)=\alpha_k+\mathbf x^\top\boldsymbol\beta,
+        \qquad k=1,\dots,m-1,\qquad \alpha_1>\dots>\alpha_{m-1},
+
+    so that with :math:`\eta_k=\alpha_k+\mathbf x^\top\boldsymbol\beta`, :math:`\eta_0=+\infty`,
+    :math:`\eta_m=-\infty` and :math:`F` the logistic distribution function the log-likelihood
+    is :math:`\ell=\sum_i\ln[F(\eta_{y_i})-F(\eta_{y_i+1})]`. It is maximized by Newton–Raphson
+    with the analytic gradient and Hessian, from :math:`\boldsymbol\beta=0` and the logits of
+    the observed cumulative proportions, halving a step that lowers :math:`\ell` or puts the
+    thresholds out of order, until the step is below ``tol`` (max-norm, relative to
+    :math:`1+\lvert\theta\rvert`). For :math:`m=2` the model is the logistic regression of
+    :func:`logistic_fit` with intercept :math:`\alpha_1`.
+
+    Returns the parameters :math:`(\alpha_1,\dots,\alpha_{m-1},\boldsymbol\beta)`, their
+    covariance (the inverse of the observed information :math:`-\partial^2\ell/\partial\theta
+    \partial\theta^\top`), the deviance :math:`-2\ell` and whether the iteration converged (it
+    does not under separation or with collinear covariates; a pseudo-inverse is returned when
+    the information matrix is singular).
+    """
+    n_obs = category.shape[0]
+    n_thresholds = n_categories - 1
+    counts = np.bincount(category, minlength=n_categories)
+    at_or_above = np.cumsum(counts[::-1])[::-1][1:] / n_obs
+    theta = np.concatenate([logit(at_or_above), np.zeros(design.shape[1])])
+    loglik, gradient, hessian = _ordinal_derivatives(theta, category, design, n_thresholds)
+    converged = False
+    for _ in range(max_iter):
+        try:
+            step = np.linalg.solve(-hessian, gradient)
+        except np.linalg.LinAlgError:
+            break
+        if not np.all(np.isfinite(step)):
+            break
+        accepted = False
+        for _ in range(40):
+            candidate = theta + step
+            new = _ordinal_derivatives(candidate, category, design, n_thresholds)
+            if new[0] >= loglik - 1e-9 * (1.0 + abs(loglik)):
+                accepted = True
+                break
+            step = step / 2.0
+        if not accepted:
+            break
+        theta = candidate
+        loglik, gradient, hessian = new
+        if np.max(np.abs(step) / (1.0 + np.abs(theta))) < tol:
+            converged = True
+            break
+    try:
+        cov = np.linalg.inv(-hessian)
+    except np.linalg.LinAlgError:
+        converged = False
+        cov = np.linalg.pinv(-hessian, hermitian=True)
+    return theta, cov, -2.0 * loglik, converged
 
 
 def standardization_item(

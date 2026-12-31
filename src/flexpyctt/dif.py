@@ -2,7 +2,8 @@
 
 :func:`mantel_haenszel` (0 / 1 items, two groups), :func:`mantel` (ordered polytomous items, two
 groups), :func:`generalized_mantel_haenszel` (several focal groups, or nominal categories),
-:func:`logistic_dif` (0 / 1 items, uniform and non-uniform DIF) and :func:`standardization`
+:func:`logistic_dif` (0 / 1 items, uniform and non-uniform DIF; for ordered items,
+:func:`ordinal_logistic_dif`) and :func:`standardization`
 (0 / 1 items, the standardized difference in proportions correct; for ordered items,
 :func:`standardized_mean_difference`). Respondents are matched on
 the total score of the anchor items, the studied item included, or on an external matching
@@ -37,6 +38,7 @@ __all__ = [
     "logistic_dif",
     "mantel",
     "mantel_haenszel",
+    "ordinal_logistic_dif",
     "sibtest",
     "standardization",
     "standardized_mean_difference",
@@ -45,7 +47,7 @@ __all__ = [
 PAdjust = Literal["holm", "BH", "none"]
 GroupLabels = pd.Series | np.ndarray | Sequence[object]
 
-#: Effect-size thresholds of the logistic-regression classes (on Nagelkerke's Delta R^2).
+#: Effect-size thresholds of the logistic-regression classes (on Delta R^2).
 ZUMBO_THOMAS = (0.13, 0.26)
 JODOIN_GIERL = (0.035, 0.07)
 
@@ -76,8 +78,8 @@ class DIFResult:
         test on the initial anchors), one column per studied item.
     method : str
         ``"mantel_haenszel"``, ``"mantel"``, ``"generalized_mantel_haenszel"``,
-        ``"logistic"``, ``"standardization"``, ``"standardized_mean_difference"`` or
-        ``"sibtest"``.
+        ``"logistic"``, ``"ordinal_logistic"``, ``"standardization"``,
+        ``"standardized_mean_difference"`` or ``"sibtest"``.
     """
 
     table: pd.DataFrame
@@ -856,6 +858,213 @@ def logistic_dif(
         "interaction_coefficient_se": stats["si"],
     }
     return _result(prep, columns, run, p_adjust=p_adjust, alpha=alpha, method="logistic")
+
+
+def ordinal_logistic_dif(
+    data: pd.DataFrame | np.ndarray,
+    *,
+    group: GroupLabels,
+    focal: object,
+    items: Sequence[str] | None = None,
+    anchor_items: Sequence[str] | None = None,
+    matching: pd.Series | np.ndarray | Sequence[float] | None = None,
+    purify: bool = False,
+    max_iter: int = 10,
+    p_adjust: PAdjust = "none",
+    alpha: float = 0.05,
+    kind: Literal["uniform", "non_uniform", "both"] = "both",
+    test: Literal["likelihood_ratio", "wald"] = "likelihood_ratio",
+    pseudo_r2: Literal["nagelkerke", "mckelvey_zavoina"] = "nagelkerke",
+) -> DIFResult:
+    r"""Ordinal logistic-regression DIF for ordered items and two groups (Zumbo, 1999).
+
+    The proportional-odds (cumulative logit) model (McCullagh, 1980; French & Miller, 1996) of
+    an item with ordered categories :math:`c_0<\dots<c_{m-1}` (its observed scores), with
+    :math:`S` the matching score and :math:`G` the focal indicator:
+
+    .. math::
+        M_0:\ \operatorname{logit}P(x\ge c_k)=\alpha_k+\beta_1S,\quad
+        M_1:\ \dots+\beta_2G,\quad
+        M_2:\ \dots+\beta_2G+\beta_3SG,\qquad k=1,\dots,m-1,
+
+    fitted by maximum likelihood (Newton–Raphson, :func:`flexpyctt._dif.ordinal_logistic_fit`).
+    ``kind="both"`` compares :math:`M_0` with :math:`M_2` (:math:`df=2`), ``"uniform"``
+    :math:`M_0` with :math:`M_1` and ``"non_uniform"`` :math:`M_1` with :math:`M_2`
+    (:math:`df=1`), by the likelihood-ratio statistic (difference of deviances) or the Wald
+    statistic of the added coefficients in the larger model (covariance from the observed
+    information). :math:`\beta_2<0` means that, at :math:`S=0`, focal respondents have lower
+    odds of reaching each category than matched reference respondents. With two categories
+    the models, tests and ``"nagelkerke"`` effect sizes are those of :func:`logistic_dif`.
+
+    The effect size is the difference of a pseudo-:math:`R^2` of the two models. With
+    :math:`D=-2\ell` the deviance and :math:`D_{\text{null}}` that of the model with thresholds
+    only, Nagelkerke's (1991) is
+
+    .. math::
+        R^2_N=\frac{1-e^{(D-D_{\text{null}})/N}}{1-e^{-D_{\text{null}}/N}};
+
+    McKelvey & Zavoina's (1975), which Zumbo (1999) proposes for ordinal items, is the share of
+    the variance of the latent response explained by the linear predictor
+    :math:`\hat\eta=\hat\beta_1S+\hat\beta_2G+\hat\beta_3SG`,
+
+    .. math::
+        R^2_{MZ}=\frac{\widehat{\operatorname{Var}}(\hat\eta)}
+        {\widehat{\operatorname{Var}}(\hat\eta)+\pi^2/3}
+
+    (variance with divisor :math:`N-1`); it is not bound to grow when a term is added, so its
+    difference can be slightly negative. Classes A / B / C by the thresholds of Zumbo & Thomas
+    (1997; 0.13, 0.26) and of Jodoin & Gierl (2001; 0.035, 0.07) on :math:`\Delta R^2` only
+    (significance is in ``flagged``), as :func:`logistic_dif`; the second pair was proposed
+    for 0 / 1 items. difR: ``difPolyLogistic()``.
+
+    Parameters
+    ----------
+    data, group, focal, items, anchor_items, matching, purify, max_iter, p_adjust, alpha
+        As :func:`mantel_haenszel`; the studied items may have any ordered numeric scores (the
+        distinct observed values of an item, in increasing order, are its categories; a score
+        nobody obtained is not a category). An external ``matching`` may be continuous.
+    kind : {"both", "uniform", "non_uniform"}, default "both"
+        Which DIF to test.
+    test : {"likelihood_ratio", "wald"}, default "likelihood_ratio"
+        The test statistic.
+    pseudo_r2 : {"nagelkerke", "mckelvey_zavoina"}, default "nagelkerke"
+        The pseudo-:math:`R^2` behind ``delta_r2`` and the classes.
+
+    Returns
+    -------
+    DIFResult
+        ``table`` columns, as :func:`logistic_dif`: ``item``, ``chi2``, ``df``, ``delta_r2``,
+        ``zumbo_thomas_class``, ``jodoin_gierl_class``, ``group_coefficient``,
+        ``group_coefficient_se``, ``interaction_coefficient``, ``interaction_coefficient_se``
+        (coefficients of :math:`G` and :math:`SG` in the larger model; NaN when it has no such
+        term), ``p``, ``adj_p``, ``flagged``. An item with a single observed score has NaN
+        statistics.
+
+    Warns
+    -----
+    ConvergenceWarning
+        A regression did not converge (for example under separation).
+    FlexpycttWarning
+        A studied item has a single observed score.
+    """
+    if kind not in ("uniform", "non_uniform", "both"):
+        raise SpecificationError(f"Unknown kind={kind!r}; use 'uniform', 'non_uniform' or 'both'.")
+    if test not in ("likelihood_ratio", "wald"):
+        raise SpecificationError(f"Unknown test={test!r}; use 'likelihood_ratio' or 'wald'.")
+    if pseudo_r2 not in ("nagelkerke", "mckelvey_zavoina"):
+        raise SpecificationError(
+            f"Unknown pseudo_r2={pseudo_r2!r}; use 'nagelkerke' or 'mckelvey_zavoina'."
+        )
+    prep = _prepare(
+        data,
+        group,
+        [focal],
+        items=items,
+        anchor_items=anchor_items,
+        matching=matching,
+        purify=purify,
+        max_iter=max_iter,
+        p_adjust=p_adjust,
+        alpha=alpha,
+        what="ordinal_logistic_dif()",
+    )
+    n_obs = prep.values.shape[0]
+    g = (prep.member == 1).astype(np.float64)
+    df = 2 if kind == "both" else 1
+    # Covariates of the larger / smaller model: 0 score, 1 group, 2 interaction.
+    large = [0, 1] if kind == "uniform" else [0, 1, 2]
+    small = [0, 1] if kind == "non_uniform" else [0]
+    tested_terms = {"uniform": [1], "non_uniform": [2], "both": [1, 2]}[kind]
+    keys = ("chi2", "r2", "bg", "sg", "bi", "si", "unconverged", "constant")
+
+    def statistic(anchors: np.ndarray) -> dict[str, np.ndarray]:
+        out: dict[str, list[float]] = {k: [] for k in keys}
+        for j in prep.tested:
+            categories, y = np.unique(prep.values[:, j], return_inverse=True)
+            y = np.asarray(y, dtype=np.int64).ravel()
+            n_cat = categories.size
+            if n_cat < 2:
+                for k in keys:
+                    out[k].append(np.nan)
+                out["unconverged"][-1] = 0.0
+                out["constant"][-1] = 1.0
+                continue
+            n_thr = n_cat - 1
+            s = _matching_score(prep, j, anchors)
+            full = np.column_stack([s, g, s * g])
+            b1, v1, dev1, ok1 = _dif.ordinal_logistic_fit(y, full[:, large], n_cat)
+            b0, _, dev0, ok0 = _dif.ordinal_logistic_fit(y, full[:, small], n_cat)
+            out["unconverged"].append(float(not (ok0 and ok1)))
+            out["constant"].append(0.0)
+            if pseudo_r2 == "nagelkerke":
+                share = np.bincount(y) / n_obs
+                null_dev = float(-2.0 * n_obs * np.sum(share * np.log(share)))
+                r2_large, r2_small = (
+                    float(-np.expm1((dev - null_dev) / n_obs) / -np.expm1(-null_dev / n_obs))
+                    for dev in (dev1, dev0)
+                )
+            else:
+                r2_large, r2_small = (
+                    float(v / (v + np.pi**2 / 3.0))
+                    for v in (
+                        np.var(full[:, large] @ b1[n_thr:], ddof=1),
+                        np.var(full[:, small] @ b0[n_thr:], ddof=1),
+                    )
+                )
+            if test == "likelihood_ratio":
+                stat = dev0 - dev1
+            else:
+                pos = [n_thr + large.index(t) for t in tested_terms]
+                coef = b1[pos]
+                try:
+                    stat = float(coef @ np.linalg.solve(v1[np.ix_(pos, pos)], coef))
+                except np.linalg.LinAlgError:
+                    # Singular covariance block (separation): no Wald statistic.
+                    stat = np.nan
+                    out["unconverged"][-1] = 1.0
+            with np.errstate(invalid="ignore"):
+                se = np.sqrt(np.diag(v1))
+            out["chi2"].append(stat)
+            out["r2"].append(r2_large - r2_small)
+            out["bg"].append(b1[n_thr + 1])
+            out["sg"].append(se[n_thr + 1])
+            out["bi"].append(b1[n_thr + 2] if 2 in large else np.nan)
+            out["si"].append(se[n_thr + 2] if 2 in large else np.nan)
+        res = {k: np.array(v, dtype=np.float64) for k, v in out.items()}
+        res["p"] = _dif.chi2_sf(res["chi2"], df)
+        return res
+
+    run = _run(prep, statistic, purify=purify, max_iter=max_iter, alpha=alpha)
+    stats = run[0]
+    # Warn once, about the final step only (not at every purification step).
+    for key, message, category in (
+        (
+            "constant",
+            "A single observed score for {}: no model can be fitted and their statistics are NaN.",
+            FlexpycttWarning,
+        ),
+        (
+            "unconverged",
+            "Ordinal logistic regression did not converge for {} (separation?); their "
+            "statistics may be unreliable or NaN.",
+            ConvergenceWarning,
+        ),
+    ):
+        names = [prep.names[j] for j, bad in zip(prep.tested, stats[key], strict=True) if bad]
+        if names:
+            warnings.warn(message.format(names), category, stacklevel=2)
+    columns: dict[str, np.ndarray | list[str | None]] = {
+        "chi2": stats["chi2"],
+        "df": np.full(prep.tested.size, df, dtype=np.int64),
+        "delta_r2": stats["r2"],
+        "zumbo_thomas_class": _classes(stats["r2"], ZUMBO_THOMAS),
+        "jodoin_gierl_class": _classes(stats["r2"], JODOIN_GIERL),
+        "group_coefficient": stats["bg"],
+        "group_coefficient_se": stats["sg"],
+        "interaction_coefficient": stats["bi"],
+        "interaction_coefficient_se": stats["si"],
+    }
+    return _result(prep, columns, run, p_adjust=p_adjust, alpha=alpha, method="ordinal_logistic")
 
 
 # ---------------------------------------------------------------------------------------------
