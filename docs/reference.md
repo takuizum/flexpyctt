@@ -11,7 +11,7 @@ Functions that draw random numbers take `rng` (an integer seed or a `numpy.rando
 [flexpyirt](https://takuizum.github.io/flexpyirt/) re-exports the names listed here under the same names, except `polychoric`:
 `flexpyirt.polychoric` is a JAX implementation of the same estimator.
 
-- [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult), [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult), [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult), [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`distractor_analysis`](#distractor_analysis), [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`DIFResult`](#difresult), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult), [`flexpyctt.errors`](#flexpyctterrors)
+- [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult), [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult), [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult), [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`distractor_analysis`](#distractor_analysis), [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`DIFResult`](#difresult), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult), [`flexpyctt.errors`](#flexpyctterrors)
 
 ---
 
@@ -519,6 +519,80 @@ blox: `bd.approx()` with `hc.beta()`.
 | `mean_correlation` | float | Mean absolute entry of the correlation matrix, its unit diagonal included |
 | `n_splits`, `exhaustive` | int, bool | Splits evaluated (with HC-SVD, candidates, repeats included), and whether they are all the splits |
 | `n_items`, `n_obs` | int | Items and respondents used |
+
+### `reliability_standard_errors`
+
+```text
+reliability_standard_errors(data, *, first_half=None, missing="listwise",
+                            confidence_level=0.95) -> ReliabilitySEResult
+```
+
+Distribution-free standard errors and Wald confidence intervals (van der Ark, 2025) of Guttman's
+$\lambda_1$ and $\lambda_2$, coefficient alpha ($\lambda_3$) and the Spearman–Brown split-half
+coefficient, and for each item of the item–rest correlation and of alpha without the item. The
+frequencies $\mathbf n$ of the observed response patterns are taken to be multinomial and nothing
+else is assumed. For a coefficient $\hat\theta = g(\mathbf n)$ with Jacobian $G$ the delta method
+gives $\widehat{\operatorname{Var}}(\hat\theta) = G\,(D(\mathbf n) - \mathbf n \mathbf n^\top / N)\,
+G^\top$; written per respondent, with $\mathbf z_n$ the centred item scores, $C$ the covariance
+matrix and $\Gamma = \partial g / \partial C$,
+
+$$\widehat{\mathrm{SE}}(\hat\theta) = \sqrt{\sum_n e_n^2 - \frac{1}{N} \Bigl(\sum_n e_n\Bigr)^2},
+\qquad e_n = \frac{\mathbf z_n^\top \Gamma\, \mathbf z_n - \operatorname{tr}(\Gamma C)}{N - 1}.$$
+
+With $k$ items, $t = \operatorname{tr} C$, $\sigma_X^2 = \mathbf 1^\top C \mathbf 1$, $C^*$ the
+matrix $C$ with a zero diagonal and $q = \sqrt{\tfrac{k}{k-1} \sum_{i \ne j} c_{ij}^2}$,
+
+$$\Gamma_{\lambda_1} = \frac{t}{\sigma_X^4} \mathbf 1 \mathbf 1^\top - \frac{1}{\sigma_X^2} I, \qquad
+\Gamma_{\alpha} = \frac{k}{k-1} \Gamma_{\lambda_1}, \qquad
+\Gamma_{\lambda_2} = \Gamma_{\lambda_1} + \frac{k}{k-1} \frac{C^*}{q\, \sigma_X^2}
+- \frac{q}{\sigma_X^4} \mathbf 1 \mathbf 1^\top,$$
+
+and for two scores $A$ and $B$ with correlation $r$ (the two halves, or an item and the sum of
+the other items)
+
+$$e_n^{(r)} = \frac{1}{N-1} \Bigl(\frac{a_n b_n}{S_A S_B} - \frac{r\, a_n^2}{2 S_A^2}
+- \frac{r\, b_n^2}{2 S_B^2}\Bigr), \qquad e_n^{(\rho_{SB})} = \frac{2}{(1 + r)^2}\, e_n^{(r)},
+\qquad \rho_{SB} = \frac{2r}{1 + r}.$$
+
+The interval is $\hat\theta \pm z_{1-\gamma/2}\, \widehat{\mathrm{SE}}$; it is not cut off at 1.
+The estimates equal those of [`guttman_lambda`](#guttman_lambda),
+[`coefficient_alpha`](#coefficient_alpha), [`split_half`](#split_half) and
+[`item_analysis`](#item_analysis) on complete data.
+
+- `first_half`: the items of the first half of the split-half coefficient, as in `split_half()`
+  (default: odd against even positions).
+- `missing`: only `"listwise"`. The standard errors are derived for the frequencies of complete
+  response patterns, so incomplete rows are dropped and `"pairwise"` raises.
+- **Feldt's interval** in `coefficient_alpha()` assumes the ANOVA model behind alpha and normal
+  scores; this interval assumes neither. For alpha the standard error is the asymptotically
+  distribution-free one of Maydeu-Olivares, Coffman & Hartmann (2007).
+- Both are large-sample results. With few respondents, or near the boundary of the parameter
+  space (a coefficient close to 1, items with almost no variance), the Wald interval covers less
+  often than its level.
+- A standard error that is 0 (the estimate cannot vary, e.g. two halves that correlate 1) or not
+  defined (NaN: a half-score correlation of $-1$, $\lambda_2$ when every covariance between
+  items is 0, a rest score without variance) is returned as such with a `FlexpycttWarning`.
+- $\lambda_4$, $\lambda_5$, $\lambda_6$ and Revelle's beta have no standard error: they take a
+  maximum or minimum over the data, which the delta method does not allow.
+
+Raises `SpecificationError` for fewer than two items, an item, a half score or a total score
+without variance, fewer than two complete rows, a `first_half` that is not a proper subset of
+the items, `missing` other than `"listwise"`, or a `confidence_level` outside (0, 1).
+
+Checked against the two-step procedure of the paper with a numerical Jacobian (numDeriv) and
+against lavaan's robust standard errors of the coefficients as defined parameters of a saturated
+model; not against the author's own code.
+
+### `ReliabilitySEResult`
+
+| Attribute | Type | Description |
+|---|---|---|
+| `table` | DataFrame | One row per coefficient (`lambda1`, `lambda2`, `alpha`, `spearman_brown`): `estimate`, `se`, `lower`, `upper` |
+| `item_rest` | DataFrame | One row per item, same columns: the correlation of the item with the sum of the other items |
+| `alpha_if_deleted` | DataFrame | One row per item, same columns: alpha of the other items (NaN with two items) |
+| `halves` | tuple of list[str] | The items of the two halves behind `spearman_brown` |
+| `confidence_level` | float | Level of the intervals |
+| `n_items`, `n_obs` | int | Items and respondents used (complete rows) |
 
 ### `distractor_analysis`
 
