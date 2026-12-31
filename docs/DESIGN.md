@@ -487,6 +487,7 @@ own.
 | V61 | Delta plot: delta scores, major axis, distances, fixed and normal thresholds, purification with IPP1 / IPP2 / IPP3, another $\alpha$, 5% missing responses, a proportion of 1 and another proportion range (`difR::verbal`, simulated Rasch data with 30 items and four DIF items) | deltaPlotR 1.9 `deltaPlot(type = "response", extreme = "constraint")` | — |
 | V62 | Standardized mean difference: SMD, Zwick–Thayer SE, $z$, $p$ and effect size with total-score matching, user anchors, an external matching variable and purification (simulated graded responses, 10 items scored 0–3, two DIF items); 0 / 1 items (`difR::verbal`); a single stratum | none for the polytomous SMD: base R from the definition (`validation/r/ctt_dif_smd_reference.R`); difR 6.1.0 `stdPDIF()` for 0 / 1 items; Mantel's statistic $(N-1)r^2$ for a single stratum; a simulation for the SE | — |
 | V63 | Lower bounds to reliability: Guttman's $\lambda_1$–$\lambda_6$, the largest, smallest and average split-half coefficient and the extreme splits (simulated ordered items: 8 items with 5 categories, 9 items with 4 categories, 12 binary items, and the first with 8% missing responses); the same on standardized items; Spearman–Brown and Flanagan–Rulon coefficients of two given splits | psych 2.6.5 `splitHalf(covar = TRUE, check.keys = FALSE, brute = TRUE)`, `guttman()` (correlation matrix); base R `cor()` of the half scores | — |
+| V64 | Revelle's $\beta$ and the worst split: simulated ordered items (8 items with one factor; 10 items in clusters of 4 and 6; 11 items in three clusters; the 10 items with two reverse-keyed; the 10 items with 8% missing responses; 30 items, beyond enumeration); Example 2.6 of Bauer (2026); 90 correlation matrices of 8, 11 and 14 items from the two simulation designs of Bauer (2026, §3.3) | blox 0.0.2 `bd.approx(search = "exhaustive")` and `bd.approx()` (HC-SVD) with `hc.beta()`; an enumeration written in the test | — |
 
 Notes on each case:
 
@@ -641,6 +642,23 @@ Notes on each case:
   flexpyctt the standardized items. The coefficients of a given split are compared with
   `cor()` of the two half scores. Sampled splits have no R counterpart (different random
   streams); a test checks that they stay within the exhaustive extremes.
+- **Revelle's beta (V64)**: `validation/r/ctt_revelle_beta_reference.R` (blox 0.0.2, installed
+  in a private library; GPL, used for reference values only and its source not read) writes
+  `tests/reference/v64_revelle_beta.json`. *Exhaustive search*: $\beta$ and the worst split
+  agree with blox's exhaustive search to $10^{-12}$ (the reference has 15 digits; observed:
+  $10^{-15}$) on the five data sets that can be enumerated, on Example 2.6 ($\beta=0.6207$,
+  the paper's 0.62) and on all 90 design matrices, and with an enumeration written in the test
+  (one split at a time, 2 to 9 items) to $10^{-13}$. The reverse-keyed case gives the same
+  $\beta$ and split as the unreversed data. *HC-SVD search*: on the six data sets (30 items
+  included) and the example flexpyctt and blox find the same split and $\beta$ ($10^{-12}$), which
+  is the exact minimum wherever it can be enumerated. On the 90 design matrices neither
+  heuristic always reaches the minimum, and the two are different algorithms (§12, decision 5):
+  flexpyctt reaches it in 82, blox in 75; 73 are reached by both, 9 by flexpyctt only, 2 by
+  blox only (design A, 11 items, $d=0.5$ and $d=1$), 6 by neither. Where flexpyctt misses, its
+  value is at most 5.6% above $\beta$ (mean ratio over the 90: 1.003; blox: at most 6.6%, mean
+  1.006). The test pins these counts and checks that both are never below the exact value.
+  Not verified: the heuristic beyond 24 items against the exact minimum (it cannot be
+  enumerated; the 30-item case only agrees with blox's heuristic), and Theorem 2.2's condition.
 
 ## 11. Conditional standard error of measurement (`conditional_sem()`, `CSEMResult`; V58)
 
@@ -678,7 +696,7 @@ for ordered items, and cutting would hide the width). **Left out**: the compound
 (strong true score) model, bootstrap CSEM, CSEM for scale scores, binned tables and plots.
 **Validation (V58)**: see §10.
 
-## 12. Lower bounds to reliability (`split_half()`, `guttman_lambda()`; V63)
+## 12. Lower bounds to reliability (`split_half()`, `guttman_lambda()`, `revelle_beta()`; V63, V64)
 
 In `reliability.py`. §9 left split-half and Guttman's $\lambda$ out, as the issue of that time
 did; they are added at the owner's request (2026-12-31). Both work from the item covariance
@@ -708,7 +726,8 @@ first item stays in the first half); unequal halves are not searched, as in psyc
 random splits drawn with `rng`, reports `exhaustive=False`, and `lambda4` is then only the
 largest coefficient found. psych switches to sampling above 15,000 ordered splits. (3) The
 smallest and the average coefficient are returned with the splits that give the extremes;
-psych's $\beta$ is the smallest. (4) No absolute value and no automatic reversal of items:
+this smallest coefficient is psych's `splitHalf()$minrb`. It is not Revelle's $\beta$, which
+searches splits of any sizes on the correlation matrix (`revelle_beta()`, below). (4) No absolute value and no automatic reversal of items:
 psych takes $\lvert\cdot\rvert$ of every split-half coefficient and reverses negatively loading
 items by default (`check.keys`); here a reverse-keyed item must be rescored by the user, as for
 `coefficient_alpha()`. (5) $\lambda_6$ needs $C^{-1}$: when the smallest eigenvalue of $C$ is
@@ -718,3 +737,61 @@ upward in samples (ten Berge & Sočan, 2004). **Left out**: hierarchical $\omega
 oblique rotation and the Schmid–Leiman transformation, and `efa()` has no rotations yet), the
 greatest lower bound, ten Berge's $\mu$, $\lambda_5'$ and confidence intervals.
 **Validation (V63)**: see §10.
+
+**`revelle_beta()`** (`RevelleBetaResult`; added at the owner's request, 2026-12-31): Revelle's
+(1979) $\beta$, the worst split-half coefficient, as defined and computed by Bauer (2026). With
+$p$ items, correlation matrix $R$, a split into item sets $j$ and $j'$ of $p_j+p_{j'}=p$ items
+and $\lVert A\rVert_{1,1}=\sum_k\sum_l\lvert a_{kl}\rvert$,
+
+$$\beta=\min_{(j,j')}\frac{\lVert R_{jj'}\rVert_{1,1}/(p_jp_{j'})}{\lVert R\rVert_{1,1}/p^2}$$
+
+(Bauer, 2026, eqs. 2–3): the mean absolute correlation between the two sets over the mean
+absolute entry of $R$ (unit diagonal included), minimized over the $2^{p-1}-1$ splits. The
+minimizer is the split with the smallest mean absolute between-set correlation (Remark 2.1), so
+the search is the first step of divisive clustering with average linkage. **Decisions**:
+(1) *Correlation matrix*, as in the paper, although the rest of `reliability.py` uses $C$:
+$\beta$ is the coefficient of the standardized items. $R$ is the pairwise-complete covariance
+matrix of §9 scaled by its diagonal, so `missing` means the same as elsewhere (with missing
+responses this is R's `cov2cor(cov(x, use = "pairwise"))`, not `cor(x, use = "pairwise")`).
+(2) *Splits of any sizes*: this is what separates $\beta$ from
+`guttman_lambda().min_split_half` (equal sizes, covariance matrix, $4\sigma_{AB}/\sigma_X^2$).
+For two sets of $p/2$ items and no negative correlation the coefficient of a split equals
+$4\sigma_{AB}/\sigma_X^2$ of the standardized items, so then
+$\beta\le$ `min_split_half` of the standardized items; the docstring and the guide say that the
+two are different quantities. (3) *Absolute values*, as in the definition: reversing an item
+changes neither $\beta$ nor the worst split, so reverse-keyed items need no rescoring here
+(unlike `guttman_lambda()` and `coefficient_alpha()`), and a negative correlation counts with
+its size rather than lowering the coefficient. (4) *Exact when it can be*: `method="auto"`
+(default) enumerates every split when there are at most `max_splits` (default $10^7$: up to 24
+items, $2^{23}-1=8{,}388{,}607$ splits, under a second; the first item stays in the first set and
+the splits are evaluated in chunks of $2^{15}$) and reports `exhaustive=True`; above that it
+uses the HC-SVD search and reports `exhaustive=False`. `method="exhaustive"` raises above
+`max_splits`; `method="hcsvd"` forces the heuristic. No `rng`: both searches are deterministic.
+(5) *HC-SVD search* (Bauer, 2025, arXiv:2308.06820; Bauer, 2026, §2.2), written from the papers:
+for each of the first $p-1$ eigenpairs $(l_k,\mathbf v_k)$ of $M=R^{\circ h}$ (element-wise
+power, `hadamard_power`, default 2 as in the papers) and each $s=1,\dots,p-1$, a sparse
+approximation of $\mathbf v_k$ with $s$ zero components is computed by the rank-one iteration
+of Shen & Huang (2008) with soft thresholding,
+$\tilde{\mathbf v}=\operatorname{sign}(\mathbf z)(\lvert\mathbf z\rvert-\lambda_s)_+$ with
+$\mathbf z=M_k^\top\mathbf u$ and $\lambda_s$ the $s$-th smallest $\lvert z_j\rvert$, then
+$\mathbf u\leftarrow M_k\tilde{\mathbf v}/\lVert M_k\tilde{\mathbf v}\rVert_2$, started at
+$\mathbf u=\mathbf v_k$ and stopped when $\mathbf u$ moves by less than $10^{-8}$ (at most 500
+iterations); the zero against non-zero components give a candidate split, evaluated on
+$\lvert R\rvert$. The papers do not give the details of this step, so three choices are ours:
+the residual matrix is $M_k=M-\sum_{m<k}l_m\mathbf v_m\mathbf v_m^\top$ (deflation by the
+ordinary eigenpairs, so that all $s$ share one matrix and are iterated together); the patterns
+of *all* iterations are evaluated, not only the last (they cost one matrix product each); and
+the best candidate is then improved by moving one item at a time to the other set while that
+lowers the between-set mean. All three only add candidates, so the result stays an upper bound
+of $\beta$. On 270 matrices from the two simulation designs of Bauer (2026, §3.3) with 8, 10
+and 13 items the last-iteration patterns alone reached the minimum in 91.9%, with the
+intermediate patterns 95.6%, with the single-item moves 98.1%; blox reached it in 96.3%.
+(6) *What the heuristic guarantees*: Theorem 2.2 of Bauer (2026) gives a condition on the
+correlations between the two sets of the worst split under which a sparse eigenvector mirrors
+that split. It cannot be checked without knowing the worst split, so the function does not
+report it: the docstring says that the HC-SVD value is an upper bound of $\beta$ in general.
+`n_splits` counts the candidates evaluated (repeats of the same split included). (7) The result
+also carries the two means (`between_correlation`, `mean_correlation`). **Left out**: the full
+hierarchy of splits and its dendrogram (blox `hcsvd()`, `hc.beta()` without `splits`), other
+linkages, $\beta$ on the covariance matrix, and the same search for $\lambda_4$ (it does not
+carry over: Bauer, 2026, §2.5). **Validation (V64)**: see §10.

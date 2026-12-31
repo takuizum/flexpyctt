@@ -164,13 +164,15 @@ print(options[options["item"] == items[0]].round(3))
 違うことが見えなくなる。
 
 ```python
-from flexpyctt import conditional_sem, guttman_lambda, split_half
+from flexpyctt import conditional_sem, guttman_lambda, revelle_beta, split_half
 
 half = split_half(df)
 print(round(half.correlation, 3), round(half.spearman_brown, 3), round(half.guttman, 3))
 bounds = guttman_lambda(df)
 print(bounds.lambdas.round(3))
 print(round(bounds.min_split_half, 3), round(bounds.mean_split_half, 3), bounds.max_split)
+worst = revelle_beta(df)
+print(round(worst.beta, 3), worst.split, worst.exhaustive)
 
 csem = conditional_sem(df, method="keats", confidence_level=0.95)
 print(csem.table.round(3))
@@ -185,6 +187,16 @@ print(round(csem.sem, 3), round(csem.reliability, 3))
   入る。最大の分け方は標本の偶然に乗るので、項目が多く回答者が少ないと信頼性を過大に推定することがある。
   `mean_split_half`、`min_split_half` と並べて読む。20 項目を超えると分け方を無作為に選び（`rng`）、`exhaustive` が
   `False` になる。
+- `revelle_beta()` は Revelle の β、すなわち最悪の折半係数を返す。項目を 2 つの集合（項目数は問わない）に分ける
+  すべての分け方のなかで、集合間の相関の絶対値の平均が最小のものを、相関行列の全要素の絶対値の平均で割った値で
+  ある。α と並べて読む。すべての項目の相関が等しければ β は標準化 α に等しい。β が α をはっきり下回るなら、合計
+  得点が 1 つの一般因子で説明される度合いは α が示すより低く、`split` を見れば項目がどこで分かれるかがわかる。
+  ここでは α の 0.761 に対して β は 0.609 で、最悪の分け方は `q12` とほかの 11 項目である。2 つのクラスタがある
+  のではなく、ほかとの関連が弱い項目が 1 つある。β は `guttman_lambda()` の `min_split_half` ではない。そちらは
+  項目数の等しい半分ずつだけを調べ、共分散行列を使う。β は相関行列を使うので標準化した項目についての値であり、
+  相関の絶対値をとるので逆転項目を採点し直さなくてよい。24 項目まではすべての分け方を調べるので β は厳密である
+  （`exhaustive` が `True`）。それを超えると Bauer (2026) の HC-SVD の探索を使い、値は β の上界になる（たいていは
+  β に等しいか近い）。
 - `conditional_sem()` は合計得点ごとの測定標準誤差を返す。`"lord"`（既定）は 0 / 1 項目の二項誤差。`"keats"` は
   その平均が信頼性係数（`reliability` を与えなければ α）と合うように尺度を直す。`"anova"`、`"feldt_qualls"`、
   `"mollenkopf"`、`"thorndike"` は項目間、またはテストの部分（`parts`）の間の分散から求め、順序のある項目にも使える。

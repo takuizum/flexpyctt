@@ -185,13 +185,15 @@ Alpha is one of several lower bounds to the reliability of the total score, and 
 standard error of measurement hides that the error differs from score to score.
 
 ```python
-from flexpyctt import conditional_sem, guttman_lambda, split_half
+from flexpyctt import conditional_sem, guttman_lambda, revelle_beta, split_half
 
 half = split_half(df)
 print(round(half.correlation, 3), round(half.spearman_brown, 3), round(half.guttman, 3))
 bounds = guttman_lambda(df)
 print(bounds.lambdas.round(3))
 print(round(bounds.min_split_half, 3), round(bounds.mean_split_half, 3), bounds.max_split)
+worst = revelle_beta(df)
+print(round(worst.beta, 3), worst.split, worst.exhaustive)
 
 csem = conditional_sem(df, method="keats", confidence_level=0.95)
 print(csem.table.round(3))
@@ -208,6 +210,19 @@ print(round(csem.sem, 3), round(csem.reliability, 3))
   split capitalizes on chance: with many items and few respondents it can overestimate the
   reliability, so read it next to `mean_split_half` and `min_split_half`. Beyond 20 items the
   splits are sampled (`rng`) and `exhaustive` is `False`.
+- `revelle_beta()` gives Revelle's beta, the worst split-half coefficient: the smallest mean
+  absolute correlation between two sets of items, over the mean absolute entry of the
+  correlation matrix, across the splits of the items into two sets of any sizes. Read it next
+  to alpha. When all items correlate equally, beta equals the standardized alpha; a beta well
+  below alpha says that the total score is less saturated with one general factor than alpha
+  suggests, and `split` shows where the items part. Here beta is 0.609 against an alpha of
+  0.761, and the worst split sets `q12` against the other eleven items: one item that is less
+  related to the rest, not two clusters. Beta is not `min_split_half` of `guttman_lambda()`,
+  which only looks at halves of equal size and works on the covariance matrix; beta uses the
+  correlation matrix, so it is about the standardized items, and it takes absolute
+  correlations, so reverse-keyed items need not be rescored. Up to 24 items every split is
+  examined and beta is exact (`exhaustive` is `True`); beyond that the HC-SVD search of Bauer
+  (2026) is used, and the value is then an upper bound of beta, usually equal or close to it.
 - `conditional_sem()` gives the standard error of measurement at each total score. `"lord"`
   (the default) is the binomial error for 0 / 1 items; `"keats"` rescales it so that its average
   agrees with a reliability coefficient (alpha unless `reliability` is given); `"anova"`,

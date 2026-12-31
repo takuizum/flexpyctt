@@ -11,7 +11,7 @@ Functions that draw random numbers take `rng` (an integer seed or a `numpy.rando
 [flexpyirt](https://takuizum.github.io/flexpyirt/) re-exports the names listed here under the same names, except `polychoric`:
 `flexpyirt.polychoric` is a JAX implementation of the same estimator.
 
-- [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult), [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult), [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult), [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`distractor_analysis`](#distractor_analysis), [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`DIFResult`](#difresult), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult), [`flexpyctt.errors`](#flexpyctterrors)
+- [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult), [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult), [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult), [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`distractor_analysis`](#distractor_analysis), [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`DIFResult`](#difresult), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult), [`flexpyctt.errors`](#flexpyctterrors)
 
 ---
 
@@ -468,6 +468,56 @@ reliability, the more so with many items and few respondents. `lambda6` is NaN, 
 | `min_split_half`, `mean_split_half` | float | Smallest and average split-half coefficient over the splits examined |
 | `max_split`, `min_split` | tuple of list[str] | The splits with the largest and smallest coefficient |
 | `n_splits`, `exhaustive` | int, bool | Splits examined, and whether they are all the distinct splits |
+| `n_items`, `n_obs` | int | Items and respondents used |
+
+### `revelle_beta`
+
+```text
+revelle_beta(data, *, missing="pairwise", method="auto", max_splits=10_000_000,
+             hadamard_power=2) -> RevelleBetaResult
+```
+
+Revelle's (1979) beta, the worst split-half coefficient, as defined by Bauer (2026). With $p$
+items, item correlation matrix $R$ and a split of the items into sets $j$ and $j'$ of $p_j$ and
+$p_{j'}$ items (any sizes):
+$\beta=\min_{(j,j')}\dfrac{\lVert R_{jj'}\rVert_{1,1}/(p_jp_{j'})}{\lVert R\rVert_{1,1}/p^2}$,
+the mean absolute correlation between the two sets over the mean absolute entry of $R$ (its
+unit diagonal included), minimized over all $2^{p-1}-1$ splits. When all correlations are equal,
+beta equals the standardized alpha; it falls below alpha as the items form clusters that are
+only weakly related, or when one item is only weakly related to the rest.
+
+| Argument | Default | Description |
+|---|---|---|
+| `missing` | `"pairwise"` | `"pairwise"` (pairwise-complete covariances, scaled to correlations) or `"listwise"` |
+| `method` | `"auto"` | `"exhaustive"`: every split, so beta is exact. `"hcsvd"`: the candidate splits of HC-SVD (Bauer, 2026). `"auto"`: exhaustive when there are at most `max_splits` splits, HC-SVD otherwise |
+| `max_splits` | `10_000_000` | Largest number of splits to enumerate (24 items have 8,388,607). Above it `"auto"` switches to HC-SVD and `"exhaustive"` raises |
+| `hadamard_power` | `2` | Element-wise power of the correlation matrix whose sparse eigenvectors give the HC-SVD candidates |
+
+- Beta is not `guttman_lambda().min_split_half`. That is the smallest
+  $4\sigma_{AB}/\sigma_X^2$ over splits into halves of equal size on the covariance matrix
+  (psych's `splitHalf()$minrb`); beta is defined on the correlation matrix, so it is the
+  coefficient of the standardized items, and its two sets can have any sizes.
+- The definition uses absolute correlations: reversing an item changes neither beta nor the
+  worst split, so reverse-keyed items need not be rescored here, and negative correlations
+  count with their size.
+- The HC-SVD search takes the zero against non-zero components of sparse approximations of the
+  eigenvectors of the correlation matrix as candidate splits, and then moves single items
+  between the two sets while that lowers the coefficient. It is guaranteed to find the worst
+  split only under a condition that cannot be checked without knowing that split (Bauer, 2026,
+  Theorem 2.2): in general its value is an upper bound of beta, usually equal or close to it,
+  and `exhaustive` is `False`.
+
+blox: `bd.approx()` with `hc.beta()`.
+
+### `RevelleBetaResult`
+
+| Attribute | Type | Description |
+|---|---|---|
+| `beta` | float | The smallest split coefficient found: beta when `exhaustive`, otherwise a value not below it |
+| `split` | tuple of list[str] | The two item sets of the worst split; the first holds the first item |
+| `between_correlation` | float | Mean absolute correlation between the two sets of that split |
+| `mean_correlation` | float | Mean absolute entry of the correlation matrix, its unit diagonal included |
+| `n_splits`, `exhaustive` | int, bool | Splits evaluated (with HC-SVD, candidates, repeats included), and whether they are all the splits |
 | `n_items`, `n_obs` | int | Items and respondents used |
 
 ### `distractor_analysis`

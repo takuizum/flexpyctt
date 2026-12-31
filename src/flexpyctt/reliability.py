@@ -1,8 +1,10 @@
 """Lower bounds to reliability from the item covariance matrix (DESIGN.md §12).
 
-Split-half reliability for a given split (:func:`split_half`) and Guttman's six lower bounds
-(:func:`guttman_lambda`), with the best, worst and average split-half coefficient. Coefficients
-alpha and omega are in :mod:`flexpyctt.item_analysis`. NumPy / pandas only.
+Split-half reliability for a given split (:func:`split_half`), Guttman's six lower bounds
+(:func:`guttman_lambda`), with the best, worst and average split-half coefficient, and Revelle's
+beta (:func:`revelle_beta`), the worst split-half coefficient over splits of any sizes on the
+item correlation matrix. Coefficients alpha and omega are in :mod:`flexpyctt.item_analysis`.
+NumPy / pandas only.
 """
 
 from __future__ import annotations
@@ -12,6 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import combinations
 from math import comb
+from typing import Literal
 
 import numpy as np
 import pandas as pd
@@ -25,7 +28,21 @@ from flexpyctt.item_analysis import (
     _pairwise_covariance,
 )
 
-__all__ = ["GuttmanResult", "SplitHalfResult", "guttman_lambda", "split_half"]
+__all__ = [
+    "GuttmanResult",
+    "RevelleBetaResult",
+    "SplitHalfResult",
+    "guttman_lambda",
+    "revelle_beta",
+    "split_half",
+]
+
+RevelleMethod = Literal["auto", "exhaustive", "hcsvd"]
+
+_REVELLE_METHODS = ("auto", "exhaustive", "hcsvd")
+_ENUMERATION_CHUNK = 1 << 15
+_SPARSE_MAX_ITER = 500
+_SPARSE_TOL = 1e-8
 
 
 def _covariance(
@@ -368,4 +385,292 @@ def guttman_lambda(
         exhaustive=exhaustive,
         n_items=k,
         n_obs=n_obs,
+    )
+
+
+# --------------------------------------------------------------------------------------------
+# Revelle's beta
+# --------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class RevelleBetaResult:
+    """Result of :func:`revelle_beta`.
+
+    Attributes
+    ----------
+    beta : float
+        Revelle's beta: the smallest split coefficient found. It is beta itself when
+        ``exhaustive`` is ``True`` and otherwise a value not below it.
+    split : tuple of list of str
+        The two item sets of the split with the smallest coefficient (the worst split); the
+        first holds the first item.
+    between_correlation : float
+        Mean absolute correlation between the items of the two sets of that split.
+    mean_correlation : float
+        Mean absolute entry of the item correlation matrix, its unit diagonal included.
+    n_splits : int
+        Number of splits evaluated (with the HC-SVD search, candidate splits, some of which
+        can be the same split).
+    exhaustive : bool
+        Whether every split of the items into two non-empty sets was examined.
+    n_items : int
+        Number of items.
+    n_obs : int
+        Respondents used.
+    """
+
+    beta: float
+    split: tuple[list[str], list[str]]
+    between_correlation: float
+    mean_correlation: float
+    n_splits: int
+    exhaustive: bool
+    n_items: int
+    n_obs: int
+
+
+def _between_mean(abs_corr: np.ndarray, indicators: np.ndarray) -> np.ndarray:
+    """Mean of ``abs_corr`` between the two item sets of each split (0 / 1 rows)."""
+    projected = indicators @ abs_corr
+    between = projected.sum(axis=1) - np.sum(projected * indicators, axis=1)
+    size = indicators.sum(axis=1)
+    out: np.ndarray = between / (size * (abs_corr.shape[0] - size))
+    return out
+
+
+def _worst_split_exhaustive(abs_corr: np.ndarray) -> tuple[float, np.ndarray, int]:
+    """Smallest between-set mean over all ``2**(p - 1) - 1`` splits, in chunks.
+
+    The first item stays in the first set, as a split and its mirror image are the same.
+    """
+    p = abs_corr.shape[0]
+    count = 2 ** (p - 1) - 1
+    shifts = np.arange(p - 1, dtype=np.int64)
+    best, best_row = np.inf, np.zeros(p, dtype=bool)
+    for start in range(0, count, _ENUMERATION_CHUNK):
+        codes = np.arange(start, min(start + _ENUMERATION_CHUNK, count), dtype=np.int64)
+        indicators = np.ones((codes.size, p))
+        indicators[:, 1:] = (codes[:, None] >> shifts) & 1
+        values = _between_mean(abs_corr, indicators)
+        row = int(np.argmin(values))
+        if values[row] < best:
+            best, best_row = float(values[row]), indicators[row] == 1.0
+    return best, best_row, count
+
+
+def _worst_split_hcsvd(
+    corr: np.ndarray, abs_corr: np.ndarray, hadamard_power: int
+) -> tuple[float, np.ndarray, int]:
+    r"""Smallest between-set mean over the HC-SVD candidate splits (Bauer, 2025, 2026).
+
+    For each of the first :math:`p-1` eigenpairs :math:`(l_k,\mathbf v_k)` of
+    :math:`M=R^{\circ h}` and each :math:`s=1,\dots,p-1`, a sparse approximation of
+    :math:`\mathbf v_k` with :math:`s` zero components is computed on the residual matrix
+    :math:`M_k=M-\sum_{m<k}l_m\mathbf v_m\mathbf v_m^\top` by the rank-one iteration of Shen
+    and Huang (2008) with soft thresholding, started at :math:`\mathbf u=\mathbf v_k`:
+
+    .. math::
+        \tilde{\mathbf v}=\operatorname{sign}(\mathbf z)\,(\lvert\mathbf z\rvert-\lambda_s)_+,
+        \quad\mathbf z=M_k^\top\mathbf u,\qquad
+        \mathbf u\leftarrow\frac{M_k\tilde{\mathbf v}}{\lVert M_k\tilde{\mathbf v}\rVert_2},
+
+    with :math:`\lambda_s` the :math:`s`-th smallest :math:`\lvert z_j\rvert`. The zero against
+    non-zero components of :math:`\tilde{\mathbf v}` give a candidate split. The patterns of
+    all iterations are evaluated, not only the last, and the best candidate is then improved
+    by moving one item at a time to the other set while that lowers the between-set mean.
+    """
+    p = corr.shape[0]
+    base = corr**hadamard_power
+    eigenvalues, eigenvectors = np.linalg.eigh(base)
+    order = np.argsort(-np.abs(eigenvalues))
+    eigenvalues, eigenvectors = eigenvalues[order], eigenvectors[:, order]
+    rank = np.arange(p - 1)
+    best, best_row, examined = np.inf, np.zeros(p, dtype=bool), 0
+    residual = base.copy()
+    for k in range(p - 1):
+        left = np.tile(eigenvectors[:, [k]], (1, p - 1))  # column s - 1: s zero components
+        active = rank.copy()
+        previous = np.zeros((p - 1, p), dtype=bool)
+        for _ in range(_SPARSE_MAX_ITER):
+            scores = residual.T @ left[:, active]
+            size = np.abs(scores)
+            threshold = np.sort(size, axis=0)[active, np.arange(active.size)]
+            sparse = np.sign(scores) * np.maximum(size - threshold, 0.0)
+            pattern = (sparse != 0.0).T
+            n_nonzero = pattern.sum(axis=1)
+            new = (pattern != previous[active]).any(axis=1) & (n_nonzero > 0) & (n_nonzero < p)
+            previous[active] = pattern
+            if new.any():
+                candidates = pattern[new]
+                values = _between_mean(abs_corr, candidates.astype(np.float64))
+                examined += int(values.size)
+                row = int(np.argmin(values))
+                if values[row] < best:
+                    best, best_row = float(values[row]), candidates[row]
+            image = residual @ sparse
+            norm = np.linalg.norm(image, axis=0)
+            alive = norm > 0.0
+            updated = image[:, alive] / norm[alive]
+            moving = np.abs(updated - left[:, active[alive]]).max(axis=0) >= _SPARSE_TOL
+            left[:, active[alive]] = updated
+            active = active[alive][moving]
+            if active.size == 0:
+                break
+        residual = residual - eigenvalues[k] * np.outer(eigenvectors[:, k], eigenvectors[:, k])
+
+    # Single-item moves: a descent on the criterion itself from the best candidate.
+    everyone = np.arange(p)
+    while True:
+        moves = np.tile(best_row, (p, 1))
+        moves[everyone, everyone] ^= True
+        n_first = moves.sum(axis=1)
+        allowed = (n_first > 0) & (n_first < p)
+        if not allowed.any():
+            break
+        values = _between_mean(abs_corr, moves[allowed].astype(np.float64))
+        examined += int(values.size)
+        row = int(np.argmin(values))
+        if not values[row] < best:
+            break
+        best, best_row = float(values[row]), moves[allowed][row]
+    return best, best_row, examined
+
+
+def revelle_beta(
+    data: pd.DataFrame | np.ndarray,
+    *,
+    missing: MissingRule = "pairwise",
+    method: RevelleMethod = "auto",
+    max_splits: int = 10_000_000,
+    hadamard_power: int = 2,
+) -> RevelleBetaResult:
+    r"""Revelle's (1979) beta, the worst split-half coefficient, after Bauer (2026).
+
+    With :math:`p` items, item correlation matrix :math:`R` and a split of the items into sets
+    :math:`j` and :math:`j'` of :math:`p_j` and :math:`p_{j'}` items (any sizes,
+    :math:`p_j+p_{j'}=p`), with :math:`R_{jj'}` the correlations between the two sets and
+    :math:`\lVert A\rVert_{1,1}=\sum_k\sum_l\lvert a_{kl}\rvert`,
+
+    .. math::
+        \beta=\min_{(j,j')}
+        \frac{\lVert R_{jj'}\rVert_{1,1}/(p_jp_{j'})}{\lVert R\rVert_{1,1}/p^2}
+
+    (Bauer, 2026, eqs. 2–3): the mean absolute correlation between the two sets over the mean
+    absolute entry of the whole matrix, minimized over all :math:`2^{p-1}-1` splits. When the
+    two sets have :math:`p/2` items each and no correlation is negative, the coefficient of a
+    split is the Flanagan–Rulon coefficient :math:`4\sigma_{AB}/\sigma_X^2` of the
+    standardized items, and when all correlations are equal beta is the standardized alpha,
+    :math:`pr/(1+(p-1)r)`. A low beta next to a high alpha says that the items fall into
+    clusters that are only weakly related: beta is read as the saturation of the total score
+    with a general factor (Revelle, 1979; Revelle & Zinbarg, 2009).
+
+    This is not ``guttman_lambda().min_split_half``, which is the smallest
+    :math:`4\sigma_{AB}/\sigma_X^2` over the splits into halves of equal size on the
+    covariance matrix (psych's ``splitHalf()$minrb``). Beta is defined on the correlation
+    matrix, so it is the coefficient of the standardized items, and the two sets of the worst
+    split can have any sizes. Because the definition uses absolute correlations, a
+    reverse-keyed item need not be rescored: reversing an item changes neither beta nor the
+    worst split, and negative correlations count with their size.
+
+    **Search.** ``method="exhaustive"`` evaluates every split, so ``beta`` is exact.
+    ``method="hcsvd"`` evaluates the candidate splits of HC-SVD (Bauer, 2025, 2026): finding the
+    worst split is divisive clustering with average linkage, and the zero against non-zero
+    components of sparse approximations of the eigenvectors of :math:`R^{\circ h}` (the
+    element-wise power, ``hadamard_power``), each with :math:`s=1,\dots,p-1` zero components
+    (Shen & Huang, 2008), give on the order of :math:`(p-1)^2` candidates. The best candidate
+    is then improved by moving single items between the two sets. The HC-SVD candidates are
+    guaranteed to contain the worst split only under a condition on the correlations between
+    its two sets (Bauer, 2026, Theorem 2.2), which cannot be checked without knowing that
+    split; in general the value returned is an **upper bound** of beta, usually equal or close
+    to it, and ``exhaustive`` is ``False``. ``method="auto"`` is exhaustive when there are at
+    most ``max_splits`` splits (24 items have 8,388,607) and HC-SVD otherwise.
+    blox: ``bd.approx()`` with ``hc.beta()``.
+
+    Parameters
+    ----------
+    data : pandas.DataFrame or numpy.ndarray
+        Respondents x items of numeric item scores; NaN is missing.
+    missing : {"pairwise", "listwise"}, default "pairwise"
+        ``"pairwise"`` uses the pairwise-complete covariance matrix, scaled to correlations;
+        ``"listwise"`` drops incomplete rows first.
+    method : {"auto", "exhaustive", "hcsvd"}, default "auto"
+        How the worst split is searched for.
+    max_splits : int, default 10000000
+        Largest number of splits to enumerate. ``"auto"`` switches to HC-SVD above it;
+        ``"exhaustive"`` raises.
+    hadamard_power : int, default 2
+        Element-wise power of the correlation matrix whose sparse eigenvectors give the HC-SVD
+        candidates. The coefficient itself is always computed from the correlations.
+
+    Returns
+    -------
+    RevelleBetaResult
+
+    Raises
+    ------
+    SpecificationError
+        Fewer than two items, an item without variance, too few respondents, an unknown
+        ``method``, ``max_splits`` or ``hadamard_power`` below 1, or ``method="exhaustive"``
+        with more than ``max_splits`` splits.
+
+    References
+    ----------
+    Bauer, J. O. (2025). Divisive hierarchical clustering using block diagonal matrix
+    approximations. arXiv:2308.06820.
+
+    Bauer, J. O. (2026). Revelle's beta: The wait is over—computation becomes possible.
+    *Psychometrika, 91*, 1348–1360.
+
+    Revelle, W. (1979). Hierarchical cluster analysis and the internal structure of tests.
+    *Multivariate Behavioral Research, 14*(1), 57–74.
+
+    Revelle, W., & Zinbarg, R. E. (2009). Coefficients alpha, beta, omega, and the glb:
+    Comments on Sijtsma. *Psychometrika, 74*(1), 145–154.
+
+    Shen, H., & Huang, J. Z. (2008). Sparse principal component analysis via regularized low
+    rank matrix approximation. *Journal of Multivariate Analysis, 99*(6), 1015–1034.
+    """
+    if method not in _REVELLE_METHODS:
+        raise SpecificationError(f"method must be one of {_REVELLE_METHODS}, got {method!r}.")
+    if max_splits < 1:
+        raise SpecificationError(f"max_splits must be at least 1, got {max_splits}.")
+    if hadamard_power < 1:
+        raise SpecificationError(f"hadamard_power must be at least 1, got {hadamard_power}.")
+    names, raw = _coerce_scores(data, what="revelle_beta", min_items=2)
+    values = _apply_missing_rule(raw, missing)
+    _check_items(names, values)
+    cov = _pairwise_covariance(values)
+    scale = np.sqrt(np.diag(cov))
+    corr = cov / np.outer(scale, scale)
+    np.fill_diagonal(corr, 1.0)
+    abs_corr = np.abs(corr)
+    p = len(names)
+
+    count = 2 ** (p - 1) - 1
+    if method == "exhaustive" and count > max_splits:
+        raise SpecificationError(
+            f'method="exhaustive" would enumerate {count} splits of {p} items, more than '
+            f'max_splits={max_splits}; raise max_splits or use method="hcsvd".'
+        )
+    exhaustive = method == "exhaustive" or (method == "auto" and count <= max_splits)
+    if exhaustive:
+        between, first, n_splits = _worst_split_exhaustive(abs_corr)
+    else:
+        between, first, n_splits = _worst_split_hcsvd(corr, abs_corr, hadamard_power)
+    if not first[0]:
+        first = ~first
+    mean_correlation = float(abs_corr.mean())
+    return RevelleBetaResult(
+        beta=between / mean_correlation,
+        split=(
+            [n for n, f in zip(names, first, strict=True) if f],
+            [n for n, f in zip(names, first, strict=True) if not f],
+        ),
+        between_correlation=between,
+        mean_correlation=mean_correlation,
+        n_splits=n_splits,
+        exhaustive=exhaustive,
+        n_items=p,
+        n_obs=int(values.shape[0]),
     )

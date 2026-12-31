@@ -48,7 +48,14 @@ from flexpyctt.item_analysis import (
     score_responses,
 )
 from flexpyctt.measurement_error import CSEMResult, conditional_sem
-from flexpyctt.reliability import GuttmanResult, SplitHalfResult, guttman_lambda, split_half
+from flexpyctt.reliability import (
+    GuttmanResult,
+    RevelleBetaResult,
+    SplitHalfResult,
+    guttman_lambda,
+    revelle_beta,
+    split_half,
+)
 
 try:
     __version__ = version("flexpyctt")
@@ -72,6 +79,7 @@ __all__ = [
     "OmegaResult",
     "ParallelAnalysisResult",
     "PolychoricResult",
+    "RevelleBetaResult",
     "SplitHalfResult",
     "__version__",
     "coefficient_alpha",
@@ -95,6 +103,7 @@ __all__ = [
     "mantel_haenszel",
     "parallel_analysis",
     "polychoric",
+    "revelle_beta",
     "score_responses",
     "sibtest",
     "split_half",
