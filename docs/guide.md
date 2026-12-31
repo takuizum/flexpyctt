@@ -8,6 +8,18 @@ return values are listed in the [API reference](reference.md). Fitting IRT model
 that use a fitted model (local dependence, model-based parallel analysis, the dimensionality
 report and so on), are in [flexpyirt](https://takuizum.github.io/flexpyirt/).
 
+The code on this page runs from top to bottom as one script: later sections use the data and the
+imports of earlier ones.
+
+1. [Setup](#1-setup)
+2. [Polychoric correlations](#2-polychoric-correlations)
+3. [Number of dimensions](#3-number-of-dimensions)
+4. [DETECT and DIMTEST](#4-detect-and-dimtest)
+5. [Classical item analysis](#5-classical-item-analysis)
+6. [Reliability bounds and the conditional standard error](#6-reliability-bounds-and-the-conditional-standard-error)
+7. [Observed-score DIF](#7-observed-score-dif)
+8. [Errors and warnings](#8-errors-and-warnings)
+
 ## 1. Setup
 
 Pass a DataFrame (or array) with one row per respondent and one column per item. Responses are
@@ -151,6 +163,7 @@ scores = score_responses(raw, key=key)
 print(item_analysis(scores).round(3).head())
 alpha = coefficient_alpha(scores)
 print(round(alpha.alpha, 3), np.round(alpha.confidence_interval, 3))
+print(alpha.summary(digits=3))
 print(round(coefficient_omega(scores, correlation="polychoric").omega, 3))
 options = distractor_analysis(raw, key=key)
 print(options[options["item"] == items[0]].round(3))
@@ -167,6 +180,9 @@ print(options[options["item"] == items[0]].round(3))
   correlations instead, by the two-step estimator.
 - `coefficient_alpha()` is KR-20 for 0 / 1 items. It also gives standardized alpha, Feldt's
   confidence interval and alpha with each item left out (`alpha.if_deleted`).
+- Every result object prints itself: `print(alpha)` gives one line, and `alpha.summary()` the
+  single values followed by the tables, with `digits` decimal places. The attributes hold the
+  same numbers at full precision.
 - `coefficient_omega()` fits one factor (ULS) to the item correlations and reports omega total.
   Like psych's `omega()`, it reverses items that load negatively, with a warning and the items in
   `reversed_items`; reverse-score such items yourself if the total you report keeps them as scored.
@@ -184,13 +200,12 @@ print(options[options["item"] == items[0]].round(3))
 Alpha is one of several lower bounds to the reliability of the total score, and a single
 standard error of measurement hides that the error differs from score to score.
 
+### Split-half coefficients and lower bounds
+
 ```python
 from flexpyctt import (
-    bayesian_reliability,
-    conditional_sem,
     greatest_lower_bound,
     guttman_lambda,
-    reliability_standard_errors,
     revelle_beta,
     split_half,
     tenberge_mu,
@@ -208,25 +223,6 @@ print(round(greatest.glb, 3), greatest.converged, greatest.gap < 1e-10)
 print(greatest.unique_variances.round(3).head(3))
 worst = revelle_beta(df)
 print(round(worst.beta, 3), worst.split, worst.exhaustive)
-errors = reliability_standard_errors(df)
-print(errors.table.round(3))
-print(errors.item_rest.round(3).tail(2))
-posterior = bayesian_reliability(df, rng=1)
-print(posterior.table.round(3))
-print(round(posterior.probability("alpha", lower=0.75), 3))
-
-csem = conditional_sem(df, method="keats", confidence_level=0.95)
-print(csem.table.round(3))
-print(round(csem.sem, 3), round(csem.reliability, 3))
-
-strong = conditional_sem(df, method="compound_binomial")
-boot = conditional_sem(df, method="bootstrap", n_boot=500, rng=1)
-print(round(strong.lord_k, 3), round(strong.sem, 3), round(boot.sem, 3))
-
-conversion = [round(20 + 40 * (x / 12) ** 0.5) for x in range(13)]
-scaled = conditional_sem(df, scale=conversion)
-print(scaled.table.round(3))
-print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
 ```
 
 - `split_half()` splits the items in two (by default odd against even positions; `first_half`
@@ -268,6 +264,20 @@ print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
   correlations, so reverse-keyed items need not be rescored. Up to 24 items every split is
   examined and beta is exact (`exhaustive` is `True`); beyond that the HC-SVD search of Bauer
   (2026) is used, and the value is then an upper bound of beta, usually equal or close to it.
+
+### Standard errors and Bayesian estimation
+
+```python
+from flexpyctt import bayesian_reliability, reliability_standard_errors
+
+errors = reliability_standard_errors(df)
+print(errors.table.round(3))
+print(errors.item_rest.round(3).tail(2))
+posterior = bayesian_reliability(df, rng=1)
+print(posterior.table.round(3))
+print(round(posterior.probability("alpha", lower=0.75), 3))
+```
+
 - `reliability_standard_errors()` adds a standard error and a confidence interval to
   `lambda1`, `lambda2`, alpha and the Spearman–Brown coefficient of the split (`table`), and to
   each item's item–rest correlation (`item_rest`) and alpha without the item
@@ -302,6 +312,26 @@ print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
   that the chains agree and `mcse` is the Monte Carlo error of the mean. Omega here is that of
   a one-factor model for the items as scored, not the omega of `coefficient_omega()`, which is
   for the standardized items. Only complete rows are used.
+
+### Conditional standard error of measurement
+
+```python
+from flexpyctt import conditional_sem
+
+csem = conditional_sem(df, method="keats", confidence_level=0.95)
+print(csem.table.round(3))
+print(round(csem.sem, 3), round(csem.reliability, 3))
+
+strong = conditional_sem(df, method="compound_binomial")
+boot = conditional_sem(df, method="bootstrap", n_boot=500, rng=1)
+print(round(strong.lord_k, 3), round(strong.sem, 3), round(boot.sem, 3))
+
+conversion = [round(20 + 40 * (x / 12) ** 0.5) for x in range(13)]
+scaled = conditional_sem(df, scale=conversion)
+print(scaled.table.round(3))
+print(round(scaled.scale_sem, 3), round(scaled.scale_reliability, 3))
+```
+
 - `conditional_sem()` gives the standard error of measurement at each total score. `"lord"`
   (the default) is the binomial error for 0 / 1 items; `"keats"` rescales it so that its average
   agrees with a reliability coefficient (alpha unless `reliability` is given); `"anova"`,
