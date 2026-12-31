@@ -46,7 +46,9 @@ __all__ = [
 ]
 
 PAdjust = Literal["holm", "BH", "none"]
+"""Adjustments of the p-values over the tested items (``p_adjust``)."""
 GroupLabels = pd.Series | np.ndarray | Sequence[object]
+"""What ``group`` accepts: one label per respondent."""
 
 #: Effect-size thresholds of the logistic-regression classes (on Delta R^2).
 ZUMBO_THOMAS = (0.13, 0.26)
@@ -243,6 +245,7 @@ def _require_binary(prep: _Prepared, what: str) -> None:
 
 
 Statistic = Callable[[np.ndarray], dict[str, np.ndarray]]
+"""A DIF statistic: from the anchor mask to named per-item arrays (private use)."""
 
 
 def _run(
@@ -559,6 +562,12 @@ def mantel(
         ``table`` columns: ``item``, ``chi2``, ``df``, ``cumulative_odds_ratio``,
         ``log_cumulative_odds_ratio``, ``log_cumulative_odds_ratio_se``, ``p``, ``adj_p``,
         ``flagged``.
+
+    Raises
+    ------
+    SpecificationError
+        Missing responses, non-numeric scores, an unknown item or focal label, or inconsistent
+        options.
     """
     prep = _prepare(
         data,
@@ -651,6 +660,11 @@ def generalized_mantel_haenszel(
     -------
     DIFResult
         ``table`` columns: ``item``, ``chi2``, ``df``, ``p``, ``adj_p``, ``flagged``.
+
+    Raises
+    ------
+    SpecificationError
+        Missing responses, an unknown item or focal label, or inconsistent options.
     """
     if isinstance(focal, (str, bytes)) or not isinstance(focal, Sequence | np.ndarray | pd.Series):
         raise SpecificationError("focal must be a sequence of focal-group labels.")
@@ -768,6 +782,12 @@ def logistic_dif(
         ``interaction_coefficient``, ``interaction_coefficient_se`` (coefficients of :math:`G`
         and :math:`SG` in the larger model; NaN when it has no such term), ``p``, ``adj_p``,
         ``flagged``.
+
+    Raises
+    ------
+    SpecificationError
+        Missing responses, studied items not 0 / 1, an unknown item or focal label, or
+        inconsistent options.
 
     Warns
     -----
@@ -949,6 +969,12 @@ def ordinal_logistic_dif(
         (coefficients of :math:`G` and :math:`SG` in the larger model; NaN when it has no such
         term), ``p``, ``adj_p``, ``flagged``. An item with a single observed score has NaN
         statistics.
+
+    Raises
+    ------
+    SpecificationError
+        Missing responses, non-numeric scores, an unknown item or focal label, or inconsistent
+        options.
 
     Warns
     -----

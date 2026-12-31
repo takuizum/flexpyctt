@@ -35,9 +35,13 @@ CSEMMethod = Literal[
     "thorndike",
     "bootstrap",
 ]
+"""Estimators of :func:`conditional_sem` (``method``)."""
 ScaleMethod = Literal["binomial", "slope"]
+"""Procedures for the CSEM of scale scores (``scale_method``)."""
 PartsLike = Sequence[Sequence[str | int]]
+"""What ``parts`` and ``strata`` accept: sets of items, by name or position."""
 ScaleLike = Mapping[int, float] | pd.Series | Sequence[float] | np.ndarray
+"""What ``scale`` accepts: the scale score of each raw score."""
 
 _METHODS = (
     "lord",
@@ -410,7 +414,8 @@ def conditional_sem(
     n_boot : int, default 1000
         ``"bootstrap"``: number of replications, at least 2.
     rng : numpy.random.Generator or int, optional
-        ``"bootstrap"``: the generator, or an integer seed. The same seed gives the same result.
+        ``"bootstrap"``: random number generator, or an integer seed. The same seed gives the
+        same result.
     scale : mapping, pandas.Series or sequence of float, optional
         Raw-to-scale conversion: a mapping or Series from raw score to scale score, or a
         sequence read as the scale scores of the raw scores 0, 1, .... The raw scores must be

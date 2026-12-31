@@ -61,6 +61,7 @@ __all__ = [
 ]
 
 RevelleMethod = Literal["auto", "exhaustive", "hcsvd"]
+"""Searches of :func:`revelle_beta` for the worst split."""
 
 _REVELLE_METHODS = ("auto", "exhaustive", "hcsvd")
 _ENUMERATION_CHUNK = 1 << 15
@@ -70,7 +71,9 @@ _SE_COLUMNS = ["estimate", "se", "lower", "upper"]
 _SE_ZERO = 1e-10
 
 BayesianCoefficient = Literal["alpha", "lambda2", "lambda6", "omega"]
+"""Coefficients of :func:`bayesian_reliability`."""
 CredibleInterval = Literal["hpd", "equal_tailed"]
+"""Credible intervals of :func:`bayesian_reliability`."""
 
 _BAYES_COEFFICIENTS = ("alpha", "lambda2", "lambda6", "omega")
 _CREDIBLE_INTERVALS = ("hpd", "equal_tailed")
@@ -378,7 +381,7 @@ def guttman_lambda(
     max_splits : int, default 100000
         Largest number of splits to examine.
     rng : numpy.random.Generator or int, optional
-        Random generator or seed, used only when the splits are sampled.
+        Random number generator, or an integer seed, used only when the splits are sampled.
 
     Returns
     -------
@@ -1566,7 +1569,7 @@ def bayesian_reliability(
     prior : BayesianReliabilityPrior, optional
         Prior distributions. Default: those of Pfadt et al. (2022).
     rng : numpy.random.Generator or int, optional
-        Random generator or seed. The same seed gives the same draws.
+        Random number generator, or an integer seed. The same seed gives the same draws.
 
     Returns
     -------

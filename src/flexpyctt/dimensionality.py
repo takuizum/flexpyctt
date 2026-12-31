@@ -57,8 +57,11 @@ __all__ = [
 ]
 
 EigenType = Literal["pca", "smc"]
+"""Eigenvalues compared in :func:`parallel_analysis`: of the full or the reduced matrix."""
 ReferenceKind = Literal["permutation", "normal"]
+"""Reference data of :func:`parallel_analysis`."""
 CorrelationKind = Literal["polychoric", "pearson"]
+"""Correlations of :func:`parallel_analysis`."""
 
 _EIGEN_TYPES: tuple[str, ...] = ("pca", "smc")
 _REFERENCES: tuple[str, ...] = ("permutation", "normal")
@@ -180,6 +183,12 @@ def empirical_kaiser(
     Returns
     -------
     EmpiricalKaiserResult
+
+    Raises
+    ------
+    SpecificationError
+        ``correlation`` is not a finite symmetric matrix with a unit diagonal and at least
+        three variables, or ``n_obs`` is missing for a plain matrix or not a positive integer.
     """
     _, mat = _as_correlation(correlation)
     n = _default_n_obs(correlation, n_obs)
@@ -249,6 +258,12 @@ def velicer_map(
     Returns
     -------
     MAPResult
+
+    Raises
+    ------
+    SpecificationError
+        ``correlation`` is not a finite symmetric matrix with a unit diagonal and at least
+        three variables, or ``power`` is neither 2 nor 4.
     """
     if power not in (2, 4):
         raise SpecificationError(f"power must be 2 or 4, got {power!r}.")
@@ -790,7 +805,9 @@ def exploratory_detect(
 
 # ----------------------------------------------------------------------------- EFA and Hull
 EFAMethod = Literal["uls", "ml"]
+"""Estimators of :func:`efa` and :func:`hull`."""
 HullFitIndex = Literal["caf", "cfi", "rmsea"]
+"""Fit indices of :func:`hull`."""
 _EFA_METHODS: tuple[str, ...] = ("uls", "ml")
 _HULL_FIT: tuple[str, ...] = ("caf", "cfi", "rmsea")
 

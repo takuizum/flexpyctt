@@ -40,9 +40,13 @@ __all__ = [
 ]
 
 MissingRule = Literal["pairwise", "listwise"]
+"""Rules for missing responses (``missing``): every available pair, or complete rows only."""
 ItemCorrelation = Literal["pearson", "polyserial"]
+"""Item–total correlations of :func:`item_analysis`."""
 OmegaCorrelation = Literal["pearson", "polychoric"]
+"""Correlations of :func:`coefficient_omega`."""
 ScoringMissing = Literal["incorrect", "keep"]
+"""What :func:`score_responses` does with a missing response."""
 
 _MISSING_RULES = ("pairwise", "listwise")
 _ITEM_CORRELATIONS = ("pearson", "polyserial")
@@ -50,6 +54,7 @@ _OMEGA_CORRELATIONS = ("pearson", "polychoric")
 _SCORING_MISSING = ("incorrect", "keep")
 
 KeyLike = Mapping[str, object] | pd.Series | Sequence[object] | np.ndarray
+"""What ``key`` accepts: the keyed option of each item, by name or in column order."""
 
 
 # --------------------------------------------------------------------------------------------
