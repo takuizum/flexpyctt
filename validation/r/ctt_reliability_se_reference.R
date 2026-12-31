@@ -3,8 +3,15 @@
 # Run from the repository root:  Rscript validation/r/ctt_reliability_se_reference.R
 # Writes tests/reference/v65_reliability_se.json. CI does not run R; the JSON is committed.
 #
-# The author's R functions (Open Science Framework, osf.io/y3bae) were NOT used: this script
-# builds three references that do not need them.
+# The script builds three references that need nothing but R packages, and a fourth from the
+# author's own R functions when a local copy is given:
+#
+#   FLEXPYCTT_VDARK_OSF_DIR=/path/to/dir Rscript validation/r/ctt_reliability_se_reference.R
+#
+# where the directory holds seFunctions.R from the Open Science Framework project osf.io/y3bae.
+# That file is not in this repository (the project states no licence). Without the variable the
+# fourth reference is left out of the JSON and its tests are skipped, so run the script with it
+# before committing a regenerated JSON.
 #
 # 1. two_step: the paper's two-step procedure applied literally. The unique response patterns
 #    and their frequencies n are tabulated, each coefficient is written as a function g(n) of
@@ -23,10 +30,17 @@
 #    d_ij,n = [(X_in - mean_i)(X_jn - mean_j) - C_ij] / (N - 1) (eqs. 15-16), combined with
 #    the weights of appendix G (lambda 1) and eq. H16 (lambda 2).
 #
+# 4. osf: the author's functions seLambda1(), seLambda2(), seLambda3(), seSplithalf() and
+#    seCor() (file seFunctions.R, sourced into its own environment; its SHA-256 is written to
+#    the JSON). Item-rest correlations use seCor(item, rest score) and alpha if an item is
+#    deleted uses seLambda3() on the remaining items, as the paper describes. flexpyctt agrees
+#    with them to about 1e-14 relative.
+#
 # Recorded rather than hidden: the Jacobian of lambda 1 as printed in eqs. G4-G9 and eq. 25,
 #    [sum_j S_j^2 1' - (sum_j S_j^2)^2 / S_X^2 e'], is not the derivative of lambda 1 (eq. G4
 #    multiplies where the chain rule of eq. 4 divides). Following eqs. 4-5 through gives
-#    [sum_j S_j^2 / S_X^4 1' - 1 / S_X^2 e'], which is what references 1 and 2 confirm. The
+#    [sum_j S_j^2 / S_X^4 1' - 1 / S_X^2 e'], which is what references 1, 2 and 4 confirm (the author's seLambda1() computes this
+#    form, not the printed one). The
 #    value of the printed form is stored as lambda1_se_as_printed to document the difference.
 suppressMessages({
   library(numDeriv)
@@ -152,6 +166,35 @@ appendix_f <- function(x) {
        lambda1_se_as_printed = se_of(trace - trace^2 / total * is_var))
 }
 
+# ---- reference 4: the author's functions (optional) ----------------------------------------
+osf_dir <- Sys.getenv("FLEXPYCTT_VDARK_OSF_DIR")
+osf_file <- file.path(osf_dir, "seFunctions.R")
+have_osf <- nzchar(osf_dir) && file.exists(osf_file)
+if (have_osf) {
+  osf <- new.env()
+  sys.source(osf_file, envir = osf)
+} else {
+  message("FLEXPYCTT_VDARK_OSF_DIR is not set or has no seFunctions.R: the osf reference is left out.")
+}
+
+osf_se <- function(x, first) {
+  k <- ncol(x)
+  in_first <- seq_len(k) %in% first
+  v_cov <- osf$varCM(x)
+  half <- function(keep) rowSums(x[, keep, drop = FALSE])
+  list(
+    se = list(lambda1 = drop(osf$seLambda1(x, v_cov)), lambda2 = drop(osf$seLambda2(x, v_cov)),
+              alpha = drop(osf$seLambda3(x, v_cov)),
+              spearman_brown = osf$seSplithalf(half(in_first), half(!in_first))),
+    item_rest = sapply(seq_len(k), function(j) osf$seCor(x[, j], half(-j))),
+    alpha_if_deleted = if (k > 2) {
+      sapply(seq_len(k), function(j) drop(osf$seLambda3(x[, -j, drop = FALSE])))
+    } else {
+      rep(list(NULL), k)
+    }
+  )
+}
+
 case <- function(name, x, first) {
   ts <- two_step(x, first)
   k <- ncol(x)
@@ -168,7 +211,8 @@ case <- function(name, x, first) {
                               se = na_list(pick(ts$se, "alpha_if_deleted")))
     ),
     lavaan = lavaan_se(x, first),
-    appendix_f = appendix_f(x)
+    appendix_f = appendix_f(x),
+    osf = if (have_osf) osf_se(x, first) else NULL
   )
 }
 
@@ -183,7 +227,14 @@ rownames(table2) <- NULL
 out <- list(
   meta = list(case = "v65_reliability_se", converged = TRUE, r = R.version.string,
               numDeriv = as.character(packageVersion("numDeriv")),
-              lavaan = as.character(packageVersion("lavaan"))),
+              lavaan = as.character(packageVersion("lavaan")),
+              osf = if (have_osf) {
+                list(project = "osf.io/y3bae", file = "seFunctions.R",
+                     sha256 = unname(tools::sha256sum(osf_file)),
+                     file_modified = "2026-06-04", retrieved = "2026-12-31")
+              } else {
+                NULL
+              }),
   cases = list(
     case("poly6", poly6, c(1, 3, 5)),
     case("binary8", bin8, c(1, 2, 5, 6)),

@@ -5,8 +5,9 @@
 code of van der Ark (2025): the paper's two-step procedure with a numerical Jacobian
 (numDeriv), lavaan's robust standard errors of the coefficients as defined parameters of a
 saturated model (the asymptotically distribution-free standard errors), and the matrix of
-appendix F with the weights of appendices G and H. A simulation checks the standard errors
-against the spread of the estimates.
+appendix F with the weights of appendices G and H. A fourth reference is the output of the
+author's own R functions (osf.io/y3bae, ``seFunctions.R``), which are not in this repository.
+A simulation checks the standard errors against the spread of the estimates.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from reference_data import load_reference
 EXACT = 1e-12
 NUMERICAL_JACOBIAN = 1e-7  # relative; observed 3e-9
 LAVAAN = 1e-6  # relative; observed 2e-7 (lavaan's optimizer)
+AUTHOR_CODE = 1e-11  # relative; observed 8e-15
 REF = load_reference("v65_reliability_se")
 CASES = {case["name"]: case for case in REF["cases"]}
 SCALE = ["lambda1", "lambda2", "alpha", "spearman_brown"]
@@ -118,6 +120,26 @@ def test_printed_jacobian_of_lambda1_is_not_used(name: str) -> None:
     printed = case["appendix_f"]["lambda1_se_as_printed"]
     ratio = printed / _cell(_fit(case).table, "lambda1", "se")
     assert not 0.67 < ratio < 1.5
+
+
+@pytest.mark.parametrize("name", list(CASES))
+def test_matches_the_authors_functions(name: str) -> None:
+    """The author's ``seLambda1()`` etc. agree with this module, not with the printed eq. 25."""
+    case = CASES[name]
+    reference = case.get("osf")
+    if reference is None:
+        pytest.skip("the reference JSON was generated without the author's seFunctions.R")
+    result = _fit(case)
+    for key, expected in reference["se"].items():
+        assert _cell(result.table, key, "se") == pytest.approx(expected, rel=AUTHOR_CODE)
+    assert result.item_rest["se"].to_numpy() == pytest.approx(
+        reference["item_rest"], rel=AUTHOR_CODE
+    )
+    assert result.alpha_if_deleted["se"].to_numpy() == pytest.approx(
+        reference["alpha_if_deleted"], rel=AUTHOR_CODE
+    )
+    printed = case["appendix_f"]["lambda1_se_as_printed"]
+    assert not 0.67 < printed / reference["se"]["lambda1"] < 1.5
 
 
 # --------------------------------------------------------------------------------------------
