@@ -165,15 +165,17 @@ $G=-(L^\top\,\partial Q/\partial L\,T^{-1})^\top$、$G_p=G-T\operatorname{diag}(
 `ConvergenceWarning` を出す。**発表されたアルゴリズムからの変更**: 予測される減少量
 $\tfrac12\alpha\lVert G_p\rVert^2$ が $10^{-13}\max(1,|Q|)$ を下回ると、$Q$ の値では良い歩みと悪い歩みを区別できなく
 なる（丸め誤差）。発表されたままの規則では歩みが無作為に受理され、$\lVert G_p\rVert\approx10^{-8}$ で停滞する
-（GPArotation は `eps = 1e-8` のとき、V70 の問題の約 3 分の 1 で `maxit` まで回る）。そこから先は、
+（GPArotation は `eps = 1e-8` のとき、V70 の 84 問題のうち 48 で 3,000 反復のうちに収束しない）。そこから先は、
 $\lVert G_p\rVert$ を減らす歩みを受理する。無作為な 1,200 問（8〜20 項目、2〜4 因子、4 つの基準、正規化あり・なし）は
 すべて $10^{-10}$ まで収束し、反復数の中央値は 24〜53 だった。
 **Promax**: varimax の負荷 $V=AT$ から、ターゲット $P=V\circ|V|^{m-1}$（$m$ は `power`、既定 4）、
 $U=(V^\top V)^{-1}V^\top P$ を求め、$\Phi$ の対角が 1 になるよう $U$ の列を
 $\sqrt{\operatorname{diag}((U^\top U)^{-1})}$ 倍する。$M=TU$。報告する基準値・収束・反復数は varimax の段階のもの。
 **Kaiser の正規化**（`normalize`、既定 `False`）: $A$ の行を $\sqrt{h_i^2}$ で割った行列について回転行列を求め、それを
-$A$ に掛ける（Kaiser, 1958）。基準値は正規化した負荷についての値。promax では varimax の段階だけに適用し、ターゲットは
-もとの尺度の varimax 負荷から作る（`stats::promax()` と同じ）。既定はどの方法でも `False` で、GPArotation と
+$A$ に掛ける（Kaiser, 1958）。基準値は正規化した負荷についての値。この規則は promax を含めてどの方法でも同じで、promax の
+2 つの段階はどちらも正規化した行列の上で行う（psych の `kaiser(rotate = "Promax")` と同じ）。`stats::promax()` は
+どちらの設定でも再現できない折衷で、varimax の段階の中だけで正規化し、ターゲットはもとの尺度の varimax 負荷から
+作る（V70 の行列では負荷が 0.012〜0.62 違う）。既定はどの方法でも `False` で、GPArotation と
 `psych::fa()` の斜交回転に合わせた。`stats::varimax()` と `psych::fa(rotate = "varimax")` は既定で正規化するので、
 **そこは違う**（直交回転では `True` のほうがよいとオーナーが判断するかもしれない。引数の意味がどの方法でも同じに
 なるよう、既定を 1 つにした）。どれがどれを再現するか:
@@ -184,7 +186,7 @@ $A$ に掛ける（Kaiser, 1958）。基準値は正規化した負荷につい�
 | `method="quartimax"` | `GPArotation::quartimax()` |
 | `method="oblimin", gamma=g` | `GPArotation::oblimin(gam = g)`、`psych::fa(rotate = "oblimin")` |
 | `method="geomin", epsilon=e` | `GPArotation::geominQ(delta = e)` |
-| `method="promax", normalize=True` | `stats::promax(m = 4)`、`psych::fa(rotate = "promax")` |
+| `method="promax", normalize=True` | `psych::kaiser(rotate = "Promax")`、`psych::fa(rotate = "promax")` |
 | `method="promax", normalize=False` | `psych::Promax(m = 4)`、`psych::fa(rotate = "Promax")` |
 
 **局所解**: 既定の初期値は $T=I$ なので、結果は決定的でシードは要らない。`n_starts > 1` のときは、無作為な直交行列
@@ -195,8 +197,7 @@ $A$ に掛ける（Kaiser, 1958）。基準値は正規化した負荷につい�
 同じように並べ替え・反転する。1 因子なら反転だけ。テストでは、R の解の因子を（並べ替えと符号で）そろえてから比べる。
 **`schmid_leiman()`**（Schmid & Leiman, 1957）は、階層 omega とあわせて §12 に書く。
 **含めないもの**: equamax・parsimax などの Crawford–Ferguson 族、直交の geomin、bifactor / biquartimin
-（Jennrich & Bentler, 2011）、simplimax、ターゲット回転、ターゲットにも正規化を適用する promax（SPSS、psych の
-`kaiser(rotate = "Promax")`）、回転後の負荷の標準誤差、因子得点。
+（Jennrich & Bentler, 2011）、simplimax、ターゲット回転、`stats::promax()` の折衷的な正規化、回転後の負荷の標準誤差、因子得点。
 **照合（V70）**: §10 を参照。
 
 ## 6. 比較データ法（`comparison_data()`。V29）
@@ -513,6 +514,8 @@ V58 以降は flexpyctt だけのケース。
 | V67 | 順序ロジスティック回帰による DIF: 各項目の比例オッズモデル $M_0$、$M_1$、$M_2$（しきい値、係数、標準誤差、共分散、対数尤度）、both / uniform / non-uniform の尤度比統計量と Wald 統計量、Nagelkerke と McKelvey–Zavoina の $\Delta R^2$、純化（1〜3 ステップ、Holm / BH、別の $\alpha$）、利用者のアンカー、外部のマッチング変数（シミュレーションの段階反応、8 項目: 3 カテゴリで $N=700+350$。1、2、4、7 点の 4 カテゴリで $N=600+600$。DIF のない 5 カテゴリで $N=450+250$。DIF 項目 4 つの 5 カテゴリで $N=800+500$） | ordinal 2025.12.29 の `clm()`。MASS 7.3.65 の `polr()`。VGAM 1.1.14 の `vglm(cumulative(parallel = TRUE, reverse = TRUE))`、`R2latvar()`。DescTools の `PseudoR2()`。difR 6.1.0 の `difPolyLogistic()` | — |
 | V68 | 条件付き測定標準誤差への追加: Lord の複合二項（強真の得点）モデル（$k$、すべての得点での CSEM、2 項近似の分布）。項目のブートストラップ（層なしと層あり、20,000 回）。尺度得点の CSEM・全体の SEM・信頼性（二項法と、$C$ = 1, 2, 3 と既定値での傾きによる Feldt–Qualls の近似法。線形、曲線、丸めた変換、S 字の変換）。シミュレーションの 12 項目 0 / 1 データ（$N=400$）と 8 項目 0〜3 データ（$N=300$） | betafunctions 2.0.0 `Lords.k()`、`dcBinom()`。式から書いた base R（2 項近似の分布の列挙と、定義の条件の根としての $k$。ブートストラップの極限の閉じた式と層別ブートストラップ。二項分布を変換で写す列挙。傾き）。csemTools 0.2.1 `csemBoots()`、`scaleCSEM(method = "approx")`。`csemStrong()` は違いを記録するためだけ | — |
 | V69 | ten Berge と Zegers の $\mu_0$〜$\mu_3$、psych の $\lambda_5'$、最大下界とその独自分散: シミュレーションのデータ（分散の異なる連続の 4 項目と 6 項目、5 カテゴリの 8 項目、0 / 1 の 12 項目、4 カテゴリで 2 因子の 10 項目と 20 項目、8 項目に 5% の欠測を入れたもの。listwise と pairwise）と、5 つの共分散行列（psych の 4 つの下位テスト、1 因子、負荷量が 1 つだけ大きい 1 因子、複合対称、負の共分散）。標準化した項目での同じ $\mu$ と $\lambda_5'$ | psych 2.6.5 `tenberge()`、`guttman()`（相関行列）。glb は、Rcsdp 0.1.57.6 による psych の `glb.algebraic()`、base R で双対の半正定値計画を BFGS で最小化したもの、閉じた式、緩い比較としての `glb.fa()` | — |
+| V70 | `efa()` の回転と `factor_rotation()`: varimax、quartimax、oblimin（$\gamma$ = 0 と −0.5）、geomin（$\varepsilon$ = 0.01 と 0.05）、promax（べき 4 と 3）を、Kaiser の正規化なしとありで、7 つの負荷行列に当てる（2〜4 因子、8〜16 項目。単純構造、交差負荷、一般因子、geomin の局所解が 2 つあるもの。最後の行列では 20 個の乱数の出発点の最良解も比べる）。シミュレーションのデータで `efa(rotation=...)` を最初から最後まで（3 因子で連続の 12 項目、2 因子で順序尺度の 10 項目のポリコリック相関、4 因子で連続の 16 項目） | GPArotation 2025.3.1 `Varimax()`、`quartimax()`、`oblimin()`、`geominQ()`（`eps` = 1e-9、…、1e-6 のうち 3,000 反復で収束するいちばん小さいもの）。`stats::varimax(eps = 1e-15)`。base R で書いた promax の式。psych 2.6.5 `Promax()`、`kaiser(rotate = "Promax")`、`fa(fm = "minres", rotate = ...)`。`stats::promax()` は違うことを記録するだけ | — |
+| V71 | `schmid_leiman()` と `hierarchical_omega()`: 一般因子と群因子への負荷、2 次の負荷、$\omega_h$、$\omega_t$、説明された共通分散、群因子ごとの表。シミュレーションのデータ（群因子 3 つで連続の 12 項目、順序尺度の 12 項目の Pearson 相関とポリコリック相関、群因子 4 つの 16 項目と 5 つの 20 項目、弱い一般因子、逆転項目 3 つ、5% の欠測、0 / 1 の 16 項目のテトラコリック相関）、2 因子と 1 因子、geomin と promax の回転、ML による抽出、与えられた 4 つの解（相関が正と負の 2 因子、2 次の Heywood ケース、3 因子） | psych 2.6.5 `omega()`（最初から最後まで）と、与えた解からの `omega(m = パターン, Phi = ...)`。同じ手順を base R で書き、GPArotation 2025.3.1 の回転を収束するまで回し、2 次は `fa()` で求めたもの。ポリコリック行列は lavaan 0.7.2 `lavCor()` | — |
 
 各ケースについての記述:
 
@@ -851,6 +854,65 @@ V58 以降は flexpyctt だけのケース。
   超える ultra-Heywood の解）ので、参照値にはならない。公刊された計算例は使っていない。Bentler & Woodward
   (1980) と ten Berge & Sočan (2004) の行列は調べていない。4 つの下位テストは psych のヘルプの例で、ヘルプに
   結果は載っていない。89 件のテストは約 3 秒。
+- **回転（V70）**: `validation/r/ctt_efa_rotation_reference.R`（GPArotation 2025.3.1、psych 2.6.5。約 95 秒）が
+  `tests/reference/v70_efa_rotation.json` を書き、`tests/test_efa_rotation.py` が因子をそろえて（並べ替えと符号）
+  から比べる。
+  (1) **GPArotation**（参照値 84 個: 7 つの行列、6 つの基準、正規化なしとあり）。GPArotation は、ほとんどの問題で
+  小さい `eps` に届かない（§5）。そこで、`eps` = 1e-9、1e-8、1e-7、1e-6 のうち 3,000 反復で収束するいちばん小さい
+  ものを参照値にする（84 個のうち 2、34、47、1 個）。許容差もそれに合わせ、負荷、$\Phi$、回転行列について
+  $10^{-6}$、$10^{-6}$、$10^{-5}$、$10^{-4}$ とする（実測: $6\times10^{-9}$、$3\times10^{-7}$、
+  $4\times10^{-6}$、$10^{-7}$。基準ごとでは varimax $8\times10^{-8}$、quartimax $6\times10^{-7}$、oblimin
+  $4\times10^{-6}$、geomin $2\times10^{-6}$）。基準の値は $10^{-10}$ で一致する（実測: $2\times10^{-13}$）。
+  flexpyctt の値が丸め誤差を超えて GPArotation の値を上回ることはない。残る差は、GPArotation が早く止まること
+  による。
+  (2) **`stats::varimax(eps = 1e-15)`**（別のアルゴリズム。2 因子ずつの平面回転）: 正規化なしでもありでも
+  $10^{-7}$ で一致する（実測: $5\times10^{-8}$）。
+  (3) **Promax**: 同じ varimax の解から §5 の式を base R で書いたものに、$10^{-7}$ で一致する（実測:
+  $4\times10^{-8}$。べき 4 と 3、正規化なしとあり）。`psych::Promax()`（`normalize=False`）と
+  `psych::kaiser(rotate = "Promax")`（`normalize=True`）には $10^{-4}$ で一致する（実測: $3\times10^{-5}$。
+  これらの varimax の段階は、既定の `eps = 1e-5` の `stats::varimax()`）。`stats::promax()` は varimax の段階で
+  だけ正規化する。どちらの設定でも再現しないことをテストに残してある（7 つの行列で負荷が 0.012〜0.62 違う）。
+  (4) **局所解**: geomin の極小が 2 つある行列では、単位行列から出発すると両方のプログラムで 0.4332 になり、
+  20 個の乱数の出発点の最良解は両方で 0.4228 になる（`n_starts=20`）。
+  (5) **`psych::fa()` を最初から最後まで**（`n.rotations = 1`、回転に `eps = 1e-8`）: quartimax、oblimin、
+  geominQ、promax、Promax の回転後の負荷と $\Phi$ が $5\times10^{-5}$ で一致する（実測: $1.1\times10^{-5}$）。
+  限界は回転ではなく psych の minres の最適化にある。回転前の $\Lambda\Lambda^\top$ がすでに
+  $1.4\times10^{-5}$ 違い、psych の回転前の負荷から出発すれば、回転は $10^{-7}$（varimax）と $10^{-6}$（oblimin）で
+  一致する（実測: $5\times10^{-8}$ と $10^{-8}$）。psych の `rotate = "varimax"` は `eps = 1e-5` の
+  `stats::varimax()` で、最大 $3.8\times10^{-3}$ ずれる。これは $10^{-2}$ で比べ、psych の負荷の上で flexpyctt の
+  基準の値のほうがよいことをテストする。psych の既定との違い: `fa()` は `n.rotations = 20` 個の乱数の出発点の
+  最良解をとるが、flexpyctt は `n_starts` を与えなければ単位行列から出発する。`fa()` は varimax と promax で
+  正規化するが、flexpyctt の `normalize` はどの方法でも `False` である。
+  (6) **R なし**: 恒等式 $L=AM$、$\Phi=(M^\top M)^{-1}$、$LΦL^\top=AA^\top$。解析的な勾配と差分の比較。完全な
+  単純構造の正確な復元。因子の順序と符号（§5）。1 因子。同じ `rng` なら同じ結果。
+  `rotation` を与えない `efa()` はこれまでとまったく同じものを返す。150 件のテストは 1 プロセスで約 7 秒。
+- **Schmid–Leiman 変換と階層的オメガ（V71）**: `validation/r/ctt_hierarchical_omega_reference.R`（psych 2.6.5、
+  GPArotation 2025.3.1、lavaan 0.7.2。約 14 秒）が `tests/reference/v71_hierarchical_omega.json` を書き、
+  `tests/test_hierarchical_omega.py` が比べる。一般因子は符号を除いて比べ（psych は、すべての項目を反転した逆の
+  符号を返すことがある）、群因子はそろえてから比べる。
+  (1) **`psych::omega()` を最初から最後まで**（11 ケース。`n.rotations = 1`）: $\omega_h$ は $2\times10^{-5}$
+  （実測: $8\times10^{-6}$）、$\omega_t$ は $10^{-6}$（$2\times10^{-7}$）、説明された共通分散は $10^{-5}$
+  （$5\times10^{-6}$）、一般因子と群因子への負荷、独自性、群因子ごとの表は $5\times10^{-5}$
+  （$3\times10^{-5}$）で一致する。限界は psych の側にある。`omega()` は回転に許容差を渡さず（GPArotation の既定の
+  `eps = 1e-5`）、minres の最適化にも限界がある。
+  (2) **同じ手順を base R で書き、収束するまで回したもの**（回転は収束するいちばん小さい `eps`、2 次は `fa()`）:
+  $\omega_h$ は $5\times10^{-6}$（実測: $2\times10^{-6}$）、$\omega_t$ は $10^{-6}$、負荷は $5\times10^{-5}$ で
+  一致する。
+  (3) **与えられた解から**（`schmid_leiman()` と `omega(m = パターン, Phi = ...)`。変換だけを比べるため）: 一般因子
+  への負荷、$\gamma$、表は $10^{-5}$ で一致する（実測: $5\times10^{-6}$。限界は psych が $\Phi$ に当てはめる 1 因子の
+  `fa()`）。$\omega_h$ は $7\times10^{-7}$。最適化のない 2 因子では $10^{-12}$ で一致する。このとき psych は
+  $V_X$ をモデルが再現する行列からとるので、テストでもその行列で係数を計算する。
+  (4) **変種**: geomin、promax（psych の 2 つとも）、ML による抽出: $\omega_h$ は $2\times10^{-5}$ で一致する
+  （実測: $5\times10^{-6}$）。
+  (5) **2 次の Heywood ケース**: psych との一致は $2\times10^{-3}$ にとどまる（実測: $6\times10^{-4}$）。理由は
+  §12 (5) に書いた。
+  (6) **1 因子**: $\omega_t$ は `coefficient_omega()` に $10^{-12}$、psych に $10^{-6}$ で一致する。$\omega_h$ は
+  psych と同じく $(\sum_j|\lambda_j|)^2/V_X$ になる。
+  (7) **R なし**: 正確な階層構造をもつ母集団を復元する（$\omega_h$、$\omega_t$、負荷が $10^{-7}$）。2 因子以上の
+  どのデータでも $0\le\omega_h\le\omega_t\le1$。1 次因子を反転しても、一般因子への負荷もその符号も変わらない。2 因子のときの警告。引数のエラー。psych と意図して
+  変えた点: 負荷は採点されたままの項目について示す（和の中で反転した項目は `reversed_items` に並ぶ）。2 因子では
+  負荷を等しくおく解だけを用意する（psych の `option = "equal"`。psych の既定）。`n_starts` を与えなければ出発点は
+  1 つ。65 件のテストは約 3 秒。
 
 ## 11. 条件付き測定標準誤差（`conditional_sem()`、`CSEMResult`。V58、V68）
 
@@ -1377,22 +1439,28 @@ $V_r=\mathbf s_{I_r}^\top R_{I_rI_r}\mathbf s_{I_r}$ として、`omega_general`
 ついてのものである。(3) *推定法と回転*: 既定は ULS（minres）、ML も選べる（`method`）。回転は §5 の斜交回転
 （`"oblimin"`、`"geomin"`、`"promax"`。既定は正規化なしの quartimin で、psych の既定）。直交回転は受け付けない。
 $\Phi=I$ には一般因子がないからである。(4) *2 次因子*は、`efa()` の核による $\Phi$ の 1 因子 ULS 解（独自性の下限は
-0.005）で、$\gamma$ の和が非負になるよう符号を決める。**群因子が 3 つ**ならちょうど識別され、解が許容範囲にあれば
+0.005）。一般因子の符号は任意なので、一般因子への負荷 $F\boldsymbol\gamma$ の和が非負になるよう
+$\boldsymbol\gamma$ の符号を決める。この決め方は、1 次因子がたまたまどちら向きに反転しているかによらない（psych は
+逆の符号を返して残りの項目をすべて反転することがある。係数は同じ）。**群因子が 3 つ**ならちょうど識別され、解が許容範囲にあれば
 適合は厳密。**群因子が 2 つ**なら 2 つの負荷は識別されない（決まるのは $\gamma_1\gamma_2=\phi_{12}$ だけ）ので、
 絶対値を等しく置く: $\gamma_1=\sqrt{|\phi_{12}|}$、$\gamma_2=\operatorname{sign}(\phi_{12})\sqrt{|\phi_{12}|}$。psych の
 既定 `option = "equal"` と同じで、一般因子が識別されないことを `FlexpycttWarning` で知らせる。psych の `"first"` と
 `"second"` は用意しない。**1 因子**（`n_factors=1`）なら $\gamma=1$ で、$\mathbf g$ は 1 因子解、群負荷はなく、
 $\omega_t$ は `coefficient_omega().omega` に等しく、$\omega_h=(\sum_j|\lambda_j|)^2/V_X$ はそのモデルが含意する形になる
-（psych も同じ 2 つの数を出し、この場合の $\omega_h$ は意味がないと言う）。(5) *2 次の Heywood ケース*: $\gamma_r$ が
-上限 $\sqrt{0.995}$ にある（群因子の独自性が 0.005。3 因子では $\phi_{12}\phi_{13}/\phi_{23}$ が 1 以上のとき）なら、
-`HeywoodWarning` を出して `heywood=True` にする。psych と同じく境界の解をそのまま報告し、その群因子には固有の負荷が
-ほとんど残らない。NaN にはしない。係数は定義されたままで、境界の解に基づくことはフラグでわかる。(6) *一般因子への
+（psych も同じ 2 つの数を出し、この場合の $\omega_h$ は意味がないと言う）。(5) *2 次の Heywood ケース*: 2 次モデルでの
+1 次因子の独自性が下限 0.005 にある（3 因子では $\phi_{12}\phi_{13}/\phi_{23}$ がほぼ 1 以上のとき）なら、
+`HeywoodWarning` を出して `heywood=True` にする。負荷は固有ベクトルから求め、上を抑えないので、$\gamma_r$ は 1 以上に
+なりうる。そのときは $1-\gamma_r^2$ を 0 とみなし、その因子には群負荷が残らない（psych が返すものと同じ）。NaN には
+せず、境界の解をそのまま報告する。係数は定義されたままで、境界の解に基づくことはフラグでわかる。境界では psych と
+flexpyctt が最小化する関数が違う（psych の minres は対角の残差を除く。§5）ので、一致は $10^{-3}$ 程度にとどまる
+（V71）。L-BFGS-B は、勾配が $10^{-10}$ の点で直線探索の異常終了を報告することがある。そのため、目的関数の勾配が
+$10^{-8}$ 未満なら `converged` を真にする（`_efa.is_stationary()`。`efa()` そのものは変えない）。(6) *一般因子への
 負荷が負の項目*は反転する: $s_j=\operatorname{sign}(g_j)$（0 なら $+1$）。`coefficient_omega()` と同じで、psych の
 既定 `flip = TRUE` にあたる。`FlexpycttWarning` で項目名を知らせ、`reversed_items` に並べ、表の負荷は採点されたままの
 項目のものにする（psych は反転後の負荷を出し、項目名に `-` をつける）。§5 のどの基準も負荷行列の行の符号を変えても
 値が変わらないので、分析をやり直さなくても反転は厳密である。(7) 表の*共通性と独自性*は 1 次解のもの
 $h_j^2=(F\Phi F^\top)_{jj}$ で、psych の `schmid()$sl` と同じ。群因子が 4 つ以上だと 2 次モデルは厳密には適合せず、
-$g_j^2+\sum_rf^{*2}_{jr}\ne h_j^2$ になる（V71 では最大 0.006）。$\omega_t$ は 1 次解の $u_j^2$ を、ECV は
+$g_j^2+\sum_rf^{*2}_{jr}\ne h_j^2$ になる（V71 では最大 0.008）。$\omega_t$ は 1 次解の $u_j^2$ を、ECV は
 Schmid–Leiman の負荷を使う。(8) *無作為な初期値*: `n_starts` と `rng` は回転に渡す。既定は決定的な単位行列からの
 開始。`psych::omega()` は `fa()` の 20 個の無作為な初期値を使うので、スクリプトでは `n.rotations = 1` に固定するか、
 回転済みの解を渡す。(9) `hierarchical_omega()` は `reliability.py` に置く。ただし $\omega_h$ は信頼性の下界ではなく、

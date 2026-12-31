@@ -201,8 +201,8 @@ Converged when $\lVert G_p\rVert_F<$ `tol` (default $10^{-10}$; `max_iter` 10,00
 `ConvergenceWarning` otherwise). **A change to the published algorithm**: once the predicted
 fall $\tfrac12\alpha\lVert G_p\rVert^2$ is below $10^{-13}\max(1,|Q|)$, the values of $Q$
 cannot tell a good step from a bad one (rounding), and the published rule then accepts steps
-at random and stalls at $\lVert G_p\rVert\approx10^{-8}$ (GPArotation with `eps = 1e-8` runs to
-`maxit` on about a third of the V70 problems). From there a step is accepted when it reduces
+at random and stalls at $\lVert G_p\rVert\approx10^{-8}$ (GPArotation with `eps = 1e-8` does not
+converge in 3,000 iterations on 48 of the 84 V70 problems). From there a step is accepted when it reduces
 $\lVert G_p\rVert$. On 1,200 random problems (8–20 items, 2–4 factors, four criteria, with and
 without normalization) every one converged to $10^{-10}$, the median in 24–53 iterations.
 **Promax**: varimax loadings $V=AT$; target $P=V\circ|V|^{m-1}$ ($m$ = `power`, default 4);
@@ -211,9 +211,11 @@ so that $\Phi$ has a unit diagonal; $M=TU$. The reported criterion value, conver
 iterations are those of the varimax step.
 **Kaiser normalization** (`normalize`, default `False`): the rows of $A$ are divided by
 $\sqrt{h_i^2}$, the rotation matrix is found for that matrix and applied to $A$ (Kaiser, 1958);
-the criterion value is that of the normalized loadings. For promax it applies to the varimax
-step only and the target is built from the varimax loadings in the original metric, as
-`stats::promax()`. The default is `False` for every method, as in GPArotation and in
+the criterion value is that of the normalized loadings. The rule is the same for every
+method, promax included: both of its steps work on the normalized matrix, as psych's
+`kaiser(rotate = "Promax")` does. `stats::promax()` is a hybrid that neither setting
+reproduces: it normalizes inside its varimax step only and builds the target from the varimax
+loadings in the original metric (the loadings differ by 0.012 to 0.62 on the V70 matrices). The default is `False` for every method, as in GPArotation and in
 `psych::fa()`'s oblique rotations; **this differs from** `stats::varimax()` and
 `psych::fa(rotate = "varimax")`, which normalize by default (the owner may prefer `True` for
 the orthogonal methods; one default for all methods was chosen so that the argument means the
@@ -225,7 +227,7 @@ same everywhere). What reproduces what:
 | `method="quartimax"` | `GPArotation::quartimax()` |
 | `method="oblimin", gamma=g` | `GPArotation::oblimin(gam = g)`; `psych::fa(rotate = "oblimin")` |
 | `method="geomin", epsilon=e` | `GPArotation::geominQ(delta = e)` |
-| `method="promax", normalize=True` | `stats::promax(m = 4)`; `psych::fa(rotate = "promax")` |
+| `method="promax", normalize=True` | `psych::kaiser(rotate = "Promax")`; `psych::fa(rotate = "promax")` |
 | `method="promax", normalize=False` | `psych::Promax(m = 4)`; `psych::fa(rotate = "Promax")` |
 
 **Local optima**: the default start is $T=I$, so the result is deterministic and no seed is
@@ -241,9 +243,8 @@ with them. One factor: only the reflection. The tests align the factors of the R
 (permutation and signs) before comparing.
 **`schmid_leiman()`** (Schmid & Leiman, 1957) is described in §12 with hierarchical omega.
 **Left out**: equamax, parsimax and the rest of the Crawford–Ferguson family, orthogonal
-geomin, bifactor / biquartimin (Jennrich & Bentler, 2011), simplimax, target rotation, promax
-with the normalization applied to the target as well (SPSS; psych's `kaiser(rotate =
-"Promax")`), standard errors of rotated loadings, and factor scores.
+geomin, bifactor / biquartimin (Jennrich & Bentler, 2011), simplimax, target rotation, the
+hybrid normalization of `stats::promax()`, standard errors of rotated loadings, and factor scores.
 **Validation (V70)**: see §10.
 
 ## 6. Comparison data (`comparison_data()`; V29)
@@ -638,6 +639,8 @@ own.
 | V67 | Ordinal logistic-regression DIF: the proportional-odds models $M_0$, $M_1$, $M_2$ of every item (thresholds, coefficients, standard errors, covariance, log-likelihood), likelihood-ratio and Wald statistics for both / uniform / non-uniform DIF, Nagelkerke and McKelvey–Zavoina $\Delta R^2$, purification (one to three steps, Holm / BH, another $\alpha$), user anchors, an external matching variable (simulated graded responses, 8 items: 3 categories with $N=700+350$; 4 categories scored 1, 2, 4, 7 with $N=600+600$; 5 categories without DIF, $N=450+250$; 5 categories with four DIF items, $N=800+500$) | ordinal 2025.12.29 `clm()`; MASS 7.3.65 `polr()`; VGAM 1.1.14 `vglm(cumulative(parallel = TRUE, reverse = TRUE))`, `R2latvar()`; DescTools `PseudoR2()`; difR 6.1.0 `difPolyLogistic()` | — |
 | V68 | Additions to the conditional standard error of measurement: Lord's compound binomial (strong true score) model ($k$, the CSEM at every score, the two-term distribution); the bootstrap over items without and with strata (20,000 replications); the CSEM, overall SEM and reliability of scale scores by the binomial procedure and by the slope (Feldt–Qualls approximation) with $C$ = 1, 2, 3 and the default, for a linear, a curved, a rounded and an S-shaped conversion; simulated 12-item 0 / 1 data ($N=400$) and 8-item 0–3 data ($N=300$) | betafunctions 2.0.0 `Lords.k()`, `dcBinom()`; base R written from the formulas (enumeration of the two-term distribution with $k$ as the root of its defining condition; the closed-form limit of the bootstrap and a stratified bootstrap; enumeration of the binomial distribution mapped through the conversion; the slope); csemTools 0.2.1 `csemBoots()`, `scaleCSEM(method = "approx")`; `csemStrong()` only to record that it differs | — |
 | V69 | ten Berge and Zegers' $\mu_0$–$\mu_3$, psych's $\lambda_5'$ and the greatest lower bound with its unique variances: simulated data (4 and 6 continuous items with unequal variances, 8 items with 5 categories, 12 binary items, 10 and 20 items with 4 categories and two factors, the 8 items with 5% missing responses, listwise and pairwise) and five covariance matrices (psych's four subtests, one factor, one factor with a dominant loading, compound symmetry, a negative covariance); the same $\mu$ and $\lambda_5'$ on standardized items | psych 2.6.5 `tenberge()`, `guttman()` (correlation matrix); for the glb psych `glb.algebraic()` with Rcsdp 0.1.57.6, the dual semidefinite programme minimized by BFGS in base R, closed forms, and `glb.fa()` loosely | — |
+| V70 | Rotations of `efa()` and `factor_rotation()`: varimax, quartimax, oblimin ($\gamma$ = 0 and −0.5), geomin ($\varepsilon$ = 0.01 and 0.05) and promax (power 4 and 3), each without and with Kaiser normalization, on seven loading matrices (2–4 factors, 8–16 items; simple structure, cross-loadings, a general factor, and one with two local minima of geomin, where the best of 20 random starts is compared too); `efa(rotation=...)` end to end on simulated data (12 continuous items with 3 factors, 10 ordered items with 2 factors on polychoric correlations, 16 continuous items with 4 factors) | GPArotation 2025.3.1 `Varimax()`, `quartimax()`, `oblimin()`, `geominQ()` (the smallest of `eps` = 1e-9, …, 1e-6 that converges in 3,000 iterations); `stats::varimax(eps = 1e-15)`; the promax formulas written in base R; psych 2.6.5 `Promax()`, `kaiser(rotate = "Promax")`, `fa(fm = "minres", rotate = ...)`; `stats::promax()` only to record that it differs | — |
+| V71 | `schmid_leiman()` and `hierarchical_omega()`: the general and group loadings, the second-order loadings, $\omega_h$, $\omega_t$, the explained common variance and the table by group factor, on simulated data (12 continuous items with 3 group factors, 12 ordered items on Pearson and on polychoric correlations, 16 items with 4 and 20 items with 5 group factors, a weak general factor, three reversed items, 5% missing responses, 16 binary items on tetrachoric correlations), with 2 factors and with 1 factor, with geomin and promax rotations and ML extraction, and from four given solutions (two factors with a positive and a negative correlation, a second-order Heywood case, three factors) | psych 2.6.5 `omega()` end to end and `omega(m = pattern, Phi = ...)` from a given solution; the same pipeline in base R with rotations of GPArotation 2025.3.1 run to convergence and `fa()` for the second order; lavaan 0.7.2 `lavCor()` for the polychoric matrices | — |
 
 Notes on each case:
 
@@ -1091,6 +1094,81 @@ Notes on each case:
   reference. No published worked example was used: the matrices of Bentler & Woodward (1980)
   and ten Berge & Sočan (2004) were not looked up; the four subtests are the example of psych's
   help page, which prints no result. The 89 tests take about 3 seconds.
+- **Rotations (V70)**: `validation/r/ctt_efa_rotation_reference.R` (GPArotation 2025.3.1, psych
+  2.6.5; about 95 seconds) writes `tests/reference/v70_efa_rotation.json`;
+  `tests/test_efa_rotation.py` compares after aligning the factors (permutation and signs).
+  (1) **GPArotation** (84 references: 7 matrices, 6 criteria, with and without normalization).
+  GPArotation does not reach a small `eps` on most problems (see §5): the reference is the run
+  with the smallest of `eps` = 1e-9, 1e-8, 1e-7, 1e-6 that converges in 3,000 iterations (2, 34,
+  47 and 1 of the 84), and the tolerance follows it: $10^{-6}$, $10^{-6}$, $10^{-5}$,
+  $10^{-4}$ on loadings, $\Phi$ and the rotation matrix (observed: $6\times10^{-9}$,
+  $3\times10^{-7}$, $4\times10^{-6}$, $10^{-7}$; by criterion, varimax $8\times10^{-8}$,
+  quartimax $6\times10^{-7}$, oblimin $4\times10^{-6}$, geomin $2\times10^{-6}$). The criterion
+  values agree to $10^{-10}$ (observed: $2\times10^{-13}$), and flexpyctt's is never above
+  GPArotation's by more than rounding: the remaining difference is GPArotation stopping early.
+  (2) **`stats::varimax(eps = 1e-15)`** (another algorithm, pairwise planar rotations): to
+  $10^{-7}$ (observed: $5\times10^{-8}$), with and without normalization.
+  (3) **Promax**: the formulas of §5 written in base R from the same varimax solution, to
+  $10^{-7}$ (observed: $4\times10^{-8}$), powers 4 and 3, with and without normalization;
+  `psych::Promax()` (`normalize=False`) and `psych::kaiser(rotate = "Promax")`
+  (`normalize=True`) to $10^{-4}$ (observed: $3\times10^{-5}$; their varimax step is
+  `stats::varimax()` at its default `eps = 1e-5`). `stats::promax()` normalizes in its varimax
+  step only; a test records that neither setting reproduces it (the loadings differ by 0.012
+  to 0.62 on the seven matrices).
+  (4) **Local minima**: on the matrix with two geomin minima, the identity start gives 0.4332
+  in both programs and the best of 20 random starts 0.4228 in both (`n_starts=20`).
+  (5) **`psych::fa()` end to end** (`n.rotations = 1`, `eps = 1e-8` for the rotation): the
+  rotated loadings and $\Phi$ of quartimax, oblimin, geominQ, promax and Promax to
+  $5\times10^{-5}$ (observed: $1.1\times10^{-5}$). The limit is psych's minres optimizer, not
+  the rotation: its unrotated $\Lambda\Lambda^\top$ already differs by $1.4\times10^{-5}$, and
+  from psych's own unrotated loadings the rotations agree to $10^{-7}$ (varimax) and $10^{-6}$
+  (oblimin; observed $5\times10^{-8}$ and $10^{-8}$). psych's `rotate = "varimax"` is
+  `stats::varimax()` at `eps = 1e-5` and is off by up to $3.8\times10^{-3}$; it is compared at
+  $10^{-2}$, with a test that flexpyctt's criterion value is the better one on psych's
+  loadings. Differences from psych's defaults: `fa()` takes the best of `n.rotations = 20`
+  random starts where flexpyctt starts from the identity unless `n_starts` is given, and
+  `fa()` normalizes for varimax and promax where flexpyctt's `normalize` is `False` for every
+  method.
+  (6) **Without R**: the identities $L=AM$, $\Phi=(M^\top M)^{-1}$, $LΦL^\top=AA^\top$; the
+  analytic gradients against finite differences; exact recovery of a perfect simple structure;
+  the order and signs of the factors (§5); one factor; the same
+  result for the same `rng`; `efa()` without `rotation` returns exactly what it returned
+  before. The 150 tests take about 7 seconds in one process.
+- **Schmid–Leiman and hierarchical omega (V71)**:
+  `validation/r/ctt_hierarchical_omega_reference.R` (psych 2.6.5, GPArotation 2025.3.1, lavaan
+  0.7.2; about 14 seconds) writes `tests/reference/v71_hierarchical_omega.json`;
+  `tests/test_hierarchical_omega.py` compares. The general factor is compared up to its sign
+  (psych sometimes returns the opposite one, with every item reversed), group factors after
+  alignment.
+  (1) **`psych::omega()` end to end** (11 cases; `n.rotations = 1`): $\omega_h$ to
+  $2\times10^{-5}$ (observed: $8\times10^{-6}$), $\omega_t$ to $10^{-6}$
+  ($2\times10^{-7}$), the explained common variance to $10^{-5}$ ($5\times10^{-6}$), the
+  general and group loadings, the uniquenesses and the table by group factor to
+  $5\times10^{-5}$ ($3\times10^{-5}$). The limits are psych's: `omega()` does not pass a
+  tolerance to the rotation (GPArotation's default `eps = 1e-5`), and its minres optimizer.
+  (2) **The same pipeline in base R, run to convergence** (rotation at the smallest `eps` that
+  converges, second order by `fa()`): $\omega_h$ to $5\times10^{-6}$ (observed:
+  $2\times10^{-6}$), $\omega_t$ to $10^{-6}$, loadings to $5\times10^{-5}$.
+  (3) **From a given solution** (`schmid_leiman()` against `omega(m = pattern, Phi = ...)`, so
+  that only the transformation is compared): the general loadings, $\gamma$ and the table to
+  $10^{-5}$ (observed: $5\times10^{-6}$, the limit being psych's one-factor `fa()` of
+  $\Phi$); $\omega_h$ $7\times10^{-7}$; with two factors, where nothing is optimized, to
+  $10^{-12}$. psych takes $V_X$ from the model-implied matrix there, so the coefficients are
+  computed on that matrix in the test.
+  (4) **Variants**: geomin, promax (both of psych's) and ML extraction: $\omega_h$ to
+  $2\times10^{-5}$ (observed: $5\times10^{-6}$).
+  (5) **The second-order Heywood case**: agreement with psych to $2\times10^{-3}$ only
+  (observed: $6\times10^{-4}$), for the reason given in §12 (5).
+  (6) **One factor**: $\omega_t$ equals `coefficient_omega()` to $10^{-12}$ and psych's to
+  $10^{-6}$; $\omega_h$ is $(\sum_j|\lambda_j|)^2/V_X$ as in psych.
+  (7) **Without R**: a population with an exact hierarchical structure is recovered
+  ($\omega_h$, $\omega_t$ and the loadings to $10^{-7}$); $0\le\omega_h\le\omega_t\le1$ on
+  every data set with two factors or more; reflecting a first-order factor changes neither the
+  general loadings nor their sign;
+  the two-factor warning; argument errors. Deliberate differences from psych: the loadings are
+  shown for the items as scored (`reversed_items` lists those reversed in the sums); with two
+  factors only the equal-loadings solution is offered (psych's `option = "equal"`, its
+  default); one start unless `n_starts` is given. The 65 tests take about 3 seconds.
 
 ## 11. Conditional standard error of measurement (`conditional_sem()`, `CSEMResult`; V58, V68)
 
@@ -1754,7 +1832,10 @@ rotation*: ULS (minres) by default, or ML (`method`), with any oblique rotation 
 (`"oblimin"`, `"geomin"`, `"promax"`; default quartimin without normalization, psych's
 default). An orthogonal rotation is rejected: its $\Phi=I$ has no general factor. (4) *The
 second-order factor* is the one-factor ULS solution of $\Phi$ from the kernel of `efa()`
-(uniquenesses bounded at 0.005), signed to a non-negative sum of $\gamma$. **Three group
+(uniquenesses bounded at 0.005). The sign of the general factor is arbitrary: $\boldsymbol\gamma$
+is signed so that the general loadings $F\boldsymbol\gamma$ sum to a non-negative number, which
+does not depend on how the first-order factors happen to be reflected (psych can return the
+opposite sign and then reverses every other item; the coefficients are the same). **Three group
 factors** are just identified and the fit is exact when the solution is admissible. **Two
 group factors**: the two loadings are not identified (only $\gamma_1\gamma_2=\phi_{12}$ is);
 they are set equal in absolute value, $\gamma_1=\sqrt{|\phi_{12}|}$,
@@ -1764,11 +1845,17 @@ $\gamma_2=\operatorname{sign}(\phi_{12})\sqrt{|\phi_{12}|}$, which is psych's de
 $\mathbf g$ is the one-factor solution, there are no group loadings, $\omega_t$ equals
 `coefficient_omega().omega` and $\omega_h=(\sum_j|\lambda_j|)^2/V_X$ is the model-implied
 counterpart (psych prints the same two numbers and says $\omega_h$ is not meaningful here).
-(5) *Heywood cases at the second order*: a $\gamma_r$ at its bound $\sqrt{0.995}$ (the
-uniqueness of a group factor at 0.005; with three factors, when $\phi_{12}\phi_{13}/\phi_{23}$
-is 1 or more) gives a `HeywoodWarning` and `heywood=True`; the bounded solution is reported, as
-psych does, and that group factor has almost no loadings of its own. Not NaN: the
-coefficients remain defined, and the flag says they rest on a boundary solution.
+(5) *Heywood cases at the second order*: when the uniqueness of a first-order factor in the
+second-order model is at its bound 0.005 (with three factors, when
+$\phi_{12}\phi_{13}/\phi_{23}$ is about 1 or more), a `HeywoodWarning` is given and
+`heywood=True`. The loading comes from the eigenvector and is not capped, so $\gamma_r$ can be
+1 or more; $1-\gamma_r^2$ is then taken as 0 and that factor keeps no group loadings, which is
+what psych returns. The bounded solution is reported, not NaN: the coefficients remain defined,
+and the flag says they rest on a boundary solution. At the bound psych and flexpyctt minimize
+different functions (psych's minres leaves the diagonal residuals out, §5), so they agree to
+about $10^{-3}$ only (V71). L-BFGS-B sometimes reports an abnormal line search at a point
+where the gradient is $10^{-10}$; `converged` is therefore also true when the gradient of the
+objective is below $10^{-8}$ (`_efa.is_stationary()`; `efa()` itself is unchanged).
 (6) *Items with a negative general loading* are reversed, $s_j=\operatorname{sign}(g_j)$ ($+1$
 for 0), as `coefficient_omega()` does and psych's default `flip = TRUE`: a `FlexpycttWarning`
 names them, `reversed_items` lists them, and the tables keep the loadings of the items as
@@ -1777,7 +1864,7 @@ without a second analysis, because every criterion of §5 is unchanged when rows
 matrix change sign. (7) *Communality and uniqueness* in the tables are those of the
 first-order solution, $h_j^2=(F\Phi F^\top)_{jj}$, as in psych's `schmid()$sl`; with four or
 more group factors the second-order model does not fit exactly and
-$g_j^2+\sum_rf^{*2}_{jr}\ne h_j^2$ (by 0.006 at most in V71). $\omega_t$ uses the first-order
+$g_j^2+\sum_rf^{*2}_{jr}\ne h_j^2$ (by 0.008 at most in V71). $\omega_t$ uses the first-order
 $u_j^2$, ECV the Schmid–Leiman loadings. (8) *Random starts*: `n_starts` and `rng` go to the
 rotation; the default is the deterministic identity start. `psych::omega()` uses
 `fa()`'s 20 random starts, so the script fixes `n.rotations = 1` or passes the rotated
