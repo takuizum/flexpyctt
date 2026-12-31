@@ -64,7 +64,7 @@ from flexpyctt.reliability import (
     reliability_standard_errors,
     revelle_beta,
     split_half,
-    tenberge_mu,
+    ten_berge_mu,
 )
 
 try:
@@ -128,6 +128,6 @@ __all__ = [
     "split_half",
     "standardization",
     "standardized_mean_difference",
-    "tenberge_mu",
+    "ten_berge_mu",
     "velicer_map",
 ]

@@ -1194,7 +1194,7 @@ consistency); the stratified scale-score procedure of Brennan & Lee (1999); the 
 (derivative) version of the Feldt–Qualls method; bootstrap CSEM of scale scores; binned
 tables and plots. **Validation (V68)**: see §10.
 
-## 12. Lower bounds to reliability (`split_half()`, `guttman_lambda()`, `revelle_beta()`, `reliability_standard_errors()`, `bayesian_reliability()`, `tenberge_mu()`, `greatest_lower_bound()`; V63, V64, V65, V66, V69)
+## 12. Lower bounds to reliability (`split_half()`, `guttman_lambda()`, `revelle_beta()`, `reliability_standard_errors()`, `bayesian_reliability()`, `ten_berge_mu()`, `greatest_lower_bound()`; V63, V64, V65, V66, V69)
 
 In `reliability.py`. §9 left split-half and Guttman's $\lambda$ out, as the issue of that time
 did; they are added at the owner's request (2026-12-31). Both work from the item covariance
@@ -1500,7 +1500,7 @@ predictive check of the one-factor model and the draws of the loadings and resid
 the prior distribution of the coefficients; frequentist bootstrap intervals; $\omega$ from
 categorical models. **Validation (V66)**: see §10.
 
-**`tenberge_mu()`, $\lambda_5'$ and `greatest_lower_bound()`** (`TenBergeMuResult`,
+**`ten_berge_mu()`, $\lambda_5'$ and `greatest_lower_bound()`** (`TenBergeMuResult`,
 `GuttmanResult.lambda5_prime`, `GreatestLowerBoundResult`; added at the owner's request,
 2026-12-31; they were in the "left out" list above until then). All three work from the item
 covariance matrix $C$ of `guttman_lambda()`.
@@ -1515,7 +1515,7 @@ $\mu_0\le\mu_1\le\mu_2\le\dots$, each a lower bound to the reliability. The expo
 (1, 2, 4, 8, …), not $2h$: every step applies $t_it_j\ge c_{ij}^2$ to the squares of the
 previous step ($t_j$ the true variance of item $j$), which is how the bound is derived, and
 psych's `tenberge()` agrees with $2^h$ and not with $2h$ at $\mu_3$ (§10). **Decisions**:
-(1) *A new function*, `tenberge_mu(data, *, max_order=3, missing="pairwise")`, returning
+(1) *A new function*, `ten_berge_mu(data, *, max_order=3, missing="pairwise")`, returning
 `TenBergeMuResult` with `mu` (a Series indexed `mu0` … `mu<max_order>`), `n_items` and `n_obs`;
 `max_order=3` is what psych reports, and the series hardly moves after $\mu_2$. (2) *No
 overflow for a large order*: with $m=\max_{i\ne j}\lvert c_{ij}\rvert$ and

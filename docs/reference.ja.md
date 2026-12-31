@@ -16,7 +16,7 @@ flexpyctt の公開 API（`from flexpyctt import ...` で使えるものすべ�
 - **相関**: [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult)
 - **次元数**: [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult)
 - **古典的項目分析**: [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`distractor_analysis`](#distractor_analysis)
-- **信頼性**: [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`tenberge_mu`](#tenberge_mu), [`TenBergeMuResult`](#tenbergemuresult), [`greatest_lower_bound`](#greatest_lower_bound), [`GreatestLowerBoundResult`](#greatestlowerboundresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`bayesian_reliability`](#bayesian_reliability), [`BayesianReliabilityResult`](#bayesianreliabilityresult), [`BayesianReliabilityPrior`](#bayesianreliabilityprior)
+- **信頼性**: [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`ten_berge_mu`](#ten_berge_mu), [`TenBergeMuResult`](#tenbergemuresult), [`greatest_lower_bound`](#greatest_lower_bound), [`GreatestLowerBoundResult`](#greatestlowerboundresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`bayesian_reliability`](#bayesian_reliability), [`BayesianReliabilityResult`](#bayesianreliabilityresult), [`BayesianReliabilityPrior`](#bayesianreliabilityprior)
 - **条件付き測定標準誤差**: [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult)
 - **観測得点による特異項目機能（DIF）**: [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`ordinal_logistic_dif`](#ordinal_logistic_dif), [`standardization`](#standardization), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`DIFResult`](#difresult), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult)
 - **例外と警告**: [`flexpyctt.errors`](#flexpyctterrors)
@@ -467,10 +467,10 @@ $\lambda_5'=\lambda_1+\tfrac{k}{k-1}\,2\sqrt{\max_j\sum_{i\ne j}c_{ij}^2}/\sigma
 | `n_items`, `n_obs` | int | 項目数と、使った回答者数 |
 | `lambda5_prime` | float | psych の $\lambda_5'$。下界ではなく、`lambdas` にも入らない |
 
-### `tenberge_mu`
+### `ten_berge_mu`
 
 ```text
-tenberge_mu(data, *, max_order=3, missing="pairwise") -> TenBergeMuResult
+ten_berge_mu(data, *, max_order=3, missing="pairwise") -> TenBergeMuResult
 ```
 
 合計得点の信頼性に対する ten Berge & Zegers (1978) の下界の系列。$k$ 項目、項目の共分散行列 $C$、

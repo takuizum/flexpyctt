@@ -41,7 +41,7 @@ flexpyctt のすべての関数を主題ごとに並べ、結果を数値で照�
 |---|---|---|
 | [`split_half()`](reference.ja.md#split_half) | 1 つの分け方での Spearman–Brown と Flanagan–Rulon の係数 | psych、base R |
 | [`guttman_lambda()`](reference.ja.md#guttman_lambda) | Guttman の λ1〜λ6 と、折半係数の最大・最小・平均、psych の λ5′ | psych |
-| [`tenberge_mu()`](reference.ja.md#tenberge_mu) | ten Berge と Zegers の下界の系列 μ0 ≤ μ1 ≤ μ2 ≤ …。α と λ2 から始まる | psych |
+| [`ten_berge_mu()`](reference.ja.md#ten_berge_mu) | ten Berge と Zegers の下界の系列 μ0 ≤ μ1 ≤ μ2 ≤ …。α と λ2 から始まる | psych |
 | [`greatest_lower_bound()`](reference.ja.md#greatest_lower_bound) | 信頼性の最大下界。半正定値計画を解き、数値誤差の証明された上限を返す | psych の `glb.algebraic()`（Rcsdp）、base R |
 | [`revelle_beta()`](reference.ja.md#revelle_beta) | Revelle の β。項目数を問わない分け方での最悪の折半係数。24 項目までは厳密、それを超えると HC-SVD の探索 | blox |
 | [`reliability_standard_errors()`](reference.ja.md#reliability_standard_errors) | λ1、λ2、α、Spearman–Brown の係数と、項目ごとの項目–残り相関・項目を除いたときの α の、分布によらない標準誤差と Wald の信頼区間（van der Ark, 2025） | van der Ark (2025) の R コード、lavaan |

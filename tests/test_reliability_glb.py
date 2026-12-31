@@ -22,7 +22,7 @@ from flexpyctt import (
     coefficient_alpha,
     greatest_lower_bound,
     guttman_lambda,
-    tenberge_mu,
+    ten_berge_mu,
 )
 from flexpyctt.errors import ConvergenceWarning, NotPositiveDefiniteWarning, SpecificationError
 from flexpyctt.reliability import _glb_from_covariance
@@ -70,7 +70,7 @@ def _normal_items(n: int, loadings: list[float], seed: int) -> np.ndarray:
 @pytest.mark.parametrize("name", list(CASES))
 def test_mu_matches_psych_tenberge(name: str) -> None:
     case = CASES[name]
-    result = tenberge_mu(_frame(case))
+    result = ten_berge_mu(_frame(case))
     assert isinstance(result, TenBergeMuResult)
     assert list(result.mu.index) == ["mu0", "mu1", "mu2", "mu3"]
     np.testing.assert_allclose(result.mu, case["mu"], atol=EXACT, rtol=0)
@@ -80,7 +80,7 @@ def test_mu_matches_psych_tenberge(name: str) -> None:
 @pytest.mark.parametrize("name", COMPLETE)
 def test_mu_of_standardized_items_matches_psych_guttman(name: str) -> None:
     case = CASES[name]
-    result = tenberge_mu(_standardized(_frame(case)))
+    result = ten_berge_mu(_standardized(_frame(case)))
     np.testing.assert_allclose(result.mu, case["standardized"]["mu"], atol=EXACT, rtol=0)
 
 
@@ -88,12 +88,12 @@ def test_mu_of_standardized_items_matches_psych_guttman(name: str) -> None:
 def test_mu_starts_at_alpha_and_lambda2_and_increases(name: str) -> None:
     frame = _frame(CASES[name])
     guttman = guttman_lambda(frame)
-    mu = tenberge_mu(frame, max_order=8).mu
+    mu = ten_berge_mu(frame, max_order=8).mu
     assert mu["mu0"] == pytest.approx(coefficient_alpha(frame).alpha, abs=EXACT)
     assert mu["mu0"] == pytest.approx(guttman.lambda3, abs=EXACT)
     assert mu["mu1"] == pytest.approx(guttman.lambda2, abs=EXACT)
     assert np.all(np.diff(mu.to_numpy()) >= -1e-14)
-    np.testing.assert_allclose(mu[:4], tenberge_mu(frame).mu, atol=1e-15, rtol=0)
+    np.testing.assert_allclose(mu[:4], ten_berge_mu(frame).mu, atol=1e-15, rtol=0)
 
 
 def test_mu_exponent_is_a_power_of_two() -> None:
@@ -115,23 +115,23 @@ def test_mu_exponent_is_a_power_of_two() -> None:
 
 def test_mu_orders() -> None:
     frame = _frame(CASES["poly8"])
-    assert list(tenberge_mu(frame, max_order=0).mu.index) == ["mu0"]
+    assert list(ten_berge_mu(frame, max_order=0).mu.index) == ["mu0"]
     # No overflow: the innermost power of order 400 is c^(2^400).
-    high = tenberge_mu(frame * 1000.0, max_order=400).mu
+    high = ten_berge_mu(frame * 1000.0, max_order=400).mu
     assert np.all(np.isfinite(high)) and np.all(np.diff(high.to_numpy()) >= -1e-14)
     assert high["mu400"] <= greatest_lower_bound(frame).glb
-    assert high["mu400"] == pytest.approx(tenberge_mu(frame, max_order=400).mu["mu400"], abs=EXACT)
+    assert high["mu400"] == pytest.approx(ten_berge_mu(frame, max_order=400).mu["mu400"], abs=EXACT)
     for bad in (-1, 1.5, True):
         with pytest.raises(SpecificationError, match="max_order"):
-            tenberge_mu(frame, max_order=bad)  # type: ignore[arg-type]
+            ten_berge_mu(frame, max_order=bad)  # type: ignore[arg-type]
 
 
 def test_mu_without_covariance_between_items() -> None:
     """Two blocks whose items have covariance exactly 0 with each other and within."""
     values = np.array([[1.0, 1.0], [1.0, -1.0], [-1.0, 1.0], [-1.0, -1.0]])
     with pytest.raises(SpecificationError):
-        tenberge_mu(values * 0.0 + 1.0)
-    mu = tenberge_mu(values, max_order=3).mu
+        ten_berge_mu(values * 0.0 + 1.0)
+    mu = ten_berge_mu(values, max_order=3).mu
     np.testing.assert_allclose(mu, 0.0, atol=1e-15)
 
 
@@ -265,7 +265,7 @@ def test_glb_certificate_and_inequalities(name: str) -> None:
     assert result.min_eigenvalue >= -1e-13 * np.trace(cov)
     assert result.glb == pytest.approx(1.0 - unique.sum() / cov.sum(), abs=1e-15)
     guttman = guttman_lambda(frame)
-    others = [*guttman.lambdas, *tenberge_mu(frame, max_order=6).mu]
+    others = [*guttman.lambdas, *ten_berge_mu(frame, max_order=6).mu]
     assert max(others) <= result.glb + 1e-12 <= 1.0 + 1e-12
     # a looser tolerance moves the value by no more than the gaps
     loose = greatest_lower_bound(frame, tolerance=1e-5)

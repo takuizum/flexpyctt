@@ -933,7 +933,7 @@ Gupta (1985)、Feldt & Qualls (1998)、Brennan & Lee (1999) の論文そのも�
 Kolen, Hanson & Brennan, 1992。分類の一貫性）、Brennan & Lee (1999) の層別の尺度得点の手続き、Feldt–Qualls 法の
 多項式（微分）版、尺度得点のブートストラップ CSEM、得点をまとめた表、図。**照合（V68）**: §10 を参照。
 
-## 12. 信頼性の下界（`split_half()`、`guttman_lambda()`、`revelle_beta()`、`reliability_standard_errors()`、`bayesian_reliability()`、`tenberge_mu()`、`greatest_lower_bound()`。V63、V64、V65、V66、V69）
+## 12. 信頼性の下界（`split_half()`、`guttman_lambda()`、`revelle_beta()`、`reliability_standard_errors()`、`bayesian_reliability()`、`ten_berge_mu()`、`greatest_lower_bound()`。V63、V64、V65、V66、V69）
 
 `reliability.py` にある。§9 では当時の issue に合わせて折半法と Guttman の $\lambda$ を範囲外にしていたが、オーナーの
 依頼（2026-12-31）で追加した。どちらも項目の共分散行列 $C$ から計算し、欠測の扱いは `coefficient_alpha()`（§9）と
@@ -1171,7 +1171,7 @@ NumPy と SciPy にはその機能がない。論文も使用を勧めていな�
 事後予測チェックと、負荷量・残差分散の標本。係数の事前分布。頻度論のブートストラップ区間。カテゴリカルなモデルに
 よる $\omega$。**照合（V66）**: §10 を参照。
 
-**`tenberge_mu()`、$\lambda_5'$、`greatest_lower_bound()`**（`TenBergeMuResult`、
+**`ten_berge_mu()`、$\lambda_5'$、`greatest_lower_bound()`**（`TenBergeMuResult`、
 `GuttmanResult.lambda5_prime`、`GreatestLowerBoundResult`。オーナーの依頼で 2026-12-31 に追加。それまでは上の
 「含めないもの」にあった）。3 つとも `guttman_lambda()` と同じ項目の共分散行列 $C$ から計算する。
 
@@ -1184,7 +1184,7 @@ $$\mu_r=\frac{1}{\sigma_X^2}\Bigl(p_0+\bigl(p_1+\bigl(p_2+\dots+\bigl(p_{r-1}+
 $\mu_0\le\mu_1\le\mu_2\le\dots$ はどれも信頼性の下界になる。指数は $2^h$（1, 2, 4, 8, …）であって $2h$ ではない。
 各段で、前の段の 2 乗に $t_it_j\ge c_{ij}^2$（$t_j$ は項目 $j$ の真の分散）を使うのがこの下界の導き方であり、
 psych の `tenberge()` も $\mu_3$ で $2^h$ と一致し $2h$ とは一致しない（§10）。**決定**:
-(1) *新しい関数にする。* `tenberge_mu(data, *, max_order=3, missing="pairwise")` が `TenBergeMuResult` を返す。
+(1) *新しい関数にする。* `ten_berge_mu(data, *, max_order=3, missing="pairwise")` が `TenBergeMuResult` を返す。
 フィールドは `mu`（`mu0` … `mu<max_order>` を添字とする Series）、`n_items`、`n_obs`。`max_order=3` は psych が
 返す範囲で、系列は $\mu_2$ より先ではほとんど動かない。(2) *次数が大きくてもオーバーフローしない。*
 $m=\max_{i\ne j}\lvert c_{ij}\rvert$、$q_h=\sum_{i\ne j}(c_{ij}/m)^{2^h}$、$s_r=(\tfrac{J}{J-1}q_r)^{1/2}$、

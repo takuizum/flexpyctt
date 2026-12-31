@@ -185,7 +185,7 @@ from flexpyctt import (
     guttman_lambda,
     revelle_beta,
     split_half,
-    tenberge_mu,
+    ten_berge_mu,
 )
 
 half = split_half(df)
@@ -193,7 +193,7 @@ print(round(half.correlation, 3), round(half.spearman_brown, 3), round(half.gutt
 bounds = guttman_lambda(df)
 print(bounds.lambdas.round(3))
 print(round(bounds.min_split_half, 3), round(bounds.mean_split_half, 3), bounds.max_split)
-series = tenberge_mu(df)
+series = ten_berge_mu(df)
 print(series.mu.round(3))
 greatest = greatest_lower_bound(df)
 print(round(greatest.glb, 3), greatest.converged, greatest.gap < 1e-10)
@@ -210,7 +210,7 @@ print(round(worst.beta, 3), worst.split, worst.exhaustive)
   入る。最大の分け方は標本の偶然に乗るので、項目が多く回答者が少ないと信頼性を過大に推定することがある。
   `mean_split_half`、`min_split_half` と並べて読む。20 項目を超えると分け方を無作為に選び（`rng`）、`exhaustive` が
   `False` になる。`lambda5_prime` は psych が `lambda5` の隣に返す係数で、下界ではなく、信頼性を超えることがある。
-- `tenberge_mu()` は ten Berge と Zegers の下界の系列を返す。`mu0` は α、`mu1` は `lambda2` で、その先は共分散の
+- `ten_berge_mu()` は ten Berge と Zegers の下界の系列を返す。`mu0` は α、`mu1` は `lambda2` で、その先は共分散の
   より高いべき乗を使い、前の段を下回らない。ここでは 0.761、0.763、0.764、0.764 で、`mu2` より先は小数第 3 位が
   動かない。たいていこうなる。
 - `greatest_lower_bound()` は最大下界（glb）を返す。誤差が互いに無相関であることだけを仮定したときに、共分散行列と

@@ -6,7 +6,7 @@ beta (:func:`revelle_beta`), the worst split-half coefficient over splits of any
 item correlation matrix, and distribution-free standard errors of lambda 1, lambda 2, alpha
 and the Spearman-Brown coefficient (:func:`reliability_standard_errors`), Bayesian
 estimation of alpha, lambda 2, lambda 6 and omega (:func:`bayesian_reliability`), ten Berge
-and Zegers' series of bounds (:func:`tenberge_mu`) and the greatest lower bound
+and Zegers' series of bounds (:func:`ten_berge_mu`) and the greatest lower bound
 (:func:`greatest_lower_bound`). Coefficients alpha and omega are in
 :mod:`flexpyctt.item_analysis`. NumPy / SciPy / pandas only.
 """
@@ -57,7 +57,7 @@ __all__ = [
     "reliability_standard_errors",
     "revelle_beta",
     "split_half",
-    "tenberge_mu",
+    "ten_berge_mu",
 ]
 
 RevelleMethod = Literal["auto", "exhaustive", "hcsvd"]
@@ -1722,7 +1722,7 @@ def bayesian_reliability(
 
 @dataclass(frozen=True)
 class TenBergeMuResult(ResultMixin):
-    r"""Result of :func:`tenberge_mu`.
+    r"""Result of :func:`ten_berge_mu`.
 
     Attributes
     ----------
@@ -1740,7 +1740,7 @@ class TenBergeMuResult(ResultMixin):
     n_obs: int
 
 
-def tenberge_mu(
+def ten_berge_mu(
     data: pd.DataFrame | np.ndarray,
     *,
     max_order: int = 3,
@@ -1790,7 +1790,7 @@ def tenberge_mu(
     """
     if isinstance(max_order, bool) or int(max_order) != max_order or max_order < 0:
         raise SpecificationError(f"max_order must be a non-negative integer, got {max_order!r}.")
-    names, cov, n_obs = _covariance(data, missing, "tenberge_mu")
+    names, cov, n_obs = _covariance(data, missing, "ten_berge_mu")
     k = len(names)
     total = float(cov.sum())
     off = cov[~np.eye(k, dtype=bool)]

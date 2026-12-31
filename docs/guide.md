@@ -208,7 +208,7 @@ from flexpyctt import (
     guttman_lambda,
     revelle_beta,
     split_half,
-    tenberge_mu,
+    ten_berge_mu,
 )
 
 half = split_half(df)
@@ -216,7 +216,7 @@ print(round(half.correlation, 3), round(half.spearman_brown, 3), round(half.gutt
 bounds = guttman_lambda(df)
 print(bounds.lambdas.round(3))
 print(round(bounds.min_split_half, 3), round(bounds.mean_split_half, 3), bounds.max_split)
-series = tenberge_mu(df)
+series = ten_berge_mu(df)
 print(series.mu.round(3))
 greatest = greatest_lower_bound(df)
 print(round(greatest.glb, 3), greatest.converged, greatest.gap < 1e-10)
@@ -236,7 +236,7 @@ print(round(worst.beta, 3), worst.split, worst.exhaustive)
   reliability, so read it next to `mean_split_half` and `min_split_half`. Beyond 20 items the
   splits are sampled (`rng`) and `exhaustive` is `False`. `lambda5_prime` is a coefficient that
   psych reports next to `lambda5`; it is not a lower bound and can exceed the reliability.
-- `tenberge_mu()` gives ten Berge and Zegers' series of lower bounds: `mu0` is alpha, `mu1` is
+- `ten_berge_mu()` gives ten Berge and Zegers' series of lower bounds: `mu0` is alpha, `mu1` is
   `lambda2`, and every further step uses higher powers of the covariances and is never below
   the step before. Here the series is 0.761, 0.763, 0.764, 0.764: after `mu2` the third decimal
   no longer moves, which is the usual picture.

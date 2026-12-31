@@ -42,7 +42,7 @@ call each one is in the [user guide](guide.md); arguments and results are in the
 |---|---|---|
 | [`split_half()`](reference.md#split_half) | The Spearman–Brown and Flanagan–Rulon coefficients of a split | psych, base R |
 | [`guttman_lambda()`](reference.md#guttman_lambda) | Guttman's λ1–λ6, the best, worst and average split-half coefficient, and psych's λ5′ | psych |
-| [`tenberge_mu()`](reference.md#tenberge_mu) | ten Berge and Zegers' series of lower bounds μ0 ≤ μ1 ≤ μ2 ≤ …, which starts at alpha and λ2 | psych |
+| [`ten_berge_mu()`](reference.md#ten_berge_mu) | ten Berge and Zegers' series of lower bounds μ0 ≤ μ1 ≤ μ2 ≤ …, which starts at alpha and λ2 | psych |
 | [`greatest_lower_bound()`](reference.md#greatest_lower_bound) | The greatest lower bound to reliability: a semidefinite programme, solved with a proven bound on the numerical error | psych `glb.algebraic()` (Rcsdp), base R |
 | [`revelle_beta()`](reference.md#revelle_beta) | Revelle's beta, the worst split-half over splits of any sizes: exact up to 24 items, the HC-SVD search beyond | blox |
 | [`reliability_standard_errors()`](reference.md#reliability_standard_errors) | Distribution-free standard errors and Wald intervals of λ1, λ2, alpha and the Spearman–Brown coefficient, and of each item's item–rest correlation and alpha if deleted (van der Ark, 2025) | the R code of van der Ark (2025), lavaan |
