@@ -8,7 +8,7 @@ EFAtools fit indices (CAF, :math:`\chi^2`, CFI, RMSEA) and the Hull selection ru
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from scipy.optimize import minimize
@@ -22,9 +22,11 @@ __all__ = [
     "hull_select",
     "is_stationary",
     "kmo",
+    "projected_gradient",
 ]
 
 UNIQUENESS_FLOOR = 0.005
+STATIONARITY_TOL = 1e-5
 
 
 @dataclass(frozen=True)
@@ -94,23 +96,51 @@ def smc(corr: np.ndarray) -> np.ndarray:
     return np.clip(1.0 - 1.0 / np.diag(np.linalg.inv(corr)), 0.0, 1.0)
 
 
+def _bounds(corr: np.ndarray) -> tuple[float, float]:
+    r"""Bounds of the uniquenesses: :math:`[0.005,\max(1,\max_i\mathrm{SMC}_i)]`."""
+    return UNIQUENESS_FLOOR, max(1.0, float(np.max(smc(corr))))
+
+
+def projected_gradient(psi: np.ndarray, corr: np.ndarray, k: int, method: str) -> np.ndarray:
+    r"""Projected gradient of the objective at the uniquenesses ``psi``.
+
+    .. math::
+        g^P_i=\psi_i-\min\{\max(\psi_i-g_i,\ l),\ u\},\qquad g=\partial F/\partial\psi,
+
+    with the bounds :math:`[l,u]` of :func:`fit_factors`. It equals the gradient at a
+    uniqueness inside the bounds and is zero at one on a bound whose gradient points out of the
+    feasible region, so :math:`g^P=0` is the first-order (Karush-Kuhn-Tucker) condition of the
+    bounded problem. It is the quantity L-BFGS-B itself tests (Byrd, Lu, Nocedal & Zhu, 1995).
+    """
+    fun = _uls_objective if method == "uls" else _ml_objective
+    _, grad = fun(psi, corr, k)
+    lower, upper = _bounds(corr)
+    out: np.ndarray = psi - np.clip(psi - grad, lower, upper)
+    return out
+
+
 def fit_factors(corr: np.ndarray, k: int, method: str) -> FactorSolution:
     r"""Fit ``k`` factors by ULS or ML, starting at :math:`\psi_i=1-\mathrm{SMC}_i`.
 
     Uniquenesses are bounded to :math:`[0.005,\max(1,\mathrm{SMC})]` as in psych and EFAtools.
     Columns are signed so that their sums are non-negative.
+
+    ``converged`` is decided at the returned point and not from the optimizer's message: it is
+    true when :math:`\max_i\lvert g^P_i\rvert\le 10^{-5}` (:func:`projected_gradient`,
+    :func:`is_stationary`). L-BFGS-B often ends with an abnormal line search at a point that
+    is a minimum to rounding error, and occasionally reports success away from one.
     """
     start_smc = smc(corr)
     start = 1.0 - start_smc
-    upper = max(1.0, float(np.max(start_smc)))
+    lower, upper = _bounds(corr)
     fun = _uls_objective if method == "uls" else _ml_objective
     res = minimize(
         fun,
-        np.clip(start, UNIQUENESS_FLOOR, upper),
+        np.clip(start, lower, upper),
         args=(corr, k),
         jac=True,
         method="L-BFGS-B",
-        bounds=[(UNIQUENESS_FLOOR, upper)] * corr.shape[0],
+        bounds=[(lower, upper)] * corr.shape[0],
         options={"ftol": 1e-15, "gtol": 1e-11, "maxiter": 10000, "maxcor": 30},
     )
     psi = np.asarray(res.x, dtype=np.float64)
@@ -120,28 +150,30 @@ def fit_factors(corr: np.ndarray, k: int, method: str) -> FactorSolution:
     else:
         loadings = _ml_loadings(psi, corr, k)
     signs = np.where(loadings.sum(axis=0) < 0, -1.0, 1.0)
-    return FactorSolution(
+    solution = FactorSolution(
         loadings=loadings * signs,
         uniquenesses=psi,
         objective=float(res.fun),
-        converged=bool(res.success),
+        converged=False,
         n_iter=int(res.nit),
     )
+    return replace(solution, converged=is_stationary(solution, corr, method))
 
 
 def is_stationary(solution: FactorSolution, corr: np.ndarray, method: str) -> bool:
-    r"""Whether the gradient of the objective vanishes at ``solution`` (within :math:`10^{-8}`).
+    r"""Whether ``solution`` satisfies the first-order conditions of the bounded problem.
 
-    L-BFGS-B sometimes reports an abnormal line search at a point that is a minimum to rounding
-    error. A uniqueness at a bound may keep a gradient that points out of the feasible region.
+    True when :math:`\max_i\lvert g^P_i\rvert\le 10^{-5}` with :math:`g^P` the projected
+    gradient (:func:`projected_gradient`): the gradient vanishes at every uniqueness inside the
+    bounds, and a uniqueness on a bound (a Heywood case) may keep a gradient that points out of
+    the feasible region. The tolerance is far above what rounding leaves at a minimum (the line
+    search works on function values, which resolve the gradient to about
+    :math:`\sqrt{\varepsilon}\approx 10^{-8}`; up to :math:`3\times10^{-6}` was seen for
+    ill-conditioned matrices) and far below what an unfinished run leaves (DESIGN.md §5).
     """
-    psi = solution.uniquenesses
     k = solution.loadings.shape[1]
-    fun = _uls_objective if method == "uls" else _ml_objective
-    _, grad = fun(psi, corr, k)
-    upper = max(1.0, float(np.max(smc(corr))))
-    free = ~(((psi <= UNIQUENESS_FLOOR) & (grad > 0)) | ((psi >= upper) & (grad < 0)))
-    return bool(np.all(np.abs(grad[free]) < 1e-8))
+    grad = projected_gradient(solution.uniquenesses, corr, k, method)
+    return bool(np.all(np.abs(grad) <= STATIONARITY_TOL))
 
 
 def kmo(corr: np.ndarray) -> float:

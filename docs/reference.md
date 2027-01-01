@@ -184,7 +184,14 @@ $1 - \mathrm{SMC}$ within $[0.005, \max(1, \mathrm{SMC})]$, as psych's `fa(rotat
 EFAtools' `EFA(rotation = "none")`. With `n_obs` (default for a `PolychoricResult`: its smallest
 pairwise $n$) the fit includes the Bartlett-corrected $\chi^2$, its $p$-value, CFI and RMSEA; CAF
 and $df$ are always reported. Warns `HeywoodWarning` when a uniqueness reaches its bound and
-`ConvergenceWarning` when the optimizer stops early.
+`ConvergenceWarning` when the solution is not a minimum.
+
+`converged` says whether the returned uniquenesses are a minimum of the bounded problem: the
+gradient of the objective is zero (to $10^{-5}$) at every uniqueness inside the bounds, and a
+uniqueness on a bound may keep a gradient that points outwards, so a Heywood case can be
+converged. It does not depend on the message the optimizer ended with. (In 0.1 it was the
+optimizer's own flag, which was sometimes false at a minimum and, rarely, true away from one;
+the loadings are the same.)
 
 `rotation` is `"none"` (the default: the unrotated solution, as before), `"varimax"`,
 `"quartimax"`, `"oblimin"`, `"geomin"` or `"promax"`; `normalize`, `n_starts` and `rng` are those
@@ -200,7 +207,8 @@ unrotated solution, which a rotation does not change.
 | `loadings` | DataFrame | Loadings: unrotated, with columns signed to non-negative sums, or the rotated pattern |
 | `uniquenesses`, `communalities` | Series | $\psi_i$ and $h_i^2$ |
 | `fit` | dict | `caf`, `df` and, with `n_obs`, `chi2`, `p`, `cfi`, `rmsea` |
-| `method`, `converged`, `heywood`, `objective` | | Estimator and diagnostics of the factor analysis |
+| `method`, `heywood`, `objective` | | Estimator and diagnostics of the factor analysis |
+| `converged` | bool | Whether the solution is a minimum (the projected gradient is zero to $10^{-5}$) |
 | `rotation` | str | The rotation (`"none"` without one) |
 | `rotated` | RotationResult or None | The rotation in full; `None` without one |
 | `factor_correlations`, `structure` | DataFrame | Properties: $\Phi$ (the identity when unrotated or rotated orthogonally) and the structure $L\Phi$ |

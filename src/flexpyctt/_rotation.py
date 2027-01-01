@@ -340,7 +340,7 @@ def second_order(pattern: np.ndarray, phi: np.ndarray) -> SecondOrder:
         solution = _efa.fit_factors(phi, 1, "uls")
         gamma = solution.loadings[:, 0]
         heywood = bool(np.any(solution.uniquenesses <= _efa.UNIQUENESS_FLOOR * (1 + 1e-9)))
-        converged = solution.converged or _efa.is_stationary(solution, phi, "uls")
+        converged = solution.converged
     total = float(np.sum(pattern @ gamma))
     if total < 0 or (total == 0 and gamma.sum() < 0):
         gamma = -gamma

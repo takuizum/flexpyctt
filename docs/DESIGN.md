@@ -139,6 +139,26 @@ $\operatorname{diag}(\Lambda\Lambda^\top+\Psi-R)/\psi^2$ (psych's `FAfn` / `FAgr
 signed to non-negative sums; rotations are below. A uniqueness at the floor is a Heywood case
 (`HeywoodWarning` from `efa()`). The tolerances are tighter than R's `optim()` defaults, so the
 flexpyirt objective is never above EFAtools' at its solution (checked in the tests).
+**Convergence** (issue #21): `converged` is decided at the returned point and not from the
+optimizer's message. It is true when the projected gradient
+$g^P_i=\psi_i-\min\{\max(\psi_i-g_i,\,l),\,u\}$ ($g=\partial F/\partial\psi$, bounds $[l,u]$) has
+$\max_i\lvert g^P_i\rvert\le10^{-5}$ (`_efa.is_stationary()`): the gradient vanishes at every
+uniqueness inside the bounds, and one on a bound may keep a gradient that points out of the
+feasible region, so a Heywood case is converged when these (Karush–Kuhn–Tucker) conditions hold.
+Until 0.1 the flag was SciPy's `success`, which was wrong both ways. L-BFGS-B searches along a line
+on function values, which resolve the gradient to about $\sqrt{\varepsilon}\approx10^{-8}$, and
+with `ftol=1e-15` it often ends with `ABNORMAL` at the minimum: in 4,906 solutions of simulated
+matrices (5–40 items, ULS and ML) 193 were reported as failures, every one with
+$\max\lvert g^P\rvert\le3\times10^{-6}$ and no restart lowering the objective by more than
+$3\times10^{-9}$. Five were reported as successes ("relative reduction of F") with
+$\max\lvert g^P\rvert$ between $10^{-3}$ and $10^{-2}$, all with few degrees of freedom; a restart
+lowers their objective, so they are now `converged=False` with a `ConvergenceWarning`. The
+tolerance $10^{-5}$ lies between the two groups (runs cut short after 5 or 15 iterations are
+above it whenever a restart moves the objective by more than $3\times10^{-9}$). The fix changes
+the flag and the warnings only: loadings, uniquenesses, objective and the iteration count are
+bit-identical. `coefficient_omega()`, `hull()` (its `converged` column), `schmid_leiman()` and
+`hierarchical_omega()` take the flag from the same function. Restarting a run that stopped short
+would change loadings and is not done.
 **Fit indices** (EFAtools' `.gof`): CAF $=1-$KMO of the residual matrix with unit diagonal;
 $\chi^2$ with Bartlett's multiplier $N-1-(2p+5)/6-2k/3$ and its $p$; CFI and RMSEA from the
 uncorrected $F(N-1)$ and the null $-\log|R|(N-1)$, $df_0=p(p-1)/2$; $df=((p-k)^2-(p+k))/2$.
@@ -1853,9 +1873,8 @@ $\phi_{12}\phi_{13}/\phi_{23}$ is about 1 or more), a `HeywoodWarning` is given 
 what psych returns. The bounded solution is reported, not NaN: the coefficients remain defined,
 and the flag says they rest on a boundary solution. At the bound psych and flexpyctt minimize
 different functions (psych's minres leaves the diagonal residuals out, §5), so they agree to
-about $10^{-3}$ only (V71). L-BFGS-B sometimes reports an abnormal line search at a point
-where the gradient is $10^{-10}$; `converged` is therefore also true when the gradient of the
-objective is below $10^{-8}$ (`_efa.is_stationary()`; `efa()` itself is unchanged).
+about $10^{-3}$ only (V71). `converged` of each factor analysis is decided from the projected
+gradient at the solution, not from the message of L-BFGS-B (§5, "Convergence").
 (6) *Items with a negative general loading* are reversed, $s_j=\operatorname{sign}(g_j)$ ($+1$
 for 0), as `coefficient_omega()` does and psych's default `flip = TRUE`: a `FlexpycttWarning`
 names them, `reversed_items` lists them, and the tables keep the loadings of the items as

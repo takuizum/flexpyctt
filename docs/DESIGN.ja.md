@@ -113,7 +113,23 @@ $\sqrt{\max(\lambda,0)}$ でスケールしたもので、勾配は $\operatorna
 集約した不一致度で、勾配は $\operatorname{diag}(\Lambda\Lambda^\top+\Psi-R)/\psi^2$（psych の `FAfn` / `FAgr`）。
 列は和が非負になるよう符号をそろえる。回転は下に書く。独自性が下限にあれば Heywood ケース（`efa()` は
 `HeywoodWarning`）。許容誤差は R の `optim()` の既定より厳しいので、flexpyirt の目的関数値は EFAtools の解での値を
-上回らない（テストで確認）。**適合度**（EFAtools の `.gof`）: CAF $=1-$（対角を 1 にした残差行列の KMO）。
+上回らない（テストで確認）。
+**収束**（issue #21）: `converged` は最適化のメッセージではなく、返された点で決める。射影勾配
+$g^P_i=\psi_i-\min\{\max(\psi_i-g_i,\,l),\,u\}$（$g=\partial F/\partial\psi$、境界 $[l,u]$）が
+$\max_i\lvert g^P_i\rvert\le10^{-5}$ なら真にする（`_efa.is_stationary()`）。境界の内側の独自性では勾配が 0 で、
+境界上の独自性には実行可能領域の外を向く勾配が残ってよい。つまり Heywood ケースでも、この
+（Karush–Kuhn–Tucker の）条件を満たせば収束である。0.1 まではフラグが SciPy の `success` で、両方向に誤っていた。
+L-BFGS-B の直線探索は関数値を見るので、勾配は $\sqrt{\varepsilon}\approx10^{-8}$ 程度までしか分解できず、
+`ftol=1e-15` では最小点で `ABNORMAL` で終わることが多い。シミュレーションした行列（5〜40 項目、ULS と ML）の
+4,906 個の解のうち 193 個が失敗と報告されたが、どれも $\max\lvert g^P\rvert\le3\times10^{-6}$ で、再出発しても
+目的関数は $3\times10^{-9}$ より大きくは下がらなかった。逆に 5 個は成功（「F の相対的な減少」）と報告されながら
+$\max\lvert g^P\rvert$ が $10^{-3}$〜$10^{-2}$ で（どれも自由度が小さい）、再出発すると目的関数が下がる。これらは
+`converged=False` になり、`ConvergenceWarning` が出るようになる。許容誤差 $10^{-5}$ は 2 つの群の間にある（5 回または
+15 回の反復で打ち切った解は、再出発で目的関数が $3\times10^{-9}$ より大きく動くなら、必ずこれを上回る）。この修正で
+変わるのはフラグと警告だけで、負荷量、独自性、目的関数値、反復回数はビット単位で同じである。
+`coefficient_omega()`、`hull()`（表の `converged` 列）、`schmid_leiman()`、`hierarchical_omega()` も同じ関数から
+フラグを得る。途中で止まった解を再出発させると負荷量が変わるので、それはしない。
+**適合度**（EFAtools の `.gof`）: CAF $=1-$（対角を 1 にした残差行列の KMO）。
 $\chi^2$ は Bartlett の乗数 $N-1-(2p+5)/6-2k/3$ を使い、その $p$ 値も求める。CFI と RMSEA は補正しない
 $F(N-1)$ と独立モデルの $-\log|R|(N-1)$（$df_0=p(p-1)/2$）から求める。$df=((p-k)^2-(p+k))/2$。
 **Hull**（EFAtools の `HULL` / `.hull_calc`）: $k=0..J$ の行で、適合度は CAF、CFI、$1-$RMSEA のいずれか
@@ -1453,8 +1469,7 @@ $\omega_t$ は `coefficient_omega().omega` に等しく、$\omega_h=(\sum_j|\lam
 なりうる。そのときは $1-\gamma_r^2$ を 0 とみなし、その因子には群負荷が残らない（psych が返すものと同じ）。NaN には
 せず、境界の解をそのまま報告する。係数は定義されたままで、境界の解に基づくことはフラグでわかる。境界では psych と
 flexpyctt が最小化する関数が違う（psych の minres は対角の残差を除く。§5）ので、一致は $10^{-3}$ 程度にとどまる
-（V71）。L-BFGS-B は、勾配が $10^{-10}$ の点で直線探索の異常終了を報告することがある。そのため、目的関数の勾配が
-$10^{-8}$ 未満なら `converged` を真にする（`_efa.is_stationary()`。`efa()` そのものは変えない）。(6) *一般因子への
+（V71）。各因子分析の `converged` は、L-BFGS-B のメッセージではなく、解での射影勾配から決める（§5「収束」）。(6) *一般因子への
 負荷が負の項目*は反転する: $s_j=\operatorname{sign}(g_j)$（0 なら $+1$）。`coefficient_omega()` と同じで、psych の
 既定 `flip = TRUE` にあたる。`FlexpycttWarning` で項目名を知らせ、`reversed_items` に並べ、表の負荷は採点されたままの
 項目のものにする（psych は反転後の負荷を出し、項目名に `-` をつける）。§5 のどの基準も負荷行列の行の符号を変えても
