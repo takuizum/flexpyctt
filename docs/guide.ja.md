@@ -94,6 +94,45 @@ print(efa(pc, n_factors=1).loadings.head(3).round(3))
   flexpyirt でモデルを推定し、局所依存の統計量、`FitResult.m2()`、`FitResult.item_fit()` を使う
   （[flexpyirt のユーザーガイド](https://takuizum.github.io/flexpyirt/ja/guide/)）。
 
+### 回転した負荷量
+
+複数因子の回転しない解は読みにくい。第 1 因子がすべての項目に共通するものを取り、残りは対比になる。回転は、同じ解を
+適合を変えずに単純構造（各項目が少数の因子にだけ負荷する形）へ向ける。ここでのデータは連続の 9 項目で、3 項目ずつの
+3 つの群に分かれ、全体に一般因子がある。
+
+```python
+from flexpyctt import factor_rotation
+
+scale_rng = np.random.default_rng(7)
+general = scale_rng.normal(size=(1000, 1))
+group = np.repeat(scale_rng.normal(size=(1000, 3)), 3, axis=1)
+noise = scale_rng.normal(size=(1000, 9))
+scale = pd.DataFrame(
+    0.6 * general + 0.5 * group + 0.6 * noise, columns=[f"s{j}" for j in range(1, 10)]
+)
+
+solution = efa(scale.corr(), n_factors=3, rotation="oblimin")
+print(solution.loadings.round(2))
+print(solution.factor_correlations.round(2))
+unrotated = efa(scale.corr(), n_factors=3)
+varimax = factor_rotation(unrotated.loadings, method="varimax")
+print(varimax.loadings.round(2).head(3), varimax.converged)
+```
+
+- `efa(..., rotation=...)` で解を回転する。`rotation` を与えなければ回転しない解になる。`"oblimin"` では、項目の
+  3 つの群が因子 1 つずつに分かれる。`s1`〜`s3` は 1 つの因子に 0.75〜0.80 で負荷し、ほかの因子への負荷は絶対値で
+  0.07 以下である。
+- 斜交回転（`"oblimin"`、`"geomin"`、`"promax"`）は因子間の相関を許す。このとき `loadings` はパターン（項目の中での
+  因子の重み）、`factor_correlations` は因子間相関（ここでは約 0.55。一般因子が現れている）、`structure` は項目と
+  因子の相関である。直交回転（`"varimax"`、`"quartimax"`）は因子を無相関のままにするので、項目に共通するものは
+  負荷量に入るしかない。varimax では `s1` は自分の因子に 0.73、ほかの 2 つに約 0.2 で負荷する。
+- `factor_rotation()` は任意の負荷行列を回転し、方法ごとのオプション（oblimin の `gamma`、geomin の `epsilon`、
+  promax の `power`）をもつ。回転の基準には局所解が複数あることがあり、geomin や因子の多いときに起こりやすい。
+  `n_starts=20, rng=0` とすると乱数の出発点も試し、いちばんよい解を残す。`converged` を確かめる。
+- Kaiser の正規化は、どの方法でも既定では行わない（`normalize=True` で行う）。これは GPArotation の既定と同じだが、
+  `stats::varimax()` や、varimax と promax での psych の `fa()` の既定とは違う。因子の順序と符号は約束で決めて
+  ある（負荷量の二乗和の大きい順、和が非負）ので、ほかのソフトウェアとは因子を対応させてから比べる。
+
 ## 4. DETECT と DIMTEST
 
 DETECT（Zhang & Stout, 1999）は、総得点（または残りの得点）が同じ回答者の中での項目ペアの共分散を見る。本質的に
@@ -231,6 +270,43 @@ print(round(worst.beta, 3), worst.split, worst.exhaustive)
   相関の絶対値をとるので逆転項目を採点し直さなくてよい。24 項目まではすべての分け方を調べるので β は厳密である
   （`exhaustive` が `True`）。それを超えると Bauer (2026) の HC-SVD の探索を使い、値は β の上界になる（たいていは
   β に等しいか近い）。
+
+### 階層的オメガ
+
+α や上の下界は、合計得点がどれだけ信頼できるかを表すが、それが 1 つのものを測っているかは表さない。項目が群を
+作っていると、信頼できる分散の一部は群因子のものになる。階層的オメガはこの 2 つを分ける。
+
+```python
+from flexpyctt import hierarchical_omega, schmid_leiman
+
+hier = hierarchical_omega(scale, n_factors=3)
+print(round(hier.omega_hierarchical, 3), round(hier.omega_total, 3))
+print(round(coefficient_alpha(scale).alpha, 3), round(hier.explained_common_variance, 3))
+print(hier.table.round(2).head(4))
+print(hier.group.round(3))
+transformed = schmid_leiman(solution.loadings, factor_correlations=solution.factor_correlations)
+print(transformed.second_order_loadings.round(3))
+```
+
+- `hierarchical_omega()` は、`n_factors` 個の因子を当てはめて斜交回転し、因子間相関に一般因子を 1 つ当てはめる。
+  そして Schmid–Leiman 変換で、各項目に、一般因子への負荷量（`general`）と、一般因子とも互いにも無相関な群因子への
+  負荷量を与える（`table`）。
+- `omega_total` は、合計得点の分散のうち、すべての共通因子による割合で、因子モデルのもとでの合計得点の信頼性に
+  あたる。`omega_hierarchical` は、一般因子だけによる割合である。ここでは 0.910 と 0.712 で、α は 0.862 である。
+  合計得点は信頼でき、分散の約 71% は 9 項目すべてに共通するものから来て、約 20% は 3 つの群の信頼できる分散である。
+  α はどちらの代わりにもならない。下界なので信頼性より小さく、群因子も数えるので $\omega_h$ より大きい。
+- `explained_common_variance`（0.549）は、項目の共通分散のうち一般因子の割合である。`group` は、群因子ごとの項目に
+  ついて同じ係数を示す。3 項目の下位尺度の `omega_total` は約 0.83 で、そのうち 0.46 が一般因子、0.37 がその
+  群因子による。
+- $\omega_h$ が高ければ、合計得点 1 つで報告することが支持される。$\omega_h$ が低く $\omega_t$ が高ければ、情報の
+  多くは下位尺度の得点にある。$\omega_h$ は信頼性の下界ではない。また、係数は因子の数と回転によって変わる。因子の
+  数は 3 節の道具で決め、別の回転（`rotation="geomin"`）や複数の出発点（`n_starts`）でも結論が変わらないかを見る。
+- 群因子が 3 つ以上あれば一般因子が識別される。2 つのときは、2 次の負荷量を等しくおいたことを警告で知らせる。
+  1 つのときは、`omega_total` は `coefficient_omega()` になる。一般因子への負荷量が負の項目は、和の中で反転し、
+  `reversed_items` に挙げる。順序尺度や 0 / 1 の項目では、`correlation="polychoric"` でポリコリック相関行列を使う。
+  このときの係数は、背後にある連続の項目についてのものである。
+- `schmid_leiman()` は変換だけを行う。任意の斜交解のパターンと因子間相関を与える。`second_order_loadings` は、
+  3 つの因子の一般因子への負荷量である（ここではそれぞれ約 0.74）。
 
 ### 標準誤差とベイズ推定
 

@@ -19,7 +19,9 @@ flexpyctt のすべての関数を主題ごとに並べ、結果を数値で照�
 | [`parallel_analysis()`](reference.ja.md#parallel_analysis) | 平行分析。ポリコリックまたは Pearson 相関、PCA または SMC の固有値、並べ替えまたは正規乱数の参照データ、分位点または平均の規則 | EFAtools |
 | [`velicer_map()`](reference.ja.md#velicer_map) | Velicer の最小平均偏相関（MAP）。原法と改訂版 | psych、EFA.dimensions |
 | [`empirical_kaiser()`](reference.ja.md#empirical_kaiser) | 経験的カイザー基準（EKC） | EFAtools |
-| [`efa()`](reference.ja.md#efa) | 回転なしの探索的因子分析（ULS または ML）と適合度指標 | psych、EFAtools |
+| [`efa()`](reference.ja.md#efa) | 探索的因子分析（ULS または ML）と適合度指標。回転なし、または varimax、quartimax、oblimin、geomin、promax で回転 | psych、EFAtools、GPArotation |
+| [`factor_rotation()`](reference.ja.md#factor_rotation) | 任意の負荷行列の回転: varimax、quartimax、oblimin、geomin（勾配射影法）と promax。Kaiser の正規化と乱数の出発点。パターン、構造、因子間相関 | GPArotation、`stats::varimax`、psych、base R |
+| [`schmid_leiman()`](reference.ja.md#schmid_leiman) | 斜交解の Schmid–Leiman 変換: 一般因子と群因子への負荷 | psych |
 | [`hull()`](reference.ja.md#hull) | Hull 法（CAF、CFI、RMSEA） | EFAtools |
 | [`comparison_data()`](reference.ja.md#comparison_data) | 比較データ法（Ruscio & Roche, 2012） | EFAtools |
 | [`detect()`](reference.ja.md#detect)、[`exploratory_detect()`](reference.ja.md#exploratory_detect) | 与えた分割の条件付き共分散と DETECT・ASSI・RATIO の指標。DETECT を最大にする分割と、その交差検証 | sirt |
@@ -46,6 +48,7 @@ flexpyctt のすべての関数を主題ごとに並べ、結果を数値で照�
 | [`revelle_beta()`](reference.ja.md#revelle_beta) | Revelle の β。項目数を問わない分け方での最悪の折半係数。24 項目までは厳密、それを超えると HC-SVD の探索 | blox |
 | [`reliability_standard_errors()`](reference.ja.md#reliability_standard_errors) | λ1、λ2、α、Spearman–Brown の係数と、項目ごとの項目–残り相関・項目を除いたときの α の、分布によらない標準誤差と Wald の信頼区間（van der Ark, 2025） | van der Ark (2025) の R コード、lavaan |
 | [`bayesian_reliability()`](reference.ja.md#bayesian_reliability) | α、λ2、λ6、ω のベイズ推定（Pfadt et al., 2022）。事後平均、信用区間、事後標本。R-hat と有効標本サイズ付き | Bayesrel、coda、base R、Pfadt et al. (2022) に印刷された数値 |
+| [`hierarchical_omega()`](reference.ja.md#hierarchical_omega) | Schmid–Leiman 解による階層的 ω（合計得点の分散のうち一般因子による割合）と、複数因子のモデルの ω total。群因子ごとの同じ係数。説明された共通分散 | psych、GPArotation、lavaan |
 
 ## 条件付き測定標準誤差
 

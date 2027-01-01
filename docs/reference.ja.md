@@ -14,9 +14,9 @@ flexpyctt の公開 API（`from flexpyctt import ...` で使えるものすべ�
 `score_responses`、`item_analysis`、`distractor_analysis` は DataFrame を返す。
 
 - **相関**: [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult)
-- **次元数**: [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult)
+- **次元数**: [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`factor_rotation`](#factor_rotation), [`RotationResult`](#rotationresult), [`schmid_leiman`](#schmid_leiman), [`SchmidLeimanResult`](#schmidleimanresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult)
 - **古典的項目分析**: [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`distractor_analysis`](#distractor_analysis)
-- **信頼性**: [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`ten_berge_mu`](#ten_berge_mu), [`TenBergeMuResult`](#tenbergemuresult), [`greatest_lower_bound`](#greatest_lower_bound), [`GreatestLowerBoundResult`](#greatestlowerboundresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`bayesian_reliability`](#bayesian_reliability), [`BayesianReliabilityResult`](#bayesianreliabilityresult), [`BayesianReliabilityPrior`](#bayesianreliabilityprior)
+- **信頼性**: [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`ten_berge_mu`](#ten_berge_mu), [`TenBergeMuResult`](#tenbergemuresult), [`greatest_lower_bound`](#greatest_lower_bound), [`GreatestLowerBoundResult`](#greatestlowerboundresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`bayesian_reliability`](#bayesian_reliability), [`BayesianReliabilityResult`](#bayesianreliabilityresult), [`BayesianReliabilityPrior`](#bayesianreliabilityprior), [`hierarchical_omega`](#hierarchical_omega), [`HierarchicalOmegaResult`](#hierarchicalomegaresult)
 - **条件付き測定標準誤差**: [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult)
 - **観測得点による特異項目機能（DIF）**: [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`ordinal_logistic_dif`](#ordinal_logistic_dif), [`standardization_dif`](#standardization_dif), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`DIFResult`](#difresult), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult)
 - **例外と警告**: [`flexpyctt.errors`](#flexpyctterrors)
@@ -161,23 +161,109 @@ $\max\{(1+\sqrt{p/n})^2 (p-\sum_{i<j}\lambda_i)/(p-j+1),\ 1\}$ と比べる。`c
 ### `efa`
 
 ```text
-efa(correlation, *, n_factors, method="uls", n_obs=None) -> EFAResult
+efa(correlation, *, n_factors, method="uls", n_obs=None, rotation="none",
+    normalize=False, n_starts=1, rng=None) -> EFAResult
 ```
 
-相関行列（DataFrame、配列、`PolychoricResult`）の回転しない探索的因子分析。ULS（minres。Harman & Jones, 1966）または
+相関行列（DataFrame、配列、`PolychoricResult`）の探索的因子分析。ULS（minres。Harman & Jones, 1966）または
 ML（Jöreskog, 1967）で、独自性を $1 - \mathrm{SMC}$ から $[0.005, \max(1, \mathrm{SMC})]$ の範囲で最小化する。psych の
 `fa(rotate = "none")`、EFAtools の `EFA(rotation = "none")` と同じ。`n_obs`（`PolychoricResult` ならペアごとの $n$ の
 最小値が既定）を与えると、適合度に Bartlett の補正をした $\chi^2$、その $p$ 値、CFI、RMSEA が加わる。CAF と $df$ は
 常に報告する。独自性が境界に達すると `HeywoodWarning`、最適化が途中で止まると `ConvergenceWarning` を出す。
 
+`rotation` は `"none"`（既定。これまでと同じ回転しない解）、`"varimax"`、`"quartimax"`、`"oblimin"`、`"geomin"`、
+`"promax"` のどれか。`normalize`、`n_starts`、`rng` は [`factor_rotation`](#factor_rotation) のもので、回転はこの関数が
+ほかのオプションを既定のままにして行う。このとき `loadings` は回転後のパターンで、`rotated` に
+[`RotationResult`](#rotationresult) の全体が入る。独自性、共通性、適合度は回転しない解のもので、回転しても変わらない。
+
 ### `EFAResult`
 
 | 属性 | 型 | 説明 |
 |---|---|---|
-| `loadings` | DataFrame | 回転しない負荷量（列の和が非負になるよう符号をそろえる） |
+| `loadings` | DataFrame | 負荷量。回転しない解（列の和が非負になる向き）、または回転後のパターン |
 | `uniquenesses`, `communalities` | Series | $\psi_i$ と $h_i^2$ |
-| `fit` | dict | `caf`、`df`、`n_obs` があれば `chi2`、`p`、`cfi`、`rmsea` |
-| `method`, `converged`, `heywood`, `objective` | | 推定法と診断 |
+| `fit` | dict | `caf`、`df`。`n_obs` があれば `chi2`、`p`、`cfi`、`rmsea` も |
+| `method`, `converged`, `heywood`, `objective` | | 因子分析の推定法と診断 |
+| `rotation` | str | 回転（回転しなければ `"none"`） |
+| `rotated` | RotationResult または None | 回転の結果の全体。回転しなければ `None` |
+| `factor_correlations`, `structure` | DataFrame | プロパティ。$\Phi$（回転しないとき、直交回転のときは単位行列）と構造 $L\Phi$ |
+
+### `factor_rotation`
+
+```text
+factor_rotation(loadings, *, method="oblimin", normalize=False, gamma=0.0,
+                epsilon=0.01, power=4.0, n_starts=1, rng=None,
+                max_iter=10000, tol=1e-10) -> RotationResult
+```
+
+負荷行列 $A$（項目 × 因子。たとえば `efa(...).loadings`）を単純構造に向けて回転する。回転行列 $M$ から、パターン
+$L=AM$、因子間相関 $\Phi=(M^\top M)^{-1}$、構造 $L\Phi$ が決まる。$L\Phi L^\top=AA^\top$ なので、因子モデルの
+適合は変わらない。`method`:
+
+| `method` | 種類 | 最小化する基準 |
+|---|---|---|
+| `"varimax"` | 直交 | $-\tfrac14\sum_r\sum_i(l_{ir}^2-\overline{l^2_{\cdot r}})^2$（Kaiser, 1958） |
+| `"quartimax"` | 直交 | $-\tfrac14\sum_{i,r}l_{ir}^4$ |
+| `"oblimin"` | 斜交 | $\tfrac14\sum_{r\ne s}\bigl(\sum_i l_{ir}^2l_{is}^2-\tfrac{\gamma}{p}\sum_i l_{ir}^2\sum_i l_{is}^2\bigr)$。`gamma=0`（既定）は quartimin |
+| `"geomin"` | 斜交 | $\sum_i\bigl(\prod_r(l_{ir}^2+\epsilon)\bigr)^{1/k}$。`epsilon` の既定は 0.01 |
+| `"promax"` | 斜交 | なし。varimax で $V$ を求め、目標 $V\circ\lvert V\rvert^{m-1}$（$m$ = `power`）に最小二乗で合わせる（Hendrickson & White, 1964） |
+
+4 つの基準は、射影した勾配が `tol` を下回るまで、勾配射影法（Jennrich, 2001, 2002; Bernaards & Jennrich, 2005）で
+最小化する。GPArotation の `Varimax()`、`quartimax()`、`oblimin(gam = )`、`geominQ(delta = )` と同じ。promax は
+psych の `Promax()` と同じ。
+
+- `normalize=True` は Kaiser の正規化を行う。各行を共通性の平方根で割った負荷行列で回転を求め、それをもとの
+  負荷行列に当てる。既定はどの方法でも `False`。R の既定は関数によって違う。`stats::varimax()` と psych の
+  `fa(rotate = "varimax")` は正規化し、GPArotation はしない。promax で `normalize=True` にすると psych の
+  `kaiser(rotate = "Promax")` になり、これは psych の `fa()` の `rotate = "promax"` である。`stats::promax()` は
+  varimax の段階でだけ正規化するので、どちらの設定でも再現しない。
+- 回転の基準には局所解がある。最初の出発点は与えられた負荷行列そのものなので、既定の `n_starts=1` の結果は
+  乱数によらない。`n_starts` を 2 以上にすると、残りの出発点は乱数の直交行列（`rng`）になり、基準がいちばん小さい
+  解を残す。psych の `fa()` は、既定で 20 個の乱数の出発点の最良解をとる。
+- 回転後の因子の順序と符号は任意である。各因子は負荷量の和が非負になる向きにし、負荷量の二乗和の大きい順に並べて
+  `F1`、`F2`、… と名づける。
+- 1 因子では回転するものがない。回転が `max_iter` 回のうちに収束しなければ `ConvergenceWarning` を出す。
+
+### `RotationResult`
+
+| 属性 | 型 | 説明 |
+|---|---|---|
+| `loadings` | DataFrame | パターン $L$（項目 × 因子） |
+| `factor_correlations` | DataFrame | $\Phi$。直交回転では単位行列 |
+| `structure` | DataFrame | $L\Phi$。項目と因子の相関 |
+| `rotation_matrix` | DataFrame | $M$。$L=AM$ |
+| `criterion` | float | 解での基準の値（`normalize=True` なら正規化した負荷行列での値。promax では varimax の段階の値） |
+| `converged`, `n_iter` | bool, int | 残した出発点でのもの |
+| `method`, `normalize`, `n_starts` | | 与えたとおり |
+| `n_items`, `n_factors` | int | 負荷行列の大きさ |
+
+### `schmid_leiman`
+
+```text
+schmid_leiman(loadings, *, factor_correlations) -> SchmidLeimanResult
+```
+
+斜交解の Schmid–Leiman 変換（Schmid & Leiman, 1957）。パターン $F$（`loadings`）と因子間相関 $\Phi$ を与える。
+たとえば `efa(..., rotation="oblimin")` の `loadings` と `factor_correlations`。$\Phi$ に 2 次の一般因子を 1 つ当てはめ
+（ULS。負荷量 $\boldsymbol\gamma$）、項目に、その一般因子への負荷と、互いに無相関な群因子への負荷を与える。
+$\mathbf g=F\boldsymbol\gamma$、$F^*=F\operatorname{diag}(\sqrt{1-\gamma_r^2})$。psych の `schmid()` と同じ。
+
+- 3 因子では 2 次のモデルがちょうど識別される。2 因子では識別されないので、2 つの 2 次の負荷量の絶対値を等しく
+  $\sqrt{\lvert\phi_{12}\rvert}$ とおき（psych の `option = "equal"`）、`FlexpycttWarning` を出す。1 因子では、その因子が
+  一般因子になる。
+- 一般因子の符号は、その負荷量の和が非負になるように決める。
+- 因子が無相関なら一般因子はなく、その負荷量は 0 になる。
+- 2 次の解が境界にあるとき（一般因子で完全に説明される 1 次因子がある。その群負荷は 0 になる）は
+  `HeywoodWarning` を出す。
+
+### `SchmidLeimanResult`
+
+| 属性 | 型 | 説明 |
+|---|---|---|
+| `table` | DataFrame | 項目ごとに、`general`、群因子ごとの列（`loadings` の列の名前）、1 次の解の `communality` と `uniqueness`、`general_share`（$g_j^2$ を共通性で割ったもの） |
+| `second_order_loadings` | Series | $\boldsymbol\gamma$。1 次因子の一般因子への負荷量 |
+| `heywood`, `converged` | bool | 2 次の因子分析のもの |
+| `n_items`, `n_factors` | int | 負荷行列の大きさ |
 
 ### `hull`
 
@@ -369,7 +455,8 @@ $s_j=\operatorname{sign}(\lambda_j)$ として $\omega_t=1-\sum_j(1-\lambda_j^2)
 `omega(nfactors = 1)$omega.tot` と同じ。つまり負の負荷量の項目は反転する（`FlexpycttWarning` を出し、
 `reversed_items` に挙げる）。採点したままの合計の ω が欲しいときは、先にその項目を逆転採点するか除く。`correlation` は `"pearson"`（ペアワイズ）か
 `"polychoric"`（既定の設定の [`polychoric`](#polychoric)）。正定値でない行列は平滑化し、
-`NotPositiveDefiniteWarning` を出す。3 項目以上。階層 ω は提供しない。
+`NotPositiveDefiniteWarning` を出す。3 項目以上。階層的 ω と、複数因子のモデルの
+ω total は [`hierarchical_omega`](#hierarchical_omega) にある。
 
 ### `OmegaResult`
 
@@ -778,6 +865,61 @@ BayesianReliabilityPrior(covariance_scale=1e-10, covariance_df=None, mean=0.0,
 | `factor_scale`, `factor_df` | $R_0$, $p_0$ | 因子分散の逆ウィシャート事前分布（既定値は $k$ と $k + 2$） |
 | `residual_shape`, `residual_rate` | $\alpha_0$, $\beta_0$ | 残差の精度 $\psi_j^{-1}$ のガンマ事前分布 |
 | `loading_mean`, `loading_scale` | $\lambda_0$, $h_0$ | 負荷量の正規事前分布 $N(\lambda_0, \psi_j h_0)$。平均を 0 以外にすると因子の符号についての対称性がなくなる。そのとき ω の事後分布は峰を 2 つ持つことがあり、連鎖は初期値に近い峰にとどまる |
+
+### `hierarchical_omega`
+
+```text
+hierarchical_omega(data, *, n_factors=3, rotation="oblimin", method="uls",
+                   correlation="pearson", missing="pairwise", normalize=False,
+                   n_starts=1, rng=None) -> HierarchicalOmegaResult
+```
+
+Schmid–Leiman 解による階層的 ω（$\omega_h$）と ω total（$\omega_t$）（McDonald, 1999; Zinbarg, Revelle, Yovel & Li,
+2005）。項目の相関行列 $R$ に `n_factors` 個の因子を当てはめ（[`efa`](#efa)）、斜交回転する
+（[`factor_rotation`](#factor_rotation)）。そこから [`schmid_leiman`](#schmid_leiman) が、一般因子への負荷量 $g_j$ と
+群因子への負荷量 $f^*_{jr}$ を求める。$s_j=\operatorname{sign}(g_j)$、$u_j^2$ を 1 次の解の独自性として、
+
+$$
+\omega_h=\frac{(\sum_j s_jg_j)^2}{\mathbf s^\top R\,\mathbf s},\qquad
+\omega_t=1-\frac{\sum_j u_j^2}{\mathbf s^\top R\,\mathbf s},\qquad
+\mathrm{ECV}=\frac{\sum_j g_j^2}{\sum_j g_j^2+\sum_{j,r}f^{*2}_{jr}} .
+$$
+
+$\omega_h$ は、（標準化した項目の）合計得点の分散のうち、一般因子による割合である。$\omega_t$ はすべての共通因子に
+よる割合で、因子モデルが成り立つときの合計得点の信頼性の推定値になる。$\omega_h$ は信頼性の下界ではない。合計が
+どこまで 1 つのものを測っているかを表す。psych の `omega(nfactors = , fm = "minres", rotate = "oblimin")`
+（`omega_h`、`omega.tot`、`ECV`、`schmid$sl`、`omega.group`）と同じ。
+
+- `n_factors`（既定は 3）は群因子の数。3 つ以上なら一般因子が識別される。2 つでは識別されないので、2 次の負荷量を
+  等しくおき、`FlexpycttWarning` を出す。1 つなら `omega_total` は [`coefficient_omega`](#coefficient_omega) に
+  なる。係数はこの数によって変わるので、ふつうの因子分析と同じように選ぶ。
+- `rotation` は `"oblimin"`（quartimin。既定）、`"geomin"`、`"promax"` のどれか。直交回転では一般因子が残らないので
+  受けつけない。`normalize`、`n_starts`、`rng` は [`factor_rotation`](#factor_rotation) のもの。`method` は `"uls"` か
+  `"ml"`。
+- `correlation` は `"pearson"` か `"polychoric"`（既定の設定の [`polychoric`](#polychoric)。0 / 1 の項目では
+  テトラコリック相関）。`missing` は `"pairwise"` か `"listwise"`。正定値でない行列は平滑化し、
+  `NotPositiveDefiniteWarning` を出す。
+- 一般因子への負荷量が負の項目は、和の中で反転し（$s_j=-1$）、`FlexpycttWarning` を出して `reversed_items` に
+  挙げる。表には採点したままの項目の負荷量を示す。
+- `n_starts` を与えなければ、回転は回転しない解から出発し、収束するまで回す。psych の `omega()` は回転を緩い
+  許容差で止めるので、結果は psych と $10^{-5}$ 程度で一致する。
+
+### `HierarchicalOmegaResult`
+
+| 属性 | 型 | 説明 |
+|---|---|---|
+| `omega_hierarchical` | float | $\omega_h$ |
+| `omega_total` | float | $\omega_t$ |
+| `explained_common_variance` | float | ECV。共通分散のうち一般因子の割合 |
+| `table` | DataFrame | 項目ごとの Schmid–Leiman の負荷量: `general`、群因子、`communality`、`uniqueness`、`general_share` |
+| `group` | DataFrame | 群因子ごとに、その因子への負荷がいちばん大きい項目について: `n_items`、`omega_total`、`omega_general`、`omega_group`（それらの合計の分散のうち、すべての因子、一般因子、群因子による割合） |
+| `loadings`, `factor_correlations` | DataFrame | 1 次の斜交解 |
+| `second_order_loadings` | Series | 1 次因子の一般因子への負荷量 |
+| `correlation` | DataFrame | 因子を当てはめた相関行列（採点したままの項目） |
+| `reversed_items` | tuple of str | 和の中で反転した項目 |
+| `method`, `rotation` | str | 与えたとおり |
+| `converged`, `heywood` | bool | すべての段階が収束したか。1 次または 2 次の解の独自性が境界にあるか |
+| `n_factors`, `n_items`, `n_obs` | int | 群因子の数、使った項目と回答者の数 |
 
 ## 条件付き測定標準誤差
 

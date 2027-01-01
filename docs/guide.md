@@ -107,6 +107,51 @@ print(efa(pc, n_factors=1).loadings.head(3).round(3))
   fit the model with flexpyirt and use its local dependence statistics, `FitResult.m2()` and
   `FitResult.item_fit()` ([flexpyirt user guide](https://takuizum.github.io/flexpyirt/guide/)).
 
+### Rotated loadings
+
+An unrotated solution with several factors is hard to read: the first factor takes what all
+items share and the others are contrasts. A rotation turns the same solution, with the same
+fit, towards simple structure, where each item loads on few factors. The data here are nine
+continuous items in three groups of three, which share a general factor.
+
+```python
+from flexpyctt import factor_rotation
+
+scale_rng = np.random.default_rng(7)
+general = scale_rng.normal(size=(1000, 1))
+group = np.repeat(scale_rng.normal(size=(1000, 3)), 3, axis=1)
+noise = scale_rng.normal(size=(1000, 9))
+scale = pd.DataFrame(
+    0.6 * general + 0.5 * group + 0.6 * noise, columns=[f"s{j}" for j in range(1, 10)]
+)
+
+solution = efa(scale.corr(), n_factors=3, rotation="oblimin")
+print(solution.loadings.round(2))
+print(solution.factor_correlations.round(2))
+unrotated = efa(scale.corr(), n_factors=3)
+varimax = factor_rotation(unrotated.loadings, method="varimax")
+print(varimax.loadings.round(2).head(3), varimax.converged)
+```
+
+- `efa(..., rotation=...)` rotates the solution; without `rotation` the result is the unrotated
+  one. With `"oblimin"` the three groups of items come out one per factor: `s1`–`s3` load 0.75 to
+  0.80 on one factor and at most 0.07 in absolute value on the others.
+- An oblique rotation (`"oblimin"`, `"geomin"`, `"promax"`) lets the factors correlate;
+  `loadings` is then the pattern (the weights of the factors in the items), `factor_correlations`
+  the correlations of the factors (here about 0.55, the general factor showing) and `structure`
+  the correlations of items and factors. An orthogonal rotation (`"varimax"`, `"quartimax"`)
+  keeps the factors uncorrelated, and what the items share then has to go into the loadings:
+  with varimax `s1` loads 0.73 on its factor and about 0.2 on the other two.
+- `factor_rotation()` rotates any loading matrix and has the options of each method (`gamma` of
+  oblimin, `epsilon` of geomin, `power` of promax). Rotation criteria can have several local
+  minima, more often geomin and with many factors: `n_starts=20, rng=0` tries random starts as
+  well and keeps the best solution. Check `converged`.
+- Kaiser normalization is off by default for every method (`normalize=True` turns it on),
+  which is GPArotation's default but not that of `stats::varimax()` or of psych's `fa()` for
+  varimax and promax. The order of the factors and their signs are fixed by a convention
+  (decreasing sum of squared loadings, non-negative sums), so compare with other software after
+  matching the factors.
+
 ## 4. DETECT and DIMTEST
 
 DETECT (Zhang & Stout, 1999) looks at the covariance of item pairs among respondents with the
@@ -264,6 +309,53 @@ print(round(worst.beta, 3), worst.split, worst.exhaustive)
   correlations, so reverse-keyed items need not be rescored. Up to 24 items every split is
   examined and beta is exact (`exhaustive` is `True`); beyond that the HC-SVD search of Bauer
   (2026) is used, and the value is then an upper bound of beta, usually equal or close to it.
+
+### Hierarchical omega
+
+Alpha and the bounds above say how reliable the total score is, not whether it measures one
+thing. When the items form groups, part of the reliable variance belongs to the group factors.
+Hierarchical omega separates the two.
+
+```python
+from flexpyctt import hierarchical_omega, schmid_leiman
+
+hier = hierarchical_omega(scale, n_factors=3)
+print(round(hier.omega_hierarchical, 3), round(hier.omega_total, 3))
+print(round(coefficient_alpha(scale).alpha, 3), round(hier.explained_common_variance, 3))
+print(hier.table.round(2).head(4))
+print(hier.group.round(3))
+transformed = schmid_leiman(solution.loadings, factor_correlations=solution.factor_correlations)
+print(transformed.second_order_loadings.round(3))
+```
+
+- `hierarchical_omega()` fits `n_factors` factors, rotates them obliquely, fits one general
+  factor to the correlations of the factors and, by the Schmid–Leiman transformation, gives
+  every item a loading on the general factor (`general`) and on group factors that are
+  uncorrelated with it and with each other (`table`).
+- `omega_total` is the share of the variance of the total score due to all common factors: the
+  reliability of the total under the factor model. `omega_hierarchical` is the share due to the
+  general factor alone. Here they are 0.910 and 0.712, with an alpha of 0.862: the total is
+  reliable, about 71% of its variance comes from what all nine items share, and about 20%
+  is reliable variance of the three groups. Alpha is no substitute for either: it is below
+  the reliability, as a lower bound is, and above $\omega_h$ because it counts
+  the group factors too.
+- `explained_common_variance` (0.549) is the general factor's share of the common variance of
+  the items. `group` repeats the coefficients for the items of each group factor: a subscale
+  of three items has an `omega_total` of about 0.83, of which 0.46 is due to the general factor
+  and 0.37 to its own group factor.
+- A high $\omega_h$ supports reporting one total score; a low one with a high $\omega_t$ says
+  that subscale scores carry much of the information. $\omega_h$ is not a lower bound to
+  reliability, and the coefficients depend on the number of factors and on the rotation: fix
+  the number of factors with the tools of section 3, and see whether the conclusion survives
+  another rotation (`rotation="geomin"`) or several starts (`n_starts`).
+- Three or more group factors identify the general factor. With two a warning says that the
+  second-order loadings were set equal; with one, `omega_total` is `coefficient_omega()`.
+  Items that load negatively on the general factor are reversed in the sums and listed in
+  `reversed_items`. For ordered or 0 / 1 items, `correlation="polychoric"` works on the
+  polychoric matrix; the coefficients are then those of the underlying continuous items.
+- `schmid_leiman()` does the transformation alone, from the pattern and factor correlations of
+  any oblique solution; `second_order_loadings` are the loadings of the three factors on the
+  general factor (here about 0.74 each).
 
 ### Standard errors and Bayesian estimation
 

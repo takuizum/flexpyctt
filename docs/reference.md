@@ -17,9 +17,9 @@ values first, then the tables, with `digits` decimal places. `score_responses`, 
 and `distractor_analysis` return a DataFrame.
 
 - **Correlations**: [`polychoric`](#polychoric), [`PolychoricResult`](#polychoricresult)
-- **Number of dimensions**: [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult)
+- **Number of dimensions**: [`parallel_analysis`](#parallel_analysis), [`ParallelAnalysisResult`](#parallelanalysisresult), [`velicer_map`](#velicer_map), [`MAPResult`](#mapresult), [`empirical_kaiser`](#empirical_kaiser), [`EmpiricalKaiserResult`](#empiricalkaiserresult), [`efa`](#efa), [`EFAResult`](#efaresult), [`factor_rotation`](#factor_rotation), [`RotationResult`](#rotationresult), [`schmid_leiman`](#schmid_leiman), [`SchmidLeimanResult`](#schmidleimanresult), [`hull`](#hull), [`HullResult`](#hullresult), [`comparison_data`](#comparison_data), [`ComparisonDataResult`](#comparisondataresult), [`detect`](#detect), [`DetectResult`](#detectresult), [`exploratory_detect`](#exploratory_detect), [`ExploratoryDetectResult`](#exploratorydetectresult), [`dimtest`](#dimtest), [`DimtestResult`](#dimtestresult)
 - **Classical item analysis**: [`score_responses`](#score_responses), [`item_analysis`](#item_analysis), [`coefficient_alpha`](#coefficient_alpha), [`AlphaResult`](#alpharesult), [`coefficient_omega`](#coefficient_omega), [`OmegaResult`](#omegaresult), [`distractor_analysis`](#distractor_analysis)
-- **Reliability**: [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`ten_berge_mu`](#ten_berge_mu), [`TenBergeMuResult`](#tenbergemuresult), [`greatest_lower_bound`](#greatest_lower_bound), [`GreatestLowerBoundResult`](#greatestlowerboundresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`bayesian_reliability`](#bayesian_reliability), [`BayesianReliabilityResult`](#bayesianreliabilityresult), [`BayesianReliabilityPrior`](#bayesianreliabilityprior)
+- **Reliability**: [`split_half`](#split_half), [`SplitHalfResult`](#splithalfresult), [`guttman_lambda`](#guttman_lambda), [`GuttmanResult`](#guttmanresult), [`ten_berge_mu`](#ten_berge_mu), [`TenBergeMuResult`](#tenbergemuresult), [`greatest_lower_bound`](#greatest_lower_bound), [`GreatestLowerBoundResult`](#greatestlowerboundresult), [`revelle_beta`](#revelle_beta), [`RevelleBetaResult`](#revellebetaresult), [`reliability_standard_errors`](#reliability_standard_errors), [`ReliabilitySEResult`](#reliabilityseresult), [`bayesian_reliability`](#bayesian_reliability), [`BayesianReliabilityResult`](#bayesianreliabilityresult), [`BayesianReliabilityPrior`](#bayesianreliabilityprior), [`hierarchical_omega`](#hierarchical_omega), [`HierarchicalOmegaResult`](#hierarchicalomegaresult)
 - **Conditional standard error of measurement**: [`conditional_sem`](#conditional_sem), [`CSEMResult`](#csemresult)
 - **Differential item functioning (observed scores)**: [`mantel_haenszel`](#mantel_haenszel), [`mantel`](#mantel), [`generalized_mantel_haenszel`](#generalized_mantel_haenszel), [`logistic_dif`](#logistic_dif), [`ordinal_logistic_dif`](#ordinal_logistic_dif), [`standardization_dif`](#standardization_dif), [`standardized_mean_difference`](#standardized_mean_difference), [`sibtest`](#sibtest), [`DIFResult`](#difresult), [`delta_plot`](#delta_plot), [`DeltaPlotResult`](#deltaplotresult)
 - **Exceptions and warnings**: [`flexpyctt.errors`](#flexpyctterrors)
@@ -174,25 +174,122 @@ $\max\{(1+\sqrt{p/n})^2 (p-\sum_{i<j}\lambda_i)/(p-j+1),\ 1\}$. `n_obs` is requi
 ### `efa`
 
 ```text
-efa(correlation, *, n_factors, method="uls", n_obs=None) -> EFAResult
+efa(correlation, *, n_factors, method="uls", n_obs=None, rotation="none",
+    normalize=False, n_starts=1, rng=None) -> EFAResult
 ```
 
-Unrotated exploratory factor analysis of a correlation matrix (DataFrame, array or
-`PolychoricResult`) by ULS (minres; Harman & Jones, 1966) or ML (Jöreskog, 1967), minimizing over
-the uniquenesses from $1 - \mathrm{SMC}$ within $[0.005, \max(1, \mathrm{SMC})]$, as psych's
-`fa(rotate = "none")` and EFAtools' `EFA(rotation = "none")`. With `n_obs` (default for a
-`PolychoricResult`: its smallest pairwise $n$) the fit includes the Bartlett-corrected $\chi^2$, its
-$p$-value, CFI and RMSEA; CAF and $df$ are always reported. Warns `HeywoodWarning` when a
-uniqueness reaches its bound and `ConvergenceWarning` when the optimizer stops early.
+Exploratory factor analysis of a correlation matrix (DataFrame, array or `PolychoricResult`) by
+ULS (minres; Harman & Jones, 1966) or ML (Jöreskog, 1967), minimizing over the uniquenesses from
+$1 - \mathrm{SMC}$ within $[0.005, \max(1, \mathrm{SMC})]$, as psych's `fa(rotate = "none")` and
+EFAtools' `EFA(rotation = "none")`. With `n_obs` (default for a `PolychoricResult`: its smallest
+pairwise $n$) the fit includes the Bartlett-corrected $\chi^2$, its $p$-value, CFI and RMSEA; CAF
+and $df$ are always reported. Warns `HeywoodWarning` when a uniqueness reaches its bound and
+`ConvergenceWarning` when the optimizer stops early.
+
+`rotation` is `"none"` (the default: the unrotated solution, as before), `"varimax"`,
+`"quartimax"`, `"oblimin"`, `"geomin"` or `"promax"`; `normalize`, `n_starts` and `rng` are those
+of [`factor_rotation`](#factor_rotation), which does the rotation with its defaults for the other
+options. `loadings` is then the rotated pattern, `rotated` holds the whole
+[`RotationResult`](#rotationresult), and uniquenesses, communalities and fit are those of the
+unrotated solution, which a rotation does not change.
 
 ### `EFAResult`
 
 | Attribute | Type | Description |
 |---|---|---|
-| `loadings` | DataFrame | Unrotated loadings, columns signed to non-negative sums |
+| `loadings` | DataFrame | Loadings: unrotated, with columns signed to non-negative sums, or the rotated pattern |
 | `uniquenesses`, `communalities` | Series | $\psi_i$ and $h_i^2$ |
 | `fit` | dict | `caf`, `df` and, with `n_obs`, `chi2`, `p`, `cfi`, `rmsea` |
-| `method`, `converged`, `heywood`, `objective` | | Estimator and diagnostics |
+| `method`, `converged`, `heywood`, `objective` | | Estimator and diagnostics of the factor analysis |
+| `rotation` | str | The rotation (`"none"` without one) |
+| `rotated` | RotationResult or None | The rotation in full; `None` without one |
+| `factor_correlations`, `structure` | DataFrame | Properties: $\Phi$ (the identity when unrotated or rotated orthogonally) and the structure $L\Phi$ |
+
+### `factor_rotation`
+
+```text
+factor_rotation(loadings, *, method="oblimin", normalize=False, gamma=0.0,
+                epsilon=0.01, power=4.0, n_starts=1, rng=None,
+                max_iter=10000, tol=1e-10) -> RotationResult
+```
+
+Rotates a matrix of loadings $A$ (items × factors; for example `efa(...).loadings`) to simple
+structure. The rotation matrix $M$ gives the pattern $L=AM$, the factor correlations
+$\Phi=(M^\top M)^{-1}$ and the structure $L\Phi$; $L\Phi L^\top=AA^\top$, so the fit of the factor
+model does not change. `method`:
+
+| `method` | Kind | Criterion minimized |
+|---|---|---|
+| `"varimax"` | orthogonal | $-\tfrac14\sum_r\sum_i(l_{ir}^2-\overline{l^2_{\cdot r}})^2$ (Kaiser, 1958) |
+| `"quartimax"` | orthogonal | $-\tfrac14\sum_{i,r}l_{ir}^4$ |
+| `"oblimin"` | oblique | $\tfrac14\sum_{r\ne s}\bigl(\sum_i l_{ir}^2l_{is}^2-\tfrac{\gamma}{p}\sum_i l_{ir}^2\sum_i l_{is}^2\bigr)$; `gamma=0` (the default) is quartimin |
+| `"geomin"` | oblique | $\sum_i\bigl(\prod_r(l_{ir}^2+\epsilon)\bigr)^{1/k}$ with `epsilon` (default 0.01) |
+| `"promax"` | oblique | none: varimax to $V$, then the least-squares fit to the target $V\circ\lvert V\rvert^{m-1}$ with $m$ = `power` (Hendrickson & White, 1964) |
+
+The four criteria are minimized by the gradient projection algorithm (Jennrich, 2001, 2002;
+Bernaards & Jennrich, 2005) until the projected gradient is below `tol`. These are GPArotation's
+`Varimax()`, `quartimax()`, `oblimin(gam = )` and `geominQ(delta = )`; promax is psych's
+`Promax()`.
+
+- `normalize=True` applies Kaiser normalization: the rotation is found for the loadings with each
+  row divided by the root of its communality and applied to the loadings as given. The default
+  is `False` for every method. R's defaults differ by function: `stats::varimax()` and psych's
+  `fa(rotate = "varimax")` normalize, GPArotation does not. For promax, `normalize=True` is
+  psych's `kaiser(rotate = "Promax")`, which is the `rotate = "promax"` of its `fa()`;
+  `stats::promax()` normalizes in its varimax step only and is reproduced by neither setting.
+- Rotation criteria have local minima. The first start is the loadings as given, so the default
+  `n_starts=1` is deterministic; with `n_starts` above 1 the other starts are random orthogonal
+  matrices (`rng`) and the solution with the smallest criterion is kept. psych's `fa()` takes
+  the best of 20 random starts by default.
+- The order and signs of rotated factors are arbitrary: each factor is reflected so that its
+  loadings sum to a non-negative number, and the factors are ordered by decreasing sum of
+  squared loadings and named `F1`, `F2`, …
+- With one factor there is nothing to rotate. Warns `ConvergenceWarning` when a rotation does
+  not converge in `max_iter` iterations.
+
+### `RotationResult`
+
+| Attribute | Type | Description |
+|---|---|---|
+| `loadings` | DataFrame | The pattern $L$ (items × factors) |
+| `factor_correlations` | DataFrame | $\Phi$; the identity for an orthogonal rotation |
+| `structure` | DataFrame | $L\Phi$, the correlations of items and factors |
+| `rotation_matrix` | DataFrame | $M$, with $L=AM$ |
+| `criterion` | float | The criterion at the solution (of the normalized loadings with `normalize=True`; of the varimax step for promax) |
+| `converged`, `n_iter` | bool, int | Of the start that was kept |
+| `method`, `normalize`, `n_starts` | | As given |
+| `n_items`, `n_factors` | int | Size of the loading matrix |
+
+### `schmid_leiman`
+
+```text
+schmid_leiman(loadings, *, factor_correlations) -> SchmidLeimanResult
+```
+
+The Schmid–Leiman transformation (Schmid & Leiman, 1957) of an oblique solution: the pattern $F$
+(`loadings`) and the factor correlations $\Phi$, for example the `loadings` and
+`factor_correlations` of `efa(..., rotation="oblimin")`. One second-order general factor is
+fitted to $\Phi$ (ULS, loadings $\boldsymbol\gamma$), and the items get loadings on that general
+factor and on group factors that are all uncorrelated:
+$\mathbf g=F\boldsymbol\gamma$ and $F^*=F\operatorname{diag}(\sqrt{1-\gamma_r^2})$. This is psych's
+`schmid()`.
+
+- With three factors the second-order model is just identified. With two it is not: the two
+  second-order loadings are set equal in absolute value, $\sqrt{\lvert\phi_{12}\rvert}$ (psych's
+  `option = "equal"`), with a `FlexpycttWarning`. With one factor it is the general factor.
+- The general factor is signed so that its loadings sum to a non-negative number.
+- With uncorrelated factors there is no general factor and its loadings are zero.
+- Warns `HeywoodWarning` when the second-order solution is at a bound (a first-order factor that
+  the general factor explains completely; its group loadings are then zero).
+
+### `SchmidLeimanResult`
+
+| Attribute | Type | Description |
+|---|---|---|
+| `table` | DataFrame | Per item: `general`, one column per group factor (named as the columns of `loadings`), `communality` and `uniqueness` of the first-order solution, and `general_share`, $g_j^2$ over the communality |
+| `second_order_loadings` | Series | $\boldsymbol\gamma$, the loadings of the first-order factors on the general factor |
+| `heywood`, `converged` | bool | Of the second-order factor analysis |
+| `n_items`, `n_factors` | int | Size of the loading matrix |
 
 ### `hull`
 
@@ -402,7 +499,8 @@ thus reversed (with a `FlexpycttWarning` and listed in `reversed_items`); revers
 them first to get the omega of the total as scored. `correlation` is
 `"pearson"` (pairwise-complete) or `"polychoric"` ([`polychoric`](#polychoric) with its defaults);
 a matrix that is not positive definite is smoothed with a `NotPositiveDefiniteWarning`. At least
-three items. Hierarchical omega is not provided.
+three items. Hierarchical omega and the omega total of a model with several factors are in
+[`hierarchical_omega`](#hierarchical_omega).
 
 ### `OmegaResult`
 
@@ -858,6 +956,68 @@ those of Pfadt et al. (2022). The priors are on the scale of the item scores.
 | `factor_scale`, `factor_df` | $R_0$, $p_0$ | Inverse Wishart prior of the factor variance (defaults: $k$ and $k + 2$) |
 | `residual_shape`, `residual_rate` | $\alpha_0$, $\beta_0$ | Gamma prior of the residual precisions $\psi_j^{-1}$ |
 | `loading_mean`, `loading_scale` | $\lambda_0$, $h_0$ | Normal prior of the loadings, $N(\lambda_0, \psi_j h_0)$. A mean other than 0 removes the symmetry between the two signs of the factor: the posterior of omega can then have two modes, and a chain stays in the one it starts near |
+
+### `hierarchical_omega`
+
+```text
+hierarchical_omega(data, *, n_factors=3, rotation="oblimin", method="uls",
+                   correlation="pearson", missing="pairwise", normalize=False,
+                   n_starts=1, rng=None) -> HierarchicalOmegaResult
+```
+
+Hierarchical omega $\omega_h$ and omega total $\omega_t$ from a Schmid–Leiman solution
+(McDonald, 1999; Zinbarg, Revelle, Yovel & Li, 2005). `n_factors` factors are fitted to the item
+correlation matrix $R$ ([`efa`](#efa)) and rotated obliquely
+([`factor_rotation`](#factor_rotation)); [`schmid_leiman`](#schmid_leiman) then gives the loadings
+$g_j$ on a general factor and $f^*_{jr}$ on the group factors. With $s_j=\operatorname{sign}(g_j)$
+and $u_j^2$ the uniquenesses of the first-order solution,
+
+$$
+\omega_h=\frac{(\sum_j s_jg_j)^2}{\mathbf s^\top R\,\mathbf s},\qquad
+\omega_t=1-\frac{\sum_j u_j^2}{\mathbf s^\top R\,\mathbf s},\qquad
+\mathrm{ECV}=\frac{\sum_j g_j^2}{\sum_j g_j^2+\sum_{j,r}f^{*2}_{jr}} .
+$$
+
+$\omega_h$ is the share of the variance of the total score (of the standardized items) that is
+due to the general factor; $\omega_t$ is the share due to all common factors, an estimate of the
+reliability of the total when the factor model holds. $\omega_h$ is not a lower bound to
+reliability: it says how far the total measures one thing. This is psych's
+`omega(nfactors = , fm = "minres", rotate = "oblimin")` (`omega_h`, `omega.tot`, `ECV`,
+`schmid$sl`, `omega.group`).
+
+- `n_factors` (default 3) is the number of group factors. Three or more identify the general
+  factor. With two it is not identified: the second-order loadings are set equal, with a
+  `FlexpycttWarning`. With one, `omega_total` is [`coefficient_omega`](#coefficient_omega).
+  The coefficients depend on this number: choose it as for any factor analysis.
+- `rotation` is `"oblimin"` (quartimin, the default), `"geomin"` or `"promax"`; an orthogonal
+  rotation leaves no general factor and is refused. `normalize`, `n_starts` and `rng` are those
+  of [`factor_rotation`](#factor_rotation). `method` is `"uls"` or `"ml"`.
+- `correlation` is `"pearson"` or `"polychoric"` ([`polychoric`](#polychoric) with its defaults;
+  tetrachoric for 0 / 1 items); `missing` is `"pairwise"` or `"listwise"`. A matrix that is not
+  positive definite is smoothed with a `NotPositiveDefiniteWarning`.
+- Items that load negatively on the general factor are reversed in the sums ($s_j=-1$), with a
+  `FlexpycttWarning`, and listed in `reversed_items`; the tables show the loadings of the items
+  as scored.
+- The rotation starts from the unrotated solution unless `n_starts` is given, and is run to
+  convergence; psych's `omega()` stops its rotation at a looser tolerance, so the results agree
+  with psych's to about $10^{-5}$.
+
+### `HierarchicalOmegaResult`
+
+| Attribute | Type | Description |
+|---|---|---|
+| `omega_hierarchical` | float | $\omega_h$ |
+| `omega_total` | float | $\omega_t$ |
+| `explained_common_variance` | float | ECV: the general factor's share of the common variance |
+| `table` | DataFrame | The Schmid–Leiman loadings per item: `general`, the group factors, `communality`, `uniqueness`, `general_share` |
+| `group` | DataFrame | Per group factor, for the items that load most on it: `n_items`, `omega_total`, `omega_general`, `omega_group` (the shares of the variance of their total due to all factors, to the general factor and to the group factor) |
+| `loadings`, `factor_correlations` | DataFrame | The first-order oblique solution |
+| `second_order_loadings` | Series | The loadings of the first-order factors on the general factor |
+| `correlation` | DataFrame | The correlation matrix the factors were fitted to (items as scored) |
+| `reversed_items` | tuple of str | Items reversed in the sums |
+| `method`, `rotation` | str | As given |
+| `converged`, `heywood` | bool | Whether every step converged; whether a uniqueness of the first- or second-order solution is at its bound |
+| `n_factors`, `n_items`, `n_obs` | int | Group factors, items and respondents used |
 
 ## Conditional standard error of measurement
 
