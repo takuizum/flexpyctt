@@ -29,6 +29,20 @@ numbers are shared with flexpyirt.
   flexpyirt imports (`correlation._coerce_ordinal`; `dimensionality._observed_correlation`,
   `_eigenvalues`, `_descending_eigenvalues`); a change to them needs a minor release
   (flexpyirt §16.24).
+- **Names made consistent in 0.2.** The number of simulated or resampled data sets is
+  `n_replications` everywhere: `dimtest(n_bootstrap=)` and `comparison_data(n_samples=)` of 0.1
+  were renamed (`parallel_analysis()` and `hull()` had the name already). The former keywords are
+  accepted in 0.2 with a `DeprecationWarning` (`_validation.renamed_arguments()`; both names
+  together are a `SpecificationError`) and removed in 0.3. No result class had a field under
+  either name. The result classes of 0.1 that lacked `n_items` / `n_obs` got them as last
+  fields with the default `None` (`EmpiricalKaiserResult`, `MAPResult`,
+  `ParallelAnalysisResult`, `DetectResult`, `ExploratoryDetectResult`, `EFAResult`, `HullResult`,
+  `ComparisonDataResult`, `DimtestResult`, `OmegaResult`); `n_obs` of `EFAResult` and `HullResult`
+  is `None` when no sample size was given, `MAPResult` has no `n_obs` (the function does not
+  take one), and `PolychoricResult`, which flexpyirt builds itself and whose `n_obs` is the
+  table per pair, got `n_items` as a property. `RotationResult` and `SchmidLeimanResult` start
+  from a loading matrix and know no sample size; `DIFResult` and `DeltaPlotResult` are left as
+  they are (which items and respondents to count is a decision of its own).
 - **Modules.** `correlation` (`polychoric`, `PolychoricResult`, `smooth_correlation`),
   `_polychoric` (kernels), `dimensionality` (the tools of §3–§7 and their result classes), `_efa`,
   `_rotation`, `_detect`, `_dimtest`, `_comparison_data`, `dif` (§8), `item_analysis` (§9), `measurement_error` (§11), `reliability` (§12), `errors`.
@@ -282,7 +296,7 @@ negative, scores $F\Lambda^\top+E\,\mathrm{diag}(\sqrt{\max(1-h^2,0)})$, then fo
 turn the rows are reordered by that column (stable sort) and the column replaced by its sorted
 resampled values; $R^*$ starts at $R$ and moves by the residual $R-R_{\text{rep}}$ while the RMSE
 of the lower-triangle residuals improves (from 1), otherwise halves the step from the best
-$R^*$, stopping after 5 failures in a row. `n_samples` bootstrap samples of the data's size are
+$R^*$, stopping after 5 failures in a row. `n_replications` bootstrap samples of the data's size (until 0.1: `n_samples`) are
 drawn from the population, and the RMSE of their Pearson-correlation eigenvalues against the
 observed ones is recorded. $k$ is kept while the one-sided Mann–Whitney test (normal
 approximation with continuity and tie corrections, as R's `wilcox.test` for $n\ge50$) says
@@ -309,7 +323,7 @@ p_{ik}(1-\hat p_{ik})$ and $S_k^2=(\hat\mu_{4,k}-\hat\sigma_k^4+\hat\delta_{4,k}
 $\hat\delta_{4,k}=\sum_i\hat p_{ik}(1-\hat p_{ik})(1-2\hat p_{ik})^2$. **Bias correction**
 (Stout, Froelich & Gao, 2001): kernel-smoothed IRFs of the test sample (abilities
 $\Phi^{-1}(r/(N+1))$ of total-score ranks with ties broken by uniform draws, Gaussian kernel
-with bandwidth $1.1N^{-1/5}$ on 161 points of $[-4,4]$; Ramsay, 1991), $B$ (100) unidimensional
+with bandwidth $1.1N^{-1/5}$ on 161 points of $[-4,4]$; Ramsay, 1991), $B$ (`n_replications`, 100) unidimensional
 data sets of the test sample's size with $\theta\sim N(0,1)$ and IRFs interpolated linearly,
 $T=(T_L-\bar T_G)/\sqrt{1+1/B}$, $p=1-\Phi(T)$. **AT selection**: with `assessment_items` the
 whole sample is tested; otherwise a random third (`training_fraction`) selects the AT and the

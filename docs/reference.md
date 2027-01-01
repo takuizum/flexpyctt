@@ -83,6 +83,7 @@ Returned by `polychoric()`. Immutable.
 | `converged`, `at_boundary`, `zero_cell_corrected` | DataFrame (bool) | Per pair: convergence, maximum at $\lvert\rho\rvert \to 1$ (the estimate is then $\pm\tanh 8$), whether `zero_cell_correction` was applied |
 | `smoothed` | bool | Whether smoothing changed the matrix |
 | `min_eigenvalue` | float | Smallest eigenvalue of `unsmoothed_correlation` |
+| `n_items` | int | Property: the number of items (there is no single number of respondents; `n_obs` is the table per pair) |
 
 ## Number of dimensions
 
@@ -132,6 +133,7 @@ leaving a permuted pair without usable responses).
 | `replications` | ndarray | `(n_replications - n_skipped, p)` reference eigenvalues |
 | `correlation` | DataFrame | The observed correlation matrix |
 | `eigen_type`, `reference_kind`, `correlation_kind`, `quantile`, `n_skipped` | | Settings used and skipped replications |
+| `n_items`, `n_obs` | int | Items and respondents (rows of the data) |
 
 ### `velicer_map`
 
@@ -152,6 +154,7 @@ one (Velicer, Eaton & Fava, 2000). `correlation` is a matrix (DataFrame / array)
 | `n_factors` | int | The minimizing $m$ |
 | `statistic` | ndarray | Average partial correlation statistic for $m = 0, \dots, p - 1$ (NaN once a partial variance is 0) |
 | `power` | int | 2 or 4 |
+| `n_items` | int | Number of variables |
 
 ### `empirical_kaiser`
 
@@ -170,6 +173,7 @@ $\max\{(1+\sqrt{p/n})^2 (p-\sum_{i<j}\lambda_i)/(p-j+1),\ 1\}$. `n_obs` is requi
 | `n_factors` | int | Number of leading eigenvalues above the reference |
 | `eigenvalues`, `reference` | ndarray | Eigenvalues and reference values |
 | `n_obs` | int | Sample size used |
+| `n_items` | int | Number of variables |
 
 ### `efa`
 
@@ -212,6 +216,7 @@ unrotated solution, which a rotation does not change.
 | `rotation` | str | The rotation (`"none"` without one) |
 | `rotated` | RotationResult or None | The rotation in full; `None` without one |
 | `factor_correlations`, `structure` | DataFrame | Properties: $\Phi$ (the identity when unrotated or rotated orthogonally) and the structure $L\Phi$ |
+| `n_items`, `n_obs` | int, int or None | Variables, and the sample size used for the fit indices (`None` when it was not given) |
 
 ### `factor_rotation`
 
@@ -320,19 +325,25 @@ freedom. At least 6 variables.
 | `n_factors` | int | Selected number of factors |
 | `table` | DataFrame | `n_factors`, `fit`, `df`, `st`, `on_hull`, `heywood`, `converged` per $k$ |
 | `fit_index`, `method`, `max_factors` | | Settings used |
+| `n_items`, `n_obs` | int, int or None | Variables, and the sample size used (`None` when it was not given) |
 
 ### `comparison_data`
 
 ```text
-comparison_data(data, *, rng, max_factors=None, n_population=10000, n_samples=500,
+comparison_data(data, *, rng, max_factors=None, n_population=10000, n_replications=500,
                 alpha=0.30, max_iter=50) -> ComparisonDataResult
 ```
 
 Comparison-data method (Ruscio & Roche, 2012), as EFAtools' `CD()`. For $k = 1, 2, \dots$ a
 population with $k$ common factors that reproduces the observed Pearson correlations and every
-variable's distribution is generated (Ruscio & Kaczetow, 2008); samples of the data's size are
-drawn and the RMSE between their eigenvalues and the observed ones is recorded. A factor is added
-while a one-sided Mann–Whitney test at `alpha` says it lowers the RMSE. Complete numeric data.
+variable's distribution is generated (Ruscio & Kaczetow, 2008); `n_replications` samples of the
+data's size are drawn and the RMSE between their eigenvalues and the observed ones is recorded. A
+factor is added while a one-sided Mann–Whitney test at `alpha` says it lowers the RMSE. Complete
+numeric data.
+
+*Deprecated*: until 0.1 `n_replications` was called `n_samples`. The former keyword is still
+accepted, with a `DeprecationWarning`, and will be removed in 0.3; passing both raises
+`SpecificationError`.
 
 ### `ComparisonDataResult`
 
@@ -343,6 +354,7 @@ while a one-sided Mann–Whitney test at `alpha` says it lowers the RMSE. Comple
 | `p_values` | Series | Rank-sum $p$ for $k$ vs $k - 1$ ($k \ge 2$) |
 | `population_rmse` | Series | How well each population reproduces the observed correlations |
 | `max_factors` | int | Largest $k$ that could be tested |
+| `n_items`, `n_obs` | int | Variables and respondents |
 
 ### `detect`
 
@@ -368,6 +380,7 @@ deviation for the partition.
 | `conditional_covariance` | DataFrame | Item x item conditional covariances |
 | `clusters` | Series | Partition used |
 | `n_obs` | int | Respondents |
+| `n_items` | int | Items |
 
 ### `exploratory_detect`
 
@@ -389,23 +402,28 @@ into $2, \dots,$ `max_clusters` clusters on both halves.
 | `clusters` | dict[int, Series] | Partition for each number of clusters |
 | `n_clusters` | int | Number of clusters with the largest estimation-half DETECT |
 | `estimation_rows`, `validation_rows` | ndarray | Row positions of the halves |
+| `n_items`, `n_obs` | int | Items and respondents (both halves) |
 
 ### `dimtest`
 
 ```text
-dimtest(data, *, rng, assessment_items=None, training_fraction=1/3, n_bootstrap=100,
+dimtest(data, *, rng, assessment_items=None, training_fraction=1/3, n_replications=100,
         min_group=20, max_assessment_size=None) -> DimtestResult
 ```
 
 DIMTEST (Stout, 1987; Nandakumar & Stout, 1993; Stout, Froelich & Gao, 2001) for complete binary
 data. The items are split into an assessment subtest (AT) and a partitioning subtest (PT); given
 the PT score, the AT items' covariances are near zero under essential unidimensionality. Their
-standardized sum $T_L$ is corrected by its mean in unidimensional data generated from
-kernel-smoothed item response functions, $T = (T_L - \bar T_G)/\sqrt{1 + 1/B}$, and
-$p = 1 - \Phi(T)$. Without `assessment_items` the AT is chosen by conditional covariances
+standardized sum $T_L$ is corrected by its mean in $B$ = `n_replications` unidimensional data
+sets generated from kernel-smoothed item response functions,
+$T = (T_L - \bar T_G)/\sqrt{1 + 1/B}$, and $p = 1 - \Phi(T)$. Without `assessment_items` the AT is chosen by conditional covariances
 (DETECT) on a random `training_fraction` of the respondents and the test uses the rest. The test
 is conservative (type I error below the nominal level in simulations): a small $p$ is strong
 evidence of a second dimension, a large $p$ only weak evidence for unidimensionality.
+
+*Deprecated*: until 0.1 `n_replications` was called `n_bootstrap`. The former keyword is still
+accepted, with a `DeprecationWarning`, and will be removed in 0.3; passing both raises
+`SpecificationError`.
 
 ### `DimtestResult`
 
@@ -416,6 +434,7 @@ evidence of a second dimension, a large $p$ only weak evidence for unidimensiona
 | `assessment_items`, `partitioning_items` | list[str] | AT and PT |
 | `n_groups` | int | PT-score groups used |
 | `training_rows`, `test_rows` | ndarray | Rows used to choose the AT and to test |
+| `n_items`, `n_obs` | int | Items (AT and PT together) and respondents (training and test rows together) |
 
 ## Classical item analysis
 
@@ -518,6 +537,7 @@ three items. Hierarchical omega and the omega total of a model with several fact
 | `loadings`, `uniquenesses` | Series | One-factor loadings (signed to a non-negative sum) and $1-\lambda_j^2$ |
 | `correlation` | DataFrame | The correlation matrix the factor was fitted to (items as scored) |
 | `reversed_items` | tuple of str | Items with a negative loading, reversed before computing `omega` |
+| `n_items`, `n_obs` | int | Items and respondents used (rows without any response are dropped) |
 
 ### `distractor_analysis`
 

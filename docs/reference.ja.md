@@ -74,6 +74,7 @@ JAX の 64 ビットが無効なときは `PrecisionError` を出す。2 つは 
 | `converged`, `at_boundary`, `zero_cell_corrected` | DataFrame (bool) | ペアごとに、収束したか、$\lvert\rho\rvert \to 1$ で最大か（推定値は $\pm\tanh 8$）、`zero_cell_correction` を適用したか |
 | `smoothed` | bool | 平滑化で行列が変わったか |
 | `min_eigenvalue` | float | `unsmoothed_correlation` の最小固有値 |
+| `n_items` | int | プロパティ。項目数（回答者数は 1 つの数にならない。`n_obs` はペアごとの表） |
 
 ## 次元数
 
@@ -121,6 +122,7 @@ Horn (1965) の平行分析。観測された相関行列の固有値のうち�
 | `replications` | ndarray | `(n_replications - n_skipped, p)` の参照固有値 |
 | `correlation` | DataFrame | 観測された相関行列 |
 | `eigen_type`, `reference_kind`, `correlation_kind`, `quantile`, `n_skipped` | | 使った設定と飛ばした反復の数 |
+| `n_items`, `n_obs` | int | 項目数と回答者数（データの行数） |
 
 ### `velicer_map`
 
@@ -139,6 +141,7 @@ Fava, 2000）。`correlation` は行列（DataFrame / 配列）または `Polych
 | `n_factors` | int | 最小にする $m$ |
 | `statistic` | ndarray | $m = 0, \dots, p - 1$ の平均偏相関の統計量（偏分散が 0 になって以降は NaN） |
 | `power` | int | 2 または 4 |
+| `n_items` | int | 変数の数 |
 
 ### `empirical_kaiser`
 
@@ -157,6 +160,7 @@ $\max\{(1+\sqrt{p/n})^2 (p-\sum_{i<j}\lambda_i)/(p-j+1),\ 1\}$ と比べる。`c
 | `n_factors` | int | 参照値を上回る固有値の数（先頭から） |
 | `eigenvalues`, `reference` | ndarray | 固有値と参照値 |
 | `n_obs` | int | 使った標本サイズ |
+| `n_items` | int | 変数の数 |
 
 ### `efa`
 
@@ -193,6 +197,7 @@ ML（Jöreskog, 1967）で、独自性を $1 - \mathrm{SMC}$ から $[0.005, \ma
 | `rotation` | str | 回転（回転しなければ `"none"`） |
 | `rotated` | RotationResult または None | 回転の結果の全体。回転しなければ `None` |
 | `factor_correlations`, `structure` | DataFrame | プロパティ。$\Phi$（回転しないとき、直交回転のときは単位行列）と構造 $L\Phi$ |
+| `n_items`, `n_obs` | int, int または None | 変数の数と、適合度に使った標本サイズ（与えなければ `None`） |
 
 ### `factor_rotation`
 
@@ -290,18 +295,22 @@ $st_k = \frac{(f_k - f_{k-1})/(df_k - df_{k-1})}{(f_{k+1} - f_k)/(df_{k+1} - df_
 | `n_factors` | int | 選ばれた因子数 |
 | `table` | DataFrame | $k$ ごとの `n_factors`、`fit`、`df`、`st`、`on_hull`、`heywood`、`converged` |
 | `fit_index`, `method`, `max_factors` | | 使った設定 |
+| `n_items`, `n_obs` | int, int または None | 変数の数と、使った標本サイズ（与えなければ `None`） |
 
 ### `comparison_data`
 
 ```text
-comparison_data(data, *, rng, max_factors=None, n_population=10000, n_samples=500,
+comparison_data(data, *, rng, max_factors=None, n_population=10000, n_replications=500,
                 alpha=0.30, max_iter=50) -> ComparisonDataResult
 ```
 
 比較データ法（Ruscio & Roche, 2012）。EFAtools の `CD()` と同じ。$k = 1, 2, \dots$ について、観測された Pearson 相関と
 各変数の分布を再現する $k$ 個の共通因子をもつ母集団を生成し（Ruscio & Kaczetow, 2008）、データと同じ大きさの標本を
-引いて、その固有値と観測固有値の RMSE を記録する。片側の Mann–Whitney 検定が `alpha` で RMSE を下げると言う限り
-因子を加える。欠測のない数値データ。
+`n_replications` 個引いて、その固有値と観測固有値の RMSE を記録する。片側の Mann–Whitney 検定が `alpha` で RMSE を
+下げると言う限り因子を加える。欠測のない数値データ。
+
+*非推奨*: 0.1 まで `n_replications` は `n_samples` という名前だった。古いキーワードも `DeprecationWarning` つきで
+受け付けるが、0.3 で削除する。両方を渡すと `SpecificationError` になる。
 
 ### `ComparisonDataResult`
 
@@ -312,6 +321,7 @@ comparison_data(data, *, rng, max_factors=None, n_population=10000, n_samples=50
 | `p_values` | Series | $k$ と $k - 1$ を比べる順位和の $p$（$k \ge 2$） |
 | `population_rmse` | Series | 各母集団が観測相関をどれだけ再現するか |
 | `max_factors` | int | 試せた最大の $k$ |
+| `n_items`, `n_obs` | int | 変数の数と回答者数 |
 
 ### `detect`
 
@@ -335,6 +345,7 @@ RATIO $> 0.36$ でその分割について一次元性からの本質的なず�
 | `conditional_covariance` | DataFrame | 項目 x 項目の条件付き共分散 |
 | `clusters` | Series | 使った分割 |
 | `n_obs` | int | 回答者数 |
+| `n_items` | int | 項目数 |
 
 ### `exploratory_detect`
 
@@ -355,21 +366,25 @@ DETECT・ASSI・RATIO を両方の半分で報告する。
 | `clusters` | dict[int, Series] | クラスタ数ごとの分割 |
 | `n_clusters` | int | 推定用の半分での DETECT が最大のクラスタ数 |
 | `estimation_rows`, `validation_rows` | ndarray | 2 つの半分の行位置 |
+| `n_items`, `n_obs` | int | 項目数と回答者数（2 つの半分の合計） |
 
 ### `dimtest`
 
 ```text
-dimtest(data, *, rng, assessment_items=None, training_fraction=1/3, n_bootstrap=100,
+dimtest(data, *, rng, assessment_items=None, training_fraction=1/3, n_replications=100,
         min_group=20, max_assessment_size=None) -> DimtestResult
 ```
 
 欠測のない 2 値データに対する DIMTEST（Stout, 1987; Nandakumar & Stout, 1993; Stout, Froelich & Gao, 2001）。項目を
 検定用の部分テスト（AT）と分割用の部分テスト（PT）に分ける。本質的に一次元なら、PT の得点が同じ回答者の中での AT の
-項目の共分散は 0 に近い。その標準化した和 $T_L$ を、カーネル平滑化した項目反応関数から生成した 1 次元データでの平均で
-補正し、$T = (T_L - \bar T_G)/\sqrt{1 + 1/B}$、$p = 1 - \Phi(T)$ とする。`assessment_items` を与えなければ、回答者の
+項目の共分散は 0 に近い。その標準化した和 $T_L$ を、カーネル平滑化した項目反応関数から生成した $B$ = `n_replications`
+個の 1 次元データでの平均で補正し、$T = (T_L - \bar T_G)/\sqrt{1 + 1/B}$、$p = 1 - \Phi(T)$ とする。`assessment_items` を与えなければ、回答者の
 無作為な `training_fraction` で条件付き共分散（DETECT）により AT を選び、残りで検定する。検定は保守的である
 （シミュレーションで第 1 種の誤りは名目水準を下回る）。小さい $p$ は第 2 の次元の強い証拠だが、大きい $p$ は一次元性の
 弱い証拠にとどまる。
+
+*非推奨*: 0.1 まで `n_replications` は `n_bootstrap` という名前だった。古いキーワードも `DeprecationWarning` つきで
+受け付けるが、0.3 で削除する。両方を渡すと `SpecificationError` になる。
 
 ### `DimtestResult`
 
@@ -380,6 +395,7 @@ dimtest(data, *, rng, assessment_items=None, training_fraction=1/3, n_bootstrap=
 | `assessment_items`, `partitioning_items` | list[str] | AT と PT |
 | `n_groups` | int | 使った PT の得点の群の数 |
 | `training_rows`, `test_rows` | ndarray | AT を選ぶ行と検定する行 |
+| `n_items`, `n_obs` | int | 項目数（AT と PT の合計）と回答者数（AT を選ぶ行と検定する行の合計） |
 
 ## 古典的項目分析
 
@@ -472,6 +488,7 @@ $s_j=\operatorname{sign}(\lambda_j)$ として $\omega_t=1-\sum_j(1-\lambda_j^2)
 | `loadings`, `uniquenesses` | Series | 1 因子の負荷量（和が非負になる向き）と $1-\lambda_j^2$ |
 | `correlation` | DataFrame | 因子を当てはめた相関行列（採点したままの項目） |
 | `reversed_items` | tuple of str | 負の負荷量を持ち、`omega` の計算前に反転した項目 |
+| `n_items`, `n_obs` | int | 項目数と、使った回答者数（1 つも回答のない行は除く） |
 
 ### `distractor_analysis`
 
