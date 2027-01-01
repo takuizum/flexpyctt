@@ -20,7 +20,7 @@ from scipy.stats import norm
 
 from flexpyctt import _comparison_data, _detect, _dimtest, _efa, _rotation
 from flexpyctt._result import ResultMixin
-from flexpyctt._validation import as_generator
+from flexpyctt._validation import as_generator, renamed_arguments
 from flexpyctt.correlation import (
     PolychoricResult,
     _coerce_ordinal,
@@ -1754,13 +1754,14 @@ class ComparisonDataResult(ResultMixin):
     max_factors: int
 
 
+@renamed_arguments(n_samples="n_replications")
 def comparison_data(
     data: pd.DataFrame | np.ndarray,
     *,
     rng: np.random.Generator | int,
     max_factors: int | None = None,
     n_population: int = 10000,
-    n_samples: int = 500,
+    n_replications: int = 500,
     alpha: float = 0.30,
     max_iter: int = 50,
 ) -> ComparisonDataResult:
@@ -1768,7 +1769,7 @@ def comparison_data(
 
     For :math:`k=1,2,\dots`, a population of ``n_population`` cases with :math:`k` common
     factors that reproduces the observed Pearson correlations and every variable's observed
-    distribution is generated (Ruscio & Kaczetow, 2008); ``n_samples`` samples of the data's
+    distribution is generated (Ruscio & Kaczetow, 2008); ``n_replications`` samples of the data's
     size are drawn from it and the RMSE between their eigenvalues and the observed eigenvalues is
     recorded. Adding the :math:`k`-th factor is kept while the RMSE with :math:`k` factors is
     smaller than with :math:`k-1` by a one-sided Mann–Whitney test at ``alpha`` (0.30, as
@@ -1785,8 +1786,8 @@ def comparison_data(
         freedom).
     n_population : int, default 10000
         Size of each comparison population.
-    n_samples : int, default 500
-        Samples drawn from each population.
+    n_replications : int, default 500
+        Samples drawn from each population (EFAtools' ``N_samples``).
     alpha : float, default 0.30
         Level of the sequential tests.
     max_iter : int, default 50
@@ -1799,7 +1800,19 @@ def comparison_data(
     Raises
     ------
     SpecificationError
-        Missing responses, a constant variable, too few variables, or invalid options.
+        Missing responses, a constant variable, too few variables, or invalid options; both
+        ``n_replications`` and its former name ``n_samples`` given.
+
+    Warns
+    -----
+    DeprecationWarning
+        ``n_samples`` was passed.
+
+    Notes
+    -----
+    .. deprecated:: 0.2
+        ``n_samples`` is the former name of ``n_replications``. It is still accepted as a
+        keyword, with a ``DeprecationWarning``, and will be removed in 0.3.
     """
     generator = as_generator(rng, required=True)
     _, values = _coerce_ordinal(data)
@@ -1817,7 +1830,7 @@ def comparison_data(
         k_max = min(int(max_factors), cap)
     else:
         raise SpecificationError(f"max_factors must be a positive integer, got {max_factors!r}.")
-    for name, value in (("n_population", n_population), ("n_samples", n_samples)):
+    for name, value in (("n_population", n_population), ("n_replications", n_replications)):
         if not (isinstance(value, (int, np.integer)) and value >= 2):
             raise SpecificationError(f"{name} must be an integer of at least 2, got {value!r}.")
     if not (0.0 < float(alpha) < 1.0):
@@ -1844,11 +1857,11 @@ def comparison_data(
             corr, dists, shared, unique, max_iter=int(max_iter)
         )
         population_rmse[k] = pop_rmse
-        boot = generator.integers(0, int(n_population), size=(int(n_samples), n_obs))
+        boot = generator.integers(0, int(n_population), size=(int(n_replications), n_obs))
         rmse[k] = np.concatenate(
             [
                 _comparison_data.eigenvalue_rmse(pop[boot[s : s + chunk]], observed)
-                for s in range(0, int(n_samples), chunk)
+                for s in range(0, int(n_replications), chunk)
             ]
         )
         if k > 1:
@@ -1931,13 +1944,14 @@ def _select_assessment_items(x: np.ndarray, max_size: int) -> np.ndarray:
     return np.asarray(best[1], dtype=np.int64)
 
 
+@renamed_arguments(n_bootstrap="n_replications")
 def dimtest(
     data: pd.DataFrame | np.ndarray,
     *,
     rng: np.random.Generator | int,
     assessment_items: Sequence[str] | None = None,
     training_fraction: float = 1 / 3,
-    n_bootstrap: int = 100,
+    n_replications: int = 100,
     min_group: int = 20,
     max_assessment_size: int | None = None,
 ) -> DimtestResult:
@@ -1948,8 +1962,8 @@ def dimtest(
     unidimensionality and positive when the AT measures a dimension the PT does not;
     :math:`T_L` (Nandakumar & Stout, 1993; :func:`flexpyctt._dimtest.t_l_statistic`) sums their
     standardized group-wise totals. Its bias is estimated by the mean :math:`\bar T_G` of
-    :math:`T_L` over ``n_bootstrap`` unidimensional data sets generated from kernel-smoothed item
-    response functions of the test sample (Ramsay, 1991, bandwidth :math:`1.1N^{-1/5}`;
+    :math:`T_L` over ``n_replications`` unidimensional data sets generated from kernel-smoothed
+    item response functions of the test sample (Ramsay, 1991, bandwidth :math:`1.1N^{-1/5}`;
     :math:`\theta\sim N(0,1)`), and
 
     .. math::
@@ -1975,7 +1989,7 @@ def dimtest(
         these data, or the test is biased).
     training_fraction : float, default 1/3
         Share of respondents used to select the AT.
-    n_bootstrap : int, default 100
+    n_replications : int, default 100
         Bootstrap data sets :math:`B`.
     min_group : int, default 20
         Smallest PT-score group used.
@@ -1990,7 +2004,18 @@ def dimtest(
     ------
     SpecificationError
         Non-binary or incomplete data, fewer than 4 items, invalid options, or no usable
-        PT-score group.
+        PT-score group; both ``n_replications`` and its former name ``n_bootstrap`` given.
+
+    Warns
+    -----
+    DeprecationWarning
+        ``n_bootstrap`` was passed.
+
+    Notes
+    -----
+    .. deprecated:: 0.2
+        ``n_bootstrap`` is the former name of ``n_replications``. It is still accepted as a
+        keyword, with a ``DeprecationWarning``, and will be removed in 0.3.
     """
     generator = as_generator(rng, required=True)
     names, values = _coerce_ordinal(data)
@@ -2004,9 +2029,9 @@ def dimtest(
         raise SpecificationError(
             f"max_assessment_size must be in [2, {n_items - 2}], got {max_assessment_size!r}."
         )
-    if not (isinstance(n_bootstrap, (int, np.integer)) and n_bootstrap >= 2):
+    if not (isinstance(n_replications, (int, np.integer)) and n_replications >= 2):
         raise SpecificationError(
-            f"n_bootstrap must be an integer of at least 2, got {n_bootstrap!r}."
+            f"n_replications must be an integer of at least 2, got {n_replications!r}."
         )
     if not (isinstance(min_group, (int, np.integer)) and min_group >= 2):
         raise SpecificationError(f"min_group must be an integer of at least 2, got {min_group!r}.")
@@ -2044,7 +2069,7 @@ def dimtest(
     tie_noise = generator.random(size=(n_test,))
     irfs = _dimtest.kernel_irfs(x, tie_noise, grid, 1.1 * n_test ** (-0.2))
     t_g = []
-    for _ in range(int(n_bootstrap)):
+    for _ in range(int(n_replications)):
         theta = generator.standard_normal(size=(n_test,))
         unif = generator.random(size=(n_test, n_items))
         sim = _dimtest.simulate_from_irfs(irfs, grid, theta, unif)

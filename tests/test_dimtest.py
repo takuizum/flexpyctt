@@ -109,8 +109,8 @@ def test_dimtest_with_given_assessment_items_uses_all_rows() -> None:
 
 def test_dimtest_is_reproducible() -> None:
     data = _simulate(6, 900, 12, 1.0)
-    first = dimtest(data, rng=2, n_bootstrap=20)
-    second = dimtest(data, rng=2, n_bootstrap=20)
+    first = dimtest(data, rng=2, n_replications=20)
+    second = dimtest(data, rng=2, n_replications=20)
     assert first.statistic == second.statistic
     np.testing.assert_array_equal(first.t_g, second.t_g)
 
@@ -118,7 +118,7 @@ def test_dimtest_is_reproducible() -> None:
 @pytest.mark.parametrize(
     ("kwargs", "match"),
     [
-        ({"n_bootstrap": 1}, "n_bootstrap"),
+        ({"n_replications": 1}, "n_replications"),
         ({"min_group": 1}, "min_group"),
         ({"training_fraction": 1.0}, "training_fraction"),
         ({"max_assessment_size": 1}, "max_assessment_size"),
