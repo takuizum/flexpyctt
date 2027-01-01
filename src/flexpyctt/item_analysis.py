@@ -1,4 +1,4 @@
-"""Classical item analysis (DESIGN.md §16.21).
+"""Classical item analysis (DESIGN.md §9).
 
 Scoring with an answer key (:func:`score_responses`), item statistics (:func:`item_analysis`),
 coefficients alpha and omega (:func:`coefficient_alpha`, :func:`coefficient_omega`) and option
@@ -10,7 +10,7 @@ from __future__ import annotations
 import warnings
 from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import ClassVar, Literal
 
 import numpy as np
 import pandas as pd
@@ -19,6 +19,7 @@ from scipy.stats import f as f_distribution
 from scipy.stats import norm
 
 from flexpyctt import _efa
+from flexpyctt._result import ResultMixin
 from flexpyctt.correlation import polychoric, smooth_correlation
 from flexpyctt.dimensionality import _pearson, _warn_efa
 from flexpyctt.errors import (
@@ -39,9 +40,13 @@ __all__ = [
 ]
 
 MissingRule = Literal["pairwise", "listwise"]
+"""Rules for missing responses (``missing``): every available pair, or complete rows only."""
 ItemCorrelation = Literal["pearson", "polyserial"]
+"""Item–total correlations of :func:`item_analysis`."""
 OmegaCorrelation = Literal["pearson", "polychoric"]
+"""Correlations of :func:`coefficient_omega`."""
 ScoringMissing = Literal["incorrect", "keep"]
+"""What :func:`score_responses` does with a missing response."""
 
 _MISSING_RULES = ("pairwise", "listwise")
 _ITEM_CORRELATIONS = ("pearson", "polyserial")
@@ -49,6 +54,7 @@ _OMEGA_CORRELATIONS = ("pearson", "polychoric")
 _SCORING_MISSING = ("incorrect", "keep")
 
 KeyLike = Mapping[str, object] | pd.Series | Sequence[object] | np.ndarray
+"""What ``key`` accepts: the keyed option of each item, by name or in column order."""
 
 
 # --------------------------------------------------------------------------------------------
@@ -293,7 +299,7 @@ def score_responses(
 
 
 @dataclass(frozen=True)
-class AlphaResult:
+class AlphaResult(ResultMixin):
     r"""Result of :func:`coefficient_alpha`.
 
     Attributes
@@ -551,7 +557,7 @@ def item_analysis(
 
 
 @dataclass(frozen=True)
-class OmegaResult:
+class OmegaResult(ResultMixin):
     r"""Result of :func:`coefficient_omega`.
 
     Attributes
@@ -567,13 +573,28 @@ class OmegaResult:
         was not positive definite).
     reversed_items : tuple of str
         Items with a negative loading, reversed before computing ``omega`` (empty if none).
+    n_items : int or None
+        Number of items.
+    n_obs : int or None
+        Respondents used (rows without any response are dropped).
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "omega",
+        "reversed_items",
+        "n_items",
+        "n_obs",
+        "loadings",
+        "uniquenesses",
+    )
 
     omega: float
     loadings: pd.Series
     uniquenesses: pd.Series
     correlation: pd.DataFrame
     reversed_items: tuple[str, ...]
+    n_items: int | None = None
+    n_obs: int | None = None
 
 
 def coefficient_omega(
@@ -625,8 +646,8 @@ def coefficient_omega(
 
     Notes
     -----
-    Hierarchical omega (:math:`\omega_h`) needs a rotated multi-factor solution and a
-    Schmid–Leiman transformation and is not provided.
+    Hierarchical omega (:math:`\omega_h`) and the omega total of a model with several
+    factors are in :func:`flexpyctt.hierarchical_omega`.
     """
     if correlation not in _OMEGA_CORRELATIONS:
         raise SpecificationError(
@@ -667,6 +688,8 @@ def coefficient_omega(
         uniquenesses=pd.Series(uniquenesses, index=names, name="uniqueness"),
         correlation=pd.DataFrame(mat, index=names, columns=names),
         reversed_items=reversed_items,
+        n_items=len(names),
+        n_obs=int(values.shape[0]),
     )
 
 

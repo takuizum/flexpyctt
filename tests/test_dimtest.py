@@ -1,4 +1,4 @@
-"""DIMTEST (DESIGN.md §16.16, VALIDATION.md V30).
+"""DIMTEST (DESIGN.md §7 and §10, V30).
 
 There is no reference implementation outside DIMPACK, so DIMTEST is accepted on a simulation
 study (``validation/simulation/dimtest_study.py``); these tests check the pieces against direct
@@ -109,8 +109,8 @@ def test_dimtest_with_given_assessment_items_uses_all_rows() -> None:
 
 def test_dimtest_is_reproducible() -> None:
     data = _simulate(6, 900, 12, 1.0)
-    first = dimtest(data, rng=2, n_bootstrap=20)
-    second = dimtest(data, rng=2, n_bootstrap=20)
+    first = dimtest(data, rng=2, n_replications=20)
+    second = dimtest(data, rng=2, n_replications=20)
     assert first.statistic == second.statistic
     np.testing.assert_array_equal(first.t_g, second.t_g)
 
@@ -118,7 +118,7 @@ def test_dimtest_is_reproducible() -> None:
 @pytest.mark.parametrize(
     ("kwargs", "match"),
     [
-        ({"n_bootstrap": 1}, "n_bootstrap"),
+        ({"n_replications": 1}, "n_replications"),
         ({"min_group": 1}, "min_group"),
         ({"training_fraction": 1.0}, "training_fraction"),
         ({"max_assessment_size": 1}, "max_assessment_size"),
@@ -143,7 +143,7 @@ def test_invalid_data() -> None:
 
 
 def test_small_simulation_study_type_i_error_and_power() -> None:
-    """A small version of validation/simulation/dimtest_study.py (VALIDATION.md V30)."""
+    """A small version of validation/simulation/dimtest_study.py (DESIGN.md §10, V30)."""
     null = [dimtest(_simulate(100 + r, 1000, 20, 1.0), rng=r) for r in range(20)]
     t = np.array([res.statistic for res in null])
     assert np.mean([res.p_value < 0.05 for res in null]) <= 0.15

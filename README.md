@@ -3,34 +3,22 @@
 English | [日本語](https://github.com/takuizum/flexpyctt/blob/main/README.ja.md)
 
 Item and test analysis that needs no fitted IRT model: polychoric correlations, tools for judging
-the number of dimensions of a test, classical item analysis and DIF screening on observed scores. It depends on NumPy, SciPy and pandas only (no JAX).
+the number of dimensions of a test, classical item analysis, reliability and the conditional
+standard error of measurement, and DIF screening on observed scores. It depends on NumPy, SciPy
+and pandas only (no JAX).
 
 flexpyctt is the model-free companion of [flexpyirt](https://pypi.org/project/flexpyirt/), which
 estimates IRT models. Installing flexpyirt installs flexpyctt as well; install flexpyctt alone when
 you do not fit models.
 
 - **Checked against R**: results are compared numerically with lavaan, psych, ltm, polycor,
-  EFAtools, EFA.dimensions, sirt and difR (see
+  EFAtools, GPArotation, EFA.dimensions, sirt, difR, csemTools, betafunctions, mirt, deltaPlotR, blox, coda, Bayesrel, Rcsdp, ordinal, MASS and VGAM (see
   [accuracy and validation](https://takuizum.github.io/flexpyirt/accuracy/)).
 - **Light**: no compilation step and no 64-bit configuration.
 
 > Under development (0.x). The public API may change before 1.0.0.
 
-**Documentation: <https://takuizum.github.io/flexpyirt/>**
-
-## Features
-
-| Feature | Details | Checked against |
-|---|---|---|
-| Polychoric correlations | `polychoric()`: polychoric / tetrachoric correlation matrices by two-step maximum likelihood, available-case missing data, lavaan's 2 x 2 zero-cell correction, smoothing of matrices that are not positive definite | lavaan `lavCor`, psych |
-| Parallel analysis | `parallel_analysis()`: polychoric or Pearson correlations, PCA or SMC eigenvalues, permutation or normal reference data, quantile or mean rule | EFAtools |
-| MAP and EKC | `velicer_map()` (original and revised), `empirical_kaiser()` | psych, EFA.dimensions, EFAtools |
-| Factor analysis and Hull | `efa()` (unrotated ULS / ML), `hull()` | psych, EFAtools |
-| Comparison data | `comparison_data()` (Ruscio & Roche, 2012) | EFAtools |
-| DETECT | `detect()`, `exploratory_detect()` (conditional covariances, DETECT, ASSI, RATIO) | sirt |
-| DIMTEST | `dimtest()` with bootstrap bias correction | simulation study |
-| Classical item analysis | `score_responses()` (scoring with an answer key), `item_analysis()` (difficulty, item–total and item–rest correlations: point-biserial or biserial / polyserial), `coefficient_alpha()` (alpha / KR-20, standardized alpha, Feldt interval, alpha if deleted), `coefficient_omega()` (omega total, Pearson or polychoric), `distractor_analysis()` (option statistics by score group) | psych, ltm, polycor |
-| DIF on observed scores | `mantel_haenszel()` (χ², common odds ratio, ETS delta and A / B / C classes), `mantel()` (ordered items, Liu–Agresti odds ratio), `generalized_mantel_haenszel()` (several groups, nominal categories), `logistic_dif()` (uniform / non-uniform, Nagelkerke ΔR²); purification of the matching score | difR, `mantelhaen.test` |
+**Documentation: <https://takuizum.github.io/flexpyctt/>**
 
 ## Installation
 
@@ -73,8 +61,25 @@ print(pa.n_factors, velicer_map(pc).n_factors, empirical_kaiser(pc).n_factors)
 Functions that draw random numbers take `rng` (an integer seed or a `numpy.random.Generator`), so
 results are reproducible.
 
-See the [user guide](https://takuizum.github.io/flexpyirt/guide/) and the
-[API reference](https://takuizum.github.io/flexpyirt/reference/) for every function.
+## Features
+
+| Area | Functions |
+|---|---|
+| Correlations | `polychoric()` (polychoric / tetrachoric) |
+| Number of dimensions | `parallel_analysis()`, `velicer_map()`, `empirical_kaiser()`, `efa()`, `factor_rotation()`, `schmid_leiman()`, `hull()`, `comparison_data()`, `detect()`, `exploratory_detect()`, `dimtest()` |
+| Classical item analysis | `score_responses()`, `item_analysis()`, `coefficient_alpha()`, `coefficient_omega()`, `distractor_analysis()` |
+| Reliability | `split_half()`, `guttman_lambda()`, `ten_berge_mu()`, `greatest_lower_bound()`, `revelle_beta()`, `reliability_standard_errors()`, `bayesian_reliability()`, `hierarchical_omega()` |
+| Conditional standard error of measurement | `conditional_sem()` (binomial, ANOVA, part-test, smoothing, compound binomial and bootstrap estimates; scale scores) |
+| DIF on observed scores | `mantel_haenszel()`, `mantel()`, `generalized_mantel_haenszel()`, `logistic_dif()`, `ordinal_logistic_dif()`, `standardization_dif()`, `standardized_mean_difference()`, `sibtest()`, `delta_plot()` |
+
+What each function computes, and the R packages it is checked against, are in the
+[feature list](https://takuizum.github.io/flexpyctt/features/).
+
+## Documentation
+
+- [User guide](https://takuizum.github.io/flexpyctt/guide/) — each function on simulated data: how to call it and how to read the result
+- [Feature list](https://takuizum.github.io/flexpyctt/features/) — what each function computes and the R packages it is checked against
+- [API reference](https://takuizum.github.io/flexpyctt/reference/) — arguments, results, errors and warnings of every public name
 
 ## License
 

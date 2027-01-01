@@ -2,33 +2,19 @@
 
 [English](https://github.com/takuizum/flexpyctt/blob/main/README.md) | 日本語
 
-推定済みの IRT モデルを使わない項目・テスト分析のライブラリです。ポリコリック相関、テストの次元数を調べる道具、
-古典的項目分析、観測得点による DIF の検出を提供します。依存は NumPy、SciPy、pandas だけです（JAX は不要）。
+推定済みの IRT モデルを使わない項目・テスト分析のライブラリである。ポリコリック相関、テストの次元数を調べる道具、
+古典的項目分析、信頼性と条件付き測定標準誤差、観測得点による DIF の検出を提供する。依存は NumPy、SciPy、pandas だけである（JAX は不要）。
 
-flexpyctt は、IRT モデルを推定する [flexpyirt](https://pypi.org/project/flexpyirt/) と対になるパッケージです。
-flexpyirt をインストールすると flexpyctt も入ります。モデルを推定しない場合は flexpyctt だけをインストールできます。
+flexpyctt は、IRT モデルを推定する [flexpyirt](https://pypi.org/project/flexpyirt/) と対になるパッケージである。
+flexpyirt をインストールすると flexpyctt も入る。モデルを推定しない場合は flexpyctt だけをインストールすればよい。
 
-- **R と数値照合済み**: 結果を lavaan、psych、ltm、polycor、EFAtools、EFA.dimensions、sirt、difR と数値で比べています
+- **R と数値照合済み**: 結果を lavaan、psych、ltm、polycor、EFAtools、GPArotation、EFA.dimensions、sirt、difR、csemTools、betafunctions、mirt、deltaPlotR、blox、coda、Bayesrel、Rcsdp、ordinal、MASS、VGAM と数値で比べています
   （[精度と検証](https://takuizum.github.io/flexpyirt/ja/accuracy/)）。
-- **軽い**: コンパイルも 64 ビットの設定も要りません。
+- **軽い**: コンパイルも 64 ビットの設定も要らない。
 
-> 開発中（0.x）。1.0.0 までは公開 API が変わることがあります。
+> 開発中（0.x）。1.0.0 までは公開 API が変わることがある。
 
-**ドキュメント: <https://takuizum.github.io/flexpyirt/ja/>**
-
-## 機能
-
-| 機能 | 内容 | 照合先 |
-|---|---|---|
-| ポリコリック相関 | `polychoric()`: 2 段階最尤法によるポリコリック・テトラコリック相関行列。欠測は利用可能なケースで扱う。lavaan と同じ 2 x 2 表のゼロセル補正。正定値でない行列の平滑化 | lavaan `lavCor`、psych |
-| 平行分析 | `parallel_analysis()`: ポリコリックまたは Pearson 相関、PCA または SMC の固有値、並べ替えまたは正規乱数の参照データ、分位点または平均の規則 | EFAtools |
-| MAP と EKC | `velicer_map()`（原法と改訂版）、`empirical_kaiser()` | psych、EFA.dimensions、EFAtools |
-| 因子分析と Hull 法 | `efa()`（回転なしの ULS / ML）、`hull()` | psych、EFAtools |
-| 比較データ法 | `comparison_data()`（Ruscio & Roche, 2012） | EFAtools |
-| DETECT | `detect()`、`exploratory_detect()`（条件付き共分散、DETECT、ASSI、RATIO） | sirt |
-| DIMTEST | `dimtest()`（ブートストラップによるバイアス補正） | シミュレーション |
-| 古典的項目分析 | `score_responses()`（正答キーによる採点）、`item_analysis()`（困難度、項目–合計・項目–残りの相関: 点双列相関または双列・多分系列相関）、`coefficient_alpha()`（α / KR-20、標準化 α、Feldt の信頼区間、項目を除いたときの α）、`coefficient_omega()`（ω total。Pearson またはポリコリック相関）、`distractor_analysis()`（得点群ごとの選択肢の統計量） | psych、ltm、polycor |
-| 観測得点による DIF | `mantel_haenszel()`（χ²、共通オッズ比、ETS のデルタと A / B / C 分類）、`mantel()`（順序のある項目、Liu–Agresti のオッズ比）、`generalized_mantel_haenszel()`（多群、名義カテゴリ）、`logistic_dif()`（均一・不均一、Nagelkerke の ΔR²）。マッチング得点の純化つき | difR、`mantelhaen.test` |
+**ドキュメント: <https://takuizum.github.io/flexpyctt/ja/>**
 
 ## インストール
 
@@ -40,7 +26,7 @@ pip install flexpyctt  # または: uv add flexpyctt
 
 ## クイックスタート
 
-1 列が 1 項目、1 行が 1 人の DataFrame（または配列）を渡します。反応は順序のあるカテゴリのコードで、欠測は NaN です。
+1 列が 1 項目、1 行が 1 人の DataFrame（または配列）を渡す。反応は順序のあるカテゴリのコードで、欠測は NaN である。
 
 ```python
 import numpy as np
@@ -67,10 +53,26 @@ pa = parallel_analysis(df, rng=0)  # rng: シードまたは numpy.random.Genera
 print(pa.n_factors, velicer_map(pc).n_factors, empirical_kaiser(pc).n_factors)
 ```
 
-乱数を使う関数は `rng`（整数のシードまたは `numpy.random.Generator`）を受け取るので、結果を再現できます。
+乱数を使う関数は `rng`（整数のシードまたは `numpy.random.Generator`）を受け取るので、結果を再現できる。
 
-各関数の詳細は[ユーザーガイド](https://takuizum.github.io/flexpyirt/ja/guide/)と
-[API リファレンス](https://takuizum.github.io/flexpyirt/ja/reference/)を参照してください。
+## 機能
+
+| 分野 | 関数 |
+|---|---|
+| 相関 | `polychoric()`（ポリコリック・テトラコリック相関） |
+| 次元数 | `parallel_analysis()`、`velicer_map()`、`empirical_kaiser()`、`efa()`、`factor_rotation()`、`schmid_leiman()`、`hull()`、`comparison_data()`、`detect()`、`exploratory_detect()`、`dimtest()` |
+| 古典的項目分析 | `score_responses()`、`item_analysis()`、`coefficient_alpha()`、`coefficient_omega()`、`distractor_analysis()` |
+| 信頼性 | `split_half()`、`guttman_lambda()`、`ten_berge_mu()`、`greatest_lower_bound()`、`revelle_beta()`、`reliability_standard_errors()`、`bayesian_reliability()`、`hierarchical_omega()` |
+| 条件付き測定標準誤差 | `conditional_sem()`（二項、分散分析、部分テスト、平滑化、複合二項、ブートストラップによる推定。尺度得点） |
+| 観測得点による DIF | `mantel_haenszel()`、`mantel()`、`generalized_mantel_haenszel()`、`logistic_dif()`、`ordinal_logistic_dif()`、`standardization_dif()`、`standardized_mean_difference()`、`sibtest()`、`delta_plot()` |
+
+各関数が何を計算するかと、照合している R パッケージは [機能一覧](https://takuizum.github.io/flexpyctt/ja/features/) にある。
+
+## ドキュメント
+
+- [ユーザーガイド](https://takuizum.github.io/flexpyctt/ja/guide/) — シミュレーションしたデータで、各関数の使い方と結果の読み方を説明する
+- [機能一覧](https://takuizum.github.io/flexpyctt/ja/features/) — 各関数が何を計算するかと、照合している R パッケージ
+- [API リファレンス](https://takuizum.github.io/flexpyctt/ja/reference/) — すべての公開名の引数、結果、例外と警告
 
 ## ライセンス
 

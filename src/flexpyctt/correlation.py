@@ -1,4 +1,4 @@
-"""Polychoric and tetrachoric correlations (DESIGN.md §16.9, §16.18).
+"""Polychoric and tetrachoric correlations (DESIGN.md §2).
 
 Public entry point :func:`polychoric` and result object :class:`PolychoricResult`. The NumPy /
 SciPy kernels (bivariate normal distribution function, maximum likelihood for all pairs) are in
@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import warnings
 from dataclasses import dataclass
+from typing import ClassVar
 
 import numpy as np
 import pandas as pd
 from scipy.special import ndtri
 
 from flexpyctt._polychoric import fit_pairs
+from flexpyctt._result import ResultMixin
 from flexpyctt.errors import (
     ConvergenceWarning,
     HeywoodWarning,
@@ -30,7 +32,7 @@ _SMOOTH_EIGEN_TOL = 1e-12
 
 
 @dataclass(frozen=True)
-class PolychoricResult:
+class PolychoricResult(ResultMixin):
     r"""Polychoric / tetrachoric correlation matrix and per-pair diagnostics.
 
     Attributes
@@ -58,7 +60,17 @@ class PolychoricResult:
         Whether ``correlation`` differs from ``unsmoothed_correlation`` by smoothing.
     min_eigenvalue : float
         Smallest eigenvalue of ``unsmoothed_correlation``.
+    n_items : int
+        Property: the number of items (the size of ``correlation``). ``n_obs`` is the table per
+        pair above, so there is no single number of respondents.
     """
+
+    _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "n_items",
+        "smoothed",
+        "min_eigenvalue",
+        "correlation",
+    )
 
     correlation: pd.DataFrame
     unsmoothed_correlation: pd.DataFrame
@@ -70,6 +82,11 @@ class PolychoricResult:
     zero_cell_corrected: pd.DataFrame
     smoothed: bool
     min_eigenvalue: float
+
+    @property
+    def n_items(self) -> int:
+        """Number of items."""
+        return int(self.correlation.shape[0])
 
 
 def smooth_correlation(correlation: np.ndarray) -> tuple[np.ndarray, bool]:
