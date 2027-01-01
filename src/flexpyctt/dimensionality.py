@@ -139,12 +139,15 @@ class EmpiricalKaiserResult(ResultMixin):
         EKC reference eigenvalues :math:`l_j`.
     n_obs : int
         Sample size used.
+    n_items : int or None
+        Number of items (variables of the correlation matrix).
     """
 
     n_factors: int
     eigenvalues: np.ndarray
     reference: np.ndarray
     n_obs: int
+    n_items: int | None = None
 
 
 def _default_n_obs(correlation: object, n_obs: int | None) -> int:
@@ -206,6 +209,7 @@ def empirical_kaiser(
         eigenvalues=values,
         reference=reference,
         n_obs=n,
+        n_items=int(p),
     )
 
 
@@ -224,11 +228,14 @@ class MAPResult(ResultMixin):
         (the partial correlations are then undefined; EFA.dimensions stops there too).
     power : int
         2 (Velicer, 1976) or 4 (Velicer, Eaton & Fava, 2000).
+    n_items : int or None
+        Number of items (variables of the correlation matrix).
     """
 
     n_factors: int
     statistic: np.ndarray
     power: int
+    n_items: int | None = None
 
 
 def velicer_map(
@@ -285,7 +292,9 @@ def velicer_map(
         scale = 1.0 / np.sqrt(np.diag(partial))
         rstar = partial * scale[:, None] * scale[None, :]
         stats[m] = np.sum(rstar[off] ** power) / (p * (p - 1))
-    return MAPResult(n_factors=int(np.nanargmin(stats)), statistic=stats, power=int(power))
+    return MAPResult(
+        n_factors=int(np.nanargmin(stats)), statistic=stats, power=int(power), n_items=int(p)
+    )
 
 
 # ----------------------------------------------------------------------------- parallel analysis
@@ -315,6 +324,10 @@ class ParallelAnalysisResult(ResultMixin):
     n_skipped : int
         Permutation replications whose correlations could not be estimated (see Notes of
         :func:`parallel_analysis`); they are excluded.
+    n_items : int or None
+        Number of items.
+    n_obs : int or None
+        Respondents (rows of the data).
     """
 
     _summary_fields: ClassVar[tuple[str, ...] | None] = (
@@ -324,6 +337,8 @@ class ParallelAnalysisResult(ResultMixin):
         "reference_kind",
         "quantile",
         "n_skipped",
+        "n_items",
+        "n_obs",
         "observed",
         "reference",
     )
@@ -339,6 +354,8 @@ class ParallelAnalysisResult(ResultMixin):
     correlation_kind: str
     quantile: float | None
     n_skipped: int
+    n_items: int | None = None
+    n_obs: int | None = None
 
 
 def _pearson(values: np.ndarray) -> np.ndarray:
@@ -553,6 +570,8 @@ def parallel_analysis(
         correlation_kind=correlation,
         quantile=None if quantile is None else float(quantile),
         n_skipped=n_skipped,
+        n_items=int(p),
+        n_obs=int(n_obs),
     )
 
 
@@ -593,10 +612,13 @@ class DetectResult(ResultMixin):
         The item partition used.
     n_obs : int
         Number of respondents.
+    n_items : int or None
+        Number of items.
     """
 
     _summary_fields: ClassVar[tuple[str, ...] | None] = (
         "n_obs",
+        "n_items",
         "indices",
         "clusters",
     )
@@ -605,6 +627,7 @@ class DetectResult(ResultMixin):
     conditional_covariance: pd.DataFrame
     clusters: pd.Series
     n_obs: int
+    n_items: int | None = None
 
     @property
     def detect(self) -> float:
@@ -685,6 +708,7 @@ def detect(
         conditional_covariance=pd.DataFrame(ccov, index=names, columns=names),
         clusters=pd.Series(codes + 1, index=names, name="cluster"),
         n_obs=int(values.shape[0]),
+        n_items=int(values.shape[1]),
     )
 
 
@@ -704,10 +728,16 @@ class ExploratoryDetectResult(ResultMixin):
         ``k`` with the largest estimation-half DETECT (sirt's choice).
     estimation_rows, validation_rows : numpy.ndarray
         Row positions of the two halves.
+    n_items : int or None
+        Number of items.
+    n_obs : int or None
+        Respondents used (both halves).
     """
 
     _summary_fields: ClassVar[tuple[str, ...] | None] = (
         "n_clusters",
+        "n_items",
+        "n_obs",
         "table",
     )
 
@@ -716,6 +746,8 @@ class ExploratoryDetectResult(ResultMixin):
     n_clusters: int
     estimation_rows: np.ndarray
     validation_rows: np.ndarray
+    n_items: int | None = None
+    n_obs: int | None = None
 
 
 def exploratory_detect(
@@ -804,6 +836,8 @@ def exploratory_detect(
         n_clusters=best,
         estimation_rows=est,
         validation_rows=val,
+        n_items=int(n_items),
+        n_obs=int(n_obs),
     )
 
 
@@ -1374,6 +1408,10 @@ class EFAResult(ResultMixin):
     rotated : RotationResult or None
         The result of the rotation (rotation matrix, criterion value, convergence); ``None``
         without a rotation.
+    n_items : int or None
+        Number of items (variables of the correlation matrix).
+    n_obs : int or None
+        Sample size used for the fit indices; ``None`` when it was not given.
     factor_correlations : pandas.DataFrame
         Property: the correlations of the factors, the identity unless the rotation is oblique.
     structure : pandas.DataFrame
@@ -1396,6 +1434,8 @@ class EFAResult(ResultMixin):
     fit: dict[str, float]
     rotation: str = "none"
     rotated: RotationResult | None = None
+    n_items: int | None = None
+    n_obs: int | None = None
 
     @property
     def factor_correlations(self) -> pd.DataFrame:
@@ -1533,6 +1573,8 @@ def efa(
         fit=fit,
         rotation=rotation,
         rotated=rotated,
+        n_items=int(p),
+        n_obs=n,
     )
 
 
@@ -1567,6 +1609,10 @@ class HullResult(ResultMixin):
         EFA estimator.
     max_factors : int
         Largest number of factors fitted.
+    n_items : int or None
+        Number of items (variables of the correlation matrix).
+    n_obs : int or None
+        Sample size used; ``None`` when it was not given.
     """
 
     n_factors: int
@@ -1574,6 +1620,8 @@ class HullResult(ResultMixin):
     fit_index: str
     method: str
     max_factors: int
+    n_items: int | None = None
+    n_obs: int | None = None
 
 
 def hull(
@@ -1715,7 +1763,13 @@ def hull(
             stacklevel=2,
         )
     return HullResult(
-        n_factors=selected, table=table, fit_index=fit_index, method=method, max_factors=j
+        n_factors=selected,
+        table=table,
+        fit_index=fit_index,
+        method=method,
+        max_factors=j,
+        n_items=int(p),
+        n_obs=n,
     )
 
 
@@ -1738,11 +1792,17 @@ class ComparisonDataResult(ResultMixin):
         RMSE of the generated populations' correlations against the observed ones.
     max_factors : int
         Largest number of factors that could be tested.
+    n_items : int or None
+        Number of items (variables).
+    n_obs : int or None
+        Respondents.
     """
 
     _summary_fields: ClassVar[tuple[str, ...] | None] = (
         "n_factors",
         "max_factors",
+        "n_items",
+        "n_obs",
         "p_values",
         "population_rmse",
     )
@@ -1752,6 +1812,8 @@ class ComparisonDataResult(ResultMixin):
     p_values: pd.Series
     population_rmse: pd.Series
     max_factors: int
+    n_items: int | None = None
+    n_obs: int | None = None
 
 
 @renamed_arguments(n_samples="n_replications")
@@ -1875,6 +1937,8 @@ def comparison_data(
         p_values=pd.Series(p_values, name="p", dtype=np.float64),
         population_rmse=pd.Series(population_rmse, name="population_rmse"),
         max_factors=k_max,
+        n_items=int(p),
+        n_obs=int(n_obs),
     )
 
 
@@ -1900,6 +1964,10 @@ class DimtestResult(ResultMixin):
         Partitioning-score groups used on the test sample.
     training_rows, test_rows : numpy.ndarray
         Row positions used to select the AT (empty when ``assessment_items`` is given) and to test.
+    n_items : int or None
+        Number of items (AT and PT together).
+    n_obs : int or None
+        Respondents (training and test rows together).
     """
 
     _summary_fields: ClassVar[tuple[str, ...] | None] = (
@@ -1907,6 +1975,8 @@ class DimtestResult(ResultMixin):
         "p_value",
         "t_l",
         "n_groups",
+        "n_items",
+        "n_obs",
         "assessment_items",
         "partitioning_items",
     )
@@ -1920,6 +1990,8 @@ class DimtestResult(ResultMixin):
     n_groups: int
     training_rows: np.ndarray
     test_rows: np.ndarray
+    n_items: int | None = None
+    n_obs: int | None = None
 
 
 def _select_assessment_items(x: np.ndarray, max_size: int) -> np.ndarray:
@@ -2090,4 +2162,6 @@ def dimtest(
         n_groups=int(n_groups),
         training_rows=train,
         test_rows=test,
+        n_items=int(n_items),
+        n_obs=int(n_obs),
     )

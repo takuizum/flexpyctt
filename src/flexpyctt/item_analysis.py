@@ -573,11 +573,17 @@ class OmegaResult(ResultMixin):
         was not positive definite).
     reversed_items : tuple of str
         Items with a negative loading, reversed before computing ``omega`` (empty if none).
+    n_items : int or None
+        Number of items.
+    n_obs : int or None
+        Respondents used (rows without any response are dropped).
     """
 
     _summary_fields: ClassVar[tuple[str, ...] | None] = (
         "omega",
         "reversed_items",
+        "n_items",
+        "n_obs",
         "loadings",
         "uniquenesses",
     )
@@ -587,6 +593,8 @@ class OmegaResult(ResultMixin):
     uniquenesses: pd.Series
     correlation: pd.DataFrame
     reversed_items: tuple[str, ...]
+    n_items: int | None = None
+    n_obs: int | None = None
 
 
 def coefficient_omega(
@@ -680,6 +688,8 @@ def coefficient_omega(
         uniquenesses=pd.Series(uniquenesses, index=names, name="uniqueness"),
         correlation=pd.DataFrame(mat, index=names, columns=names),
         reversed_items=reversed_items,
+        n_items=len(names),
+        n_obs=int(values.shape[0]),
     )
 
 

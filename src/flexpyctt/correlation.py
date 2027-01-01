@@ -60,9 +60,13 @@ class PolychoricResult(ResultMixin):
         Whether ``correlation`` differs from ``unsmoothed_correlation`` by smoothing.
     min_eigenvalue : float
         Smallest eigenvalue of ``unsmoothed_correlation``.
+    n_items : int
+        Property: the number of items (the size of ``correlation``). ``n_obs`` is the table per
+        pair above, so there is no single number of respondents.
     """
 
     _summary_fields: ClassVar[tuple[str, ...] | None] = (
+        "n_items",
         "smoothed",
         "min_eigenvalue",
         "correlation",
@@ -78,6 +82,11 @@ class PolychoricResult(ResultMixin):
     zero_cell_corrected: pd.DataFrame
     smoothed: bool
     min_eigenvalue: float
+
+    @property
+    def n_items(self) -> int:
+        """Number of items."""
+        return int(self.correlation.shape[0])
 
 
 def smooth_correlation(correlation: np.ndarray) -> tuple[np.ndarray, bool]:
