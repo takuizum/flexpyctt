@@ -157,10 +157,27 @@ of something that has a name already.
 - The main DataFrame of a result is `table`. Shared fields keep their names: `n_items`, `n_obs`,
   `converged`, `n_iter`, `method`, `n_factors`. Values derived from the fields are properties
   (`DIFResult.flagged_items`). New fields go last and have a default, so that the class can still
-  be built positionally.
+  be built positionally. `n_items` / `n_obs` added to a released class are `int | None = None`
+  (`None`: not recorded, or `n_obs` was not given); a class that other code builds
+  (`PolychoricResult`, which flexpyirt constructs) gets a property instead.
 - Columns are lowercase `snake_case`: `item`, `estimate`, `se`, `lower`, `upper`, `chi2`, `df`,
   `p`, `adj_p`, `flagged`.
 - Results have no plotting methods.
+
+**Renaming something released**
+
+- A released argument is renamed in a minor release, and the former keyword keeps working for
+  **one minor version**: `@_validation.renamed_arguments(old="new")` on the function forwards it
+  with a `DeprecationWarning` (`stacklevel=2`, so it points at the caller) and raises
+  `SpecificationError` when both names are passed. The signature shows the current name only;
+  the docstring describes the former one under `.. deprecated:: 0.X` in `Notes`, and the
+  reference in a line that starts with *Deprecated*. The former name is removed in the next
+  minor release.
+- A renamed field of a result class keeps the former name as a read-only property that emits the
+  same warning, for the same time.
+- The tests, the README and the guide use the current names only: `pyproject.toml` turns these
+  warnings into errors in the test suite. The PR that renames lists the former names in its
+  body, for the release notes and for flexpyirt.
 
 **Docstrings**
 

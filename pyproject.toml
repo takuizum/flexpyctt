@@ -108,3 +108,7 @@ markers = [
     "slow: takes more than ~5 s; skipped on PR/push CI, run nightly and on release PRs. Deselect locally with -m 'not slow'.",
 ]
 xfail_strict = true
+filterwarnings = [
+    # A name deprecated here must not be used by the tests, the README or the guide.
+    "error:.*is deprecated and will be removed in a later minor release:DeprecationWarning",
+]

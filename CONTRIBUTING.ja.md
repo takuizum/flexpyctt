@@ -148,10 +148,23 @@ flexpyctt は、公開名を再公開している [flexpyirt](https://github.com
   あるクラスは、要約に出すものを `_summary_fields` に並べる。結果が表 1 つの関数は DataFrame を返す。
 - 結果の主な DataFrame は `table` とする。共通するフィールドは同じ名前にする: `n_items`、`n_obs`、`converged`、
   `n_iter`、`method`、`n_factors`。フィールドから導く値はプロパティにする（`DIFResult.flagged_items`）。
-  新しいフィールドは最後に足して既定値を付け、位置引数でクラスを作れるままにする。
+  新しいフィールドは最後に足して既定値を付け、位置引数でクラスを作れるままにする。リリース済みのクラスに足す
+  `n_items`・`n_obs` は `int | None = None` にする（`None` は「記録されていない」か「`n_obs` が与えられなかった」）。
+  ほかのコードが組み立てるクラス（flexpyirt が作る `PolychoricResult`）には、フィールドではなくプロパティを足す。
 - 列名は小文字の `snake_case` にする: `item`、`estimate`、`se`、`lower`、`upper`、`chi2`、`df`、`p`、`adj_p`、
   `flagged`。
 - 結果に作図のメソッドは持たせない。
+
+**リリース済みのものの改名**
+
+- リリース済みの引数の改名はマイナーリリースで行い、古いキーワードは **1 マイナーバージョンの間**そのまま使える
+  ようにする。関数に `@_validation.renamed_arguments(old="new")` を付けると、古いキーワードを新しい名前に渡し、
+  `DeprecationWarning`（`stacklevel=2`。呼び出し側の行を指す）を出し、両方の名前が渡されたら `SpecificationError` を
+  出す。シグネチャには現在の名前だけが出る。docstring では `Notes` の `.. deprecated:: 0.X` に、リファレンスでは
+  「*非推奨*」で始まる行に古い名前を書く。古い名前は次のマイナーリリースで削除する。
+- 結果クラスのフィールドを改名するときは、古い名前を同じ警告を出す読み取り専用のプロパティとして、同じ期間残す。
+- テスト、README、ガイドは現在の名前だけを使う。`pyproject.toml` が、テストの中でこの警告をエラーにする。改名する
+  PR は、リリースノートと flexpyirt のために、古い名前の一覧を本文に書く。
 
 **docstring**
 

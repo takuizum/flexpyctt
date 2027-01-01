@@ -20,7 +20,7 @@ from scipy.stats import norm
 
 from flexpyctt import _comparison_data, _detect, _dimtest, _efa, _rotation
 from flexpyctt._result import ResultMixin
-from flexpyctt._validation import as_generator
+from flexpyctt._validation import as_generator, renamed_arguments
 from flexpyctt.correlation import (
     PolychoricResult,
     _coerce_ordinal,
@@ -139,12 +139,15 @@ class EmpiricalKaiserResult(ResultMixin):
         EKC reference eigenvalues :math:`l_j`.
     n_obs : int
         Sample size used.
+    n_items : int or None
+        Number of items (variables of the correlation matrix).
     """
 
     n_factors: int
     eigenvalues: np.ndarray
     reference: np.ndarray
     n_obs: int
+    n_items: int | None = None
 
 
 def _default_n_obs(correlation: object, n_obs: int | None) -> int:
@@ -206,6 +209,7 @@ def empirical_kaiser(
         eigenvalues=values,
         reference=reference,
         n_obs=n,
+        n_items=int(p),
     )
 
 
@@ -224,11 +228,14 @@ class MAPResult(ResultMixin):
         (the partial correlations are then undefined; EFA.dimensions stops there too).
     power : int
         2 (Velicer, 1976) or 4 (Velicer, Eaton & Fava, 2000).
+    n_items : int or None
+        Number of items (variables of the correlation matrix).
     """
 
     n_factors: int
     statistic: np.ndarray
     power: int
+    n_items: int | None = None
 
 
 def velicer_map(
@@ -285,7 +292,9 @@ def velicer_map(
         scale = 1.0 / np.sqrt(np.diag(partial))
         rstar = partial * scale[:, None] * scale[None, :]
         stats[m] = np.sum(rstar[off] ** power) / (p * (p - 1))
-    return MAPResult(n_factors=int(np.nanargmin(stats)), statistic=stats, power=int(power))
+    return MAPResult(
+        n_factors=int(np.nanargmin(stats)), statistic=stats, power=int(power), n_items=int(p)
+    )
 
 
 # ----------------------------------------------------------------------------- parallel analysis
@@ -315,6 +324,10 @@ class ParallelAnalysisResult(ResultMixin):
     n_skipped : int
         Permutation replications whose correlations could not be estimated (see Notes of
         :func:`parallel_analysis`); they are excluded.
+    n_items : int or None
+        Number of items.
+    n_obs : int or None
+        Respondents (rows of the data).
     """
 
     _summary_fields: ClassVar[tuple[str, ...] | None] = (
@@ -324,6 +337,8 @@ class ParallelAnalysisResult(ResultMixin):
         "reference_kind",
         "quantile",
         "n_skipped",
+        "n_items",
+        "n_obs",
         "observed",
         "reference",
     )
@@ -339,6 +354,8 @@ class ParallelAnalysisResult(ResultMixin):
     correlation_kind: str
     quantile: float | None
     n_skipped: int
+    n_items: int | None = None
+    n_obs: int | None = None
 
 
 def _pearson(values: np.ndarray) -> np.ndarray:
@@ -553,6 +570,8 @@ def parallel_analysis(
         correlation_kind=correlation,
         quantile=None if quantile is None else float(quantile),
         n_skipped=n_skipped,
+        n_items=int(p),
+        n_obs=int(n_obs),
     )
 
 
@@ -593,10 +612,13 @@ class DetectResult(ResultMixin):
         The item partition used.
     n_obs : int
         Number of respondents.
+    n_items : int or None
+        Number of items.
     """
 
     _summary_fields: ClassVar[tuple[str, ...] | None] = (
         "n_obs",
+        "n_items",
         "indices",
         "clusters",
     )
@@ -605,6 +627,7 @@ class DetectResult(ResultMixin):
     conditional_covariance: pd.DataFrame
     clusters: pd.Series
     n_obs: int
+    n_items: int | None = None
 
     @property
     def detect(self) -> float:
@@ -685,6 +708,7 @@ def detect(
         conditional_covariance=pd.DataFrame(ccov, index=names, columns=names),
         clusters=pd.Series(codes + 1, index=names, name="cluster"),
         n_obs=int(values.shape[0]),
+        n_items=int(values.shape[1]),
     )
 
 
@@ -704,10 +728,16 @@ class ExploratoryDetectResult(ResultMixin):
         ``k`` with the largest estimation-half DETECT (sirt's choice).
     estimation_rows, validation_rows : numpy.ndarray
         Row positions of the two halves.
+    n_items : int or None
+        Number of items.
+    n_obs : int or None
+        Respondents used (both halves).
     """
 
     _summary_fields: ClassVar[tuple[str, ...] | None] = (
         "n_clusters",
+        "n_items",
+        "n_obs",
         "table",
     )
 
@@ -716,6 +746,8 @@ class ExploratoryDetectResult(ResultMixin):
     n_clusters: int
     estimation_rows: np.ndarray
     validation_rows: np.ndarray
+    n_items: int | None = None
+    n_obs: int | None = None
 
 
 def exploratory_detect(
@@ -804,6 +836,8 @@ def exploratory_detect(
         n_clusters=best,
         estimation_rows=est,
         validation_rows=val,
+        n_items=int(n_items),
+        n_obs=int(n_obs),
     )
 
 
@@ -1374,6 +1408,10 @@ class EFAResult(ResultMixin):
     rotated : RotationResult or None
         The result of the rotation (rotation matrix, criterion value, convergence); ``None``
         without a rotation.
+    n_items : int or None
+        Number of items (variables of the correlation matrix).
+    n_obs : int or None
+        Sample size used for the fit indices; ``None`` when it was not given.
     factor_correlations : pandas.DataFrame
         Property: the correlations of the factors, the identity unless the rotation is oblique.
     structure : pandas.DataFrame
@@ -1396,6 +1434,8 @@ class EFAResult(ResultMixin):
     fit: dict[str, float]
     rotation: str = "none"
     rotated: RotationResult | None = None
+    n_items: int | None = None
+    n_obs: int | None = None
 
     @property
     def factor_correlations(self) -> pd.DataFrame:
@@ -1533,6 +1573,8 @@ def efa(
         fit=fit,
         rotation=rotation,
         rotated=rotated,
+        n_items=int(p),
+        n_obs=n,
     )
 
 
@@ -1567,6 +1609,10 @@ class HullResult(ResultMixin):
         EFA estimator.
     max_factors : int
         Largest number of factors fitted.
+    n_items : int or None
+        Number of items (variables of the correlation matrix).
+    n_obs : int or None
+        Sample size used; ``None`` when it was not given.
     """
 
     n_factors: int
@@ -1574,6 +1620,8 @@ class HullResult(ResultMixin):
     fit_index: str
     method: str
     max_factors: int
+    n_items: int | None = None
+    n_obs: int | None = None
 
 
 def hull(
@@ -1715,7 +1763,13 @@ def hull(
             stacklevel=2,
         )
     return HullResult(
-        n_factors=selected, table=table, fit_index=fit_index, method=method, max_factors=j
+        n_factors=selected,
+        table=table,
+        fit_index=fit_index,
+        method=method,
+        max_factors=j,
+        n_items=int(p),
+        n_obs=n,
     )
 
 
@@ -1738,11 +1792,17 @@ class ComparisonDataResult(ResultMixin):
         RMSE of the generated populations' correlations against the observed ones.
     max_factors : int
         Largest number of factors that could be tested.
+    n_items : int or None
+        Number of items (variables).
+    n_obs : int or None
+        Respondents.
     """
 
     _summary_fields: ClassVar[tuple[str, ...] | None] = (
         "n_factors",
         "max_factors",
+        "n_items",
+        "n_obs",
         "p_values",
         "population_rmse",
     )
@@ -1752,15 +1812,18 @@ class ComparisonDataResult(ResultMixin):
     p_values: pd.Series
     population_rmse: pd.Series
     max_factors: int
+    n_items: int | None = None
+    n_obs: int | None = None
 
 
+@renamed_arguments(n_samples="n_replications")
 def comparison_data(
     data: pd.DataFrame | np.ndarray,
     *,
     rng: np.random.Generator | int,
     max_factors: int | None = None,
     n_population: int = 10000,
-    n_samples: int = 500,
+    n_replications: int = 500,
     alpha: float = 0.30,
     max_iter: int = 50,
 ) -> ComparisonDataResult:
@@ -1768,7 +1831,7 @@ def comparison_data(
 
     For :math:`k=1,2,\dots`, a population of ``n_population`` cases with :math:`k` common
     factors that reproduces the observed Pearson correlations and every variable's observed
-    distribution is generated (Ruscio & Kaczetow, 2008); ``n_samples`` samples of the data's
+    distribution is generated (Ruscio & Kaczetow, 2008); ``n_replications`` samples of the data's
     size are drawn from it and the RMSE between their eigenvalues and the observed eigenvalues is
     recorded. Adding the :math:`k`-th factor is kept while the RMSE with :math:`k` factors is
     smaller than with :math:`k-1` by a one-sided Mann–Whitney test at ``alpha`` (0.30, as
@@ -1785,8 +1848,8 @@ def comparison_data(
         freedom).
     n_population : int, default 10000
         Size of each comparison population.
-    n_samples : int, default 500
-        Samples drawn from each population.
+    n_replications : int, default 500
+        Samples drawn from each population (EFAtools' ``N_samples``).
     alpha : float, default 0.30
         Level of the sequential tests.
     max_iter : int, default 50
@@ -1799,7 +1862,19 @@ def comparison_data(
     Raises
     ------
     SpecificationError
-        Missing responses, a constant variable, too few variables, or invalid options.
+        Missing responses, a constant variable, too few variables, or invalid options; both
+        ``n_replications`` and its former name ``n_samples`` given.
+
+    Warns
+    -----
+    DeprecationWarning
+        ``n_samples`` was passed.
+
+    Notes
+    -----
+    .. deprecated:: 0.2
+        ``n_samples`` is the former name of ``n_replications``. It is still accepted as a
+        keyword, with a ``DeprecationWarning``, and will be removed in 0.3.
     """
     generator = as_generator(rng, required=True)
     _, values = _coerce_ordinal(data)
@@ -1817,7 +1892,7 @@ def comparison_data(
         k_max = min(int(max_factors), cap)
     else:
         raise SpecificationError(f"max_factors must be a positive integer, got {max_factors!r}.")
-    for name, value in (("n_population", n_population), ("n_samples", n_samples)):
+    for name, value in (("n_population", n_population), ("n_replications", n_replications)):
         if not (isinstance(value, (int, np.integer)) and value >= 2):
             raise SpecificationError(f"{name} must be an integer of at least 2, got {value!r}.")
     if not (0.0 < float(alpha) < 1.0):
@@ -1844,11 +1919,11 @@ def comparison_data(
             corr, dists, shared, unique, max_iter=int(max_iter)
         )
         population_rmse[k] = pop_rmse
-        boot = generator.integers(0, int(n_population), size=(int(n_samples), n_obs))
+        boot = generator.integers(0, int(n_population), size=(int(n_replications), n_obs))
         rmse[k] = np.concatenate(
             [
                 _comparison_data.eigenvalue_rmse(pop[boot[s : s + chunk]], observed)
-                for s in range(0, int(n_samples), chunk)
+                for s in range(0, int(n_replications), chunk)
             ]
         )
         if k > 1:
@@ -1862,6 +1937,8 @@ def comparison_data(
         p_values=pd.Series(p_values, name="p", dtype=np.float64),
         population_rmse=pd.Series(population_rmse, name="population_rmse"),
         max_factors=k_max,
+        n_items=int(p),
+        n_obs=int(n_obs),
     )
 
 
@@ -1887,6 +1964,10 @@ class DimtestResult(ResultMixin):
         Partitioning-score groups used on the test sample.
     training_rows, test_rows : numpy.ndarray
         Row positions used to select the AT (empty when ``assessment_items`` is given) and to test.
+    n_items : int or None
+        Number of items (AT and PT together).
+    n_obs : int or None
+        Respondents (training and test rows together).
     """
 
     _summary_fields: ClassVar[tuple[str, ...] | None] = (
@@ -1894,6 +1975,8 @@ class DimtestResult(ResultMixin):
         "p_value",
         "t_l",
         "n_groups",
+        "n_items",
+        "n_obs",
         "assessment_items",
         "partitioning_items",
     )
@@ -1907,6 +1990,8 @@ class DimtestResult(ResultMixin):
     n_groups: int
     training_rows: np.ndarray
     test_rows: np.ndarray
+    n_items: int | None = None
+    n_obs: int | None = None
 
 
 def _select_assessment_items(x: np.ndarray, max_size: int) -> np.ndarray:
@@ -1931,13 +2016,14 @@ def _select_assessment_items(x: np.ndarray, max_size: int) -> np.ndarray:
     return np.asarray(best[1], dtype=np.int64)
 
 
+@renamed_arguments(n_bootstrap="n_replications")
 def dimtest(
     data: pd.DataFrame | np.ndarray,
     *,
     rng: np.random.Generator | int,
     assessment_items: Sequence[str] | None = None,
     training_fraction: float = 1 / 3,
-    n_bootstrap: int = 100,
+    n_replications: int = 100,
     min_group: int = 20,
     max_assessment_size: int | None = None,
 ) -> DimtestResult:
@@ -1948,8 +2034,8 @@ def dimtest(
     unidimensionality and positive when the AT measures a dimension the PT does not;
     :math:`T_L` (Nandakumar & Stout, 1993; :func:`flexpyctt._dimtest.t_l_statistic`) sums their
     standardized group-wise totals. Its bias is estimated by the mean :math:`\bar T_G` of
-    :math:`T_L` over ``n_bootstrap`` unidimensional data sets generated from kernel-smoothed item
-    response functions of the test sample (Ramsay, 1991, bandwidth :math:`1.1N^{-1/5}`;
+    :math:`T_L` over ``n_replications`` unidimensional data sets generated from kernel-smoothed
+    item response functions of the test sample (Ramsay, 1991, bandwidth :math:`1.1N^{-1/5}`;
     :math:`\theta\sim N(0,1)`), and
 
     .. math::
@@ -1975,7 +2061,7 @@ def dimtest(
         these data, or the test is biased).
     training_fraction : float, default 1/3
         Share of respondents used to select the AT.
-    n_bootstrap : int, default 100
+    n_replications : int, default 100
         Bootstrap data sets :math:`B`.
     min_group : int, default 20
         Smallest PT-score group used.
@@ -1990,7 +2076,18 @@ def dimtest(
     ------
     SpecificationError
         Non-binary or incomplete data, fewer than 4 items, invalid options, or no usable
-        PT-score group.
+        PT-score group; both ``n_replications`` and its former name ``n_bootstrap`` given.
+
+    Warns
+    -----
+    DeprecationWarning
+        ``n_bootstrap`` was passed.
+
+    Notes
+    -----
+    .. deprecated:: 0.2
+        ``n_bootstrap`` is the former name of ``n_replications``. It is still accepted as a
+        keyword, with a ``DeprecationWarning``, and will be removed in 0.3.
     """
     generator = as_generator(rng, required=True)
     names, values = _coerce_ordinal(data)
@@ -2004,9 +2101,9 @@ def dimtest(
         raise SpecificationError(
             f"max_assessment_size must be in [2, {n_items - 2}], got {max_assessment_size!r}."
         )
-    if not (isinstance(n_bootstrap, (int, np.integer)) and n_bootstrap >= 2):
+    if not (isinstance(n_replications, (int, np.integer)) and n_replications >= 2):
         raise SpecificationError(
-            f"n_bootstrap must be an integer of at least 2, got {n_bootstrap!r}."
+            f"n_replications must be an integer of at least 2, got {n_replications!r}."
         )
     if not (isinstance(min_group, (int, np.integer)) and min_group >= 2):
         raise SpecificationError(f"min_group must be an integer of at least 2, got {min_group!r}.")
@@ -2044,7 +2141,7 @@ def dimtest(
     tie_noise = generator.random(size=(n_test,))
     irfs = _dimtest.kernel_irfs(x, tie_noise, grid, 1.1 * n_test ** (-0.2))
     t_g = []
-    for _ in range(int(n_bootstrap)):
+    for _ in range(int(n_replications)):
         theta = generator.standard_normal(size=(n_test,))
         unif = generator.random(size=(n_test, n_items))
         sim = _dimtest.simulate_from_irfs(irfs, grid, theta, unif)
@@ -2065,4 +2162,6 @@ def dimtest(
         n_groups=int(n_groups),
         training_rows=train,
         test_rows=test,
+        n_items=int(n_items),
+        n_obs=int(n_obs),
     )

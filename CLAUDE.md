@@ -51,6 +51,8 @@
     `confidence_level`、`n_replications`、`max_iter`、`tol`、`method`。選択肢は `Literal` と `CapWords` の別名。
   - 結果は frozen なデータクラス `<Name>Result` で、`_result.ResultMixin`（`summary()` と 1 行の `str()`）を継承する。
     主な表は `table`、件数は `n_items`・`n_obs`。新しいフィールドは最後に既定値つきで足す。表 1 つなら DataFrame を返す。
+  - リリース済みの引数を改名するときは、古いキーワードを 1 マイナーバージョンの間 `DeprecationWarning` つきで受け付ける
+    （`_validation.renamed_arguments()`。CONTRIBUTING.md「リリース済みのものの改名」）。
   - 公開関数を足したら、`docs/reference.md`・`docs/features.md`・`docs/guide.md` の英日すべてに書く。
 
 ## 開発フロー（CONTRIBUTING.md）

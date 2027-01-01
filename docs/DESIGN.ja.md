@@ -27,6 +27,17 @@ flexpyctt の設計: 各道具が何を計算するか、数式、決めたこ�
   公開 API と、flexpyirt が import している非公開のヘルパー 4 つ（`correlation._coerce_ordinal`、
   `dimensionality._observed_correlation`、`_eigenvalues`、`_descending_eigenvalues`）を変えない。変える場合は
   マイナーリリースにする（flexpyirt §16.24）。
+- **0.2 でそろえた名前。** シミュレーションまたは再標本化するデータの数は、どこでも `n_replications` とする。0.1 の
+  `dimtest(n_bootstrap=)` と `comparison_data(n_samples=)` を改名した（`parallel_analysis()` と `hull()` はもとから
+  この名前）。古いキーワードは 0.2 では `DeprecationWarning` つきで受け付け（`_validation.renamed_arguments()`。
+  両方の名前を渡すと `SpecificationError`）、0.3 で削除する。どちらの名前のフィールドも、結果クラスにはなかった。
+  0.1 の結果クラスのうち `n_items`・`n_obs` がなかったものには、既定値 `None` のフィールドとして末尾に足した
+  （`EmpiricalKaiserResult`、`MAPResult`、`ParallelAnalysisResult`、`DetectResult`、`ExploratoryDetectResult`、
+  `EFAResult`、`HullResult`、`ComparisonDataResult`、`DimtestResult`、`OmegaResult`）。`EFAResult` と `HullResult` の
+  `n_obs` は標本サイズが与えられなければ `None`、`MAPResult` には `n_obs` がなく（関数が受け取らない）、
+  `PolychoricResult` は flexpyirt が自分で組み立て、`n_obs` がペアごとの表なので、`n_items` をプロパティとして足した。
+  `RotationResult` と `SchmidLeimanResult` は負荷行列から始まるので標本サイズを知らない。`DIFResult` と
+  `DeltaPlotResult` はそのままにした（どの項目と回答者を数えるかは別に決めること）。
 - **モジュール。** `correlation`（`polychoric`、`PolychoricResult`、`smooth_correlation`）、`_polychoric`
   （カーネル）、`dimensionality`（§3〜§7 の道具とその結果クラス）、`_efa`、`_rotation`、`_detect`、`_dimtest`、
   `_comparison_data`、`dif`（§8）、`item_analysis`（§9）、`measurement_error`（§11）、`reliability`（§12）、`errors`。
@@ -227,7 +238,7 @@ $E$ $(N,p)$ を引き、母集団を生成する（Ruscio & Kaczetow, 2008。EFA
 $F\Lambda^\top+E\,\mathrm{diag}(\sqrt{\max(1-h^2,0)})$ を作る。そのあと列ごとに順に、その列で行を並べ替え（安定な
 整列）、その列を並べた復元抽出値で置き換える。$R^*$ は $R$ から始め、下三角の残差の RMSE が（1 から）改善する
 限り残差 $R-R_{\text{rep}}$ だけ動かし、改善しなければ最良の $R^*$ からステップを半分にし、5 回続けて失敗したら
-止める。母集団からデータと同じ大きさの標本を `n_samples` 個引き、Pearson 相関の固有値と観測固有値の RMSE を
+止める。母集団からデータと同じ大きさの標本を `n_replications` 個（0.1 までは `n_samples`）引き、Pearson 相関の固有値と観測固有値の RMSE を
 記録する。$k$ 因子での RMSE が $k-1$ 因子より小さいと片側の Mann–Whitney 検定（連続性と同順位の補正を含む正規
 近似で、$n\ge50$ での R の `wilcox.test` と同じ）が $\alpha=0.30$（Ruscio & Roche の推奨）で言う限り $k$ を
 残し、最後に残した $k$ を結果とする。Pearson 相関のみ（Ruscio & Roche、EFAtools と同じ）、欠測のないデータ。
@@ -250,7 +261,7 @@ $S_k^2=(\hat\mu_{4,k}-\hat\sigma_k^4+\hat\delta_{4,k})/J_k$、$\hat\delta_{4,k}=
 (1-2\hat p_{ik})^2$。**バイアス補正**（Stout, Froelich & Gao, 2001）: 検定用の標本のカーネル平滑化した IRF（能力は
 総得点の順位の $\Phi^{-1}(r/(N+1))$ で同順位は一様乱数で分け、$[-4,4]$ の 161 点上で帯域幅 $1.1N^{-1/5}$ の
 ガウスカーネル。Ramsay, 1991）から、$\theta\sim N(0,1)$ と線形補間した IRF で検定用の標本と同じ大きさの 1 次元
-データを $B$（100）個作り、$T=(T_L-\bar T_G)/\sqrt{1+1/B}$、$p=1-\Phi(T)$。**AT の選択**: `assessment_items` を
+データを $B$（`n_replications`、100）個作り、$T=(T_L-\bar T_G)/\sqrt{1+1/B}$、$p=1-\Phi(T)$。**AT の選択**: `assessment_items` を
 与えれば標本全体で検定する。与えなければ無作為な 3 分の 1（`training_fraction`）で AT を選び、残りで検定する
 （Froelich & Habing, 2008 は別の部分標本を使う）。訓練用の条件付き共分散（§4）の Ward 法で 2〜6 群に分けた
 ときのクラスタのうち、要素が 2 から `max_assessment_size`（項目の半分）までで、{AT, 残り} への分割の DETECT が
